@@ -1,0 +1,83 @@
+:is(#lumaChoices,[data-fold=lumaChoices]){position:fixed;z-index:6;max-width:calc(100vw - 20px);padding:5px;border-radius:20px;background:var(--glass);box-shadow:inset 0 0 0 1px #8296ae35,0 3px 6px #233d5509,0 8px 24px #172f4817;-webkit-backdrop-filter:blur(26px) saturate(155%);animation:lumaOpen .16s cubic-bezier(.2,.7,.2,1)}
+.quickRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.quickRow button{display:grid;justify-items:center;align-content:center;min-width:0;height:40px;padding:0;border-radius:20px;color:var(--text);font-size:13px;line-height:18px;white-space:nowrap}
+.quickRow .shape{width:20px;height:20px;display:block;align-self:center;color:inherit}
+.quickRow button:hover,.quickRow button:focus-visible{background:var(--tint);color:var(--blue)}
+.quickRow button:focus-visible{outline-offset:-2px;outline-width:2px}
+.quickHelp{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--rule);margin:5px 6px 0;padding:5px 0 0 3px}
+.quickHelp small,.quickHelp button{font-size:13px}
+.quickHelp button{flex:none;padding:6px}
+@keyframes lumaOpen{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){:is(#lumaChoices,[data-fold=lumaChoices]){animation:none}}
+@media(max-width:196px){.quickRow{grid-template-columns:repeat(2,1fr)}}
+:is(#tutor,[data-fold=tutor]).spoken:has(.chatLog:empty) header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .listenOps{margin-block:0}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full){gap:5px;padding:12px 18px}
+/* Native buttons draw over WebKit. Keep a single keyboard and VoiceOver order. */
+:is(#lumaChoices,[data-fold=lumaChoices]):is(.nativeGlass,.preparing){opacity:0;pointer-events:none;animation:none}
+:is(#lumaChoices,[data-fold=lumaChoices]){width:min(194px,calc(100vw - 20px));border-radius:26px;background:color-mix(in srgb,var(--paper) 76%,transparent)}
+:is(#lumaChoices,[data-fold=lumaChoices]):has(.quickHelp:not([hidden])){width:min(300px,calc(100vw - 20px));border-radius:21px}
+@media(prefers-reduced-transparency:reduce){:is(#lumaChoices,[data-fold=lumaChoices]){background:var(--paper);-webkit-backdrop-filter:none}}
+
+:is(#tutor,[data-fold=tutor]) header button,:is(#tutor,[data-fold=tutor]) .readingOps>button,#readingBar button{display:grid;place-items:center;padding:0;width:38px;height:36px;color:var(--text)}
+:is(#tutor,[data-fold=tutor]) header button{width:30px;height:30px;color:var(--dim)}
+:is(#tutor,[data-fold=tutor]) header button .shape{width:17px;height:17px}
+:is(#tutor,[data-fold=tutor]) .readingOps{margin-inline:-9px;gap:3px}
+:is(#tutor,[data-fold=tutor]) .readingOps button .shape{width:20px;height:20px}
+:is(#tutor,[data-fold=tutor]) :is(.readingOps,header) button:is(:hover,:focus-visible),#readingBar button:hover{color:var(--blue)}
+:is(#tutor,[data-fold=tutor]) .readingOps button.stop .shape,#readingBar button.end .shape{fill:currentColor;stroke:none}
+
+
+/* The microphone stays anchored to the draggable face. Only a written
+   conversation needs the full header, title and playback controls. */
+#tutor.spoken:not(.full),[data-fold=tutor].spoken:not(.full){
+  top:var(--voiceY,16px);left:var(--voiceX,16px);right:auto;transform-origin:var(--voiceOrigin);
+  width:max-content;max-width:min(360px,calc(100vw - 20px));padding:5px 7px 5px 14px;gap:4px;
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;overflow:auto;
+  border-radius:23px;background:color-mix(in srgb,var(--paper) 77%,transparent);
+  -webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%);
+  box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #8999ae36,0 3px 7px #213e5609,0 9px 25px #18345019;
+}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) :is(header,.readingOps,.talkBox){display:none}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full)>label{display:none}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .chatState{
+  order:-1;font-size:13px;margin:0 4px 0 0;line-height:32px;color:var(--text);white-space:nowrap
+}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .listenOps{margin:0;gap:1px;font-size:13px}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .listenOps button{
+  padding:4px 9px;border-radius:18px;font-size:13px;color:var(--text);min-height:32px
+}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .listenOps .mute{background:var(--tint);color:var(--blue)}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) .listenOps button:hover{background:var(--rule)}
+:is(#tutor,[data-fold=tutor]).spoken:not(.full) :is(.chatLog,.guideBar){flex-basis:100%;order:1}
+#tutor.spoken .chatLog:not(:empty){max-height:38vh;padding:6px 8px 7px 0}
+#tutor.spoken .chatLog:empty,#tutor.spoken .listenOps .talk,#tutor button[hidden],.voiceTest button[hidden]{display:none!important}
+#tutor:not(.spoken) .listenOps button:not(.talk){display:none}
+#tutor:not(.spoken) .readingOps button{display:flex;align-items:center;width:auto;gap:5px;padding:4px 9px;font-size:13px}
+#tutor:not(.spoken) .readingOps button[aria-label]::after{content:attr(aria-label)}
+#tutor:not(.spoken) .readingOps button .shape{width:16px;height:16px}
+#tutor:not(.spoken) .readingOps{margin:0}
+#tutor:not(.spoken) header strong{font-size:15px;font-weight:500;line-height:1.45}
+#tutor:not(.spoken) .chatLog{max-height:44vh}
+#tutor .chatLog .bubble p{font-size:16px;line-height:1.7;margin:5px 0 8px;font-weight:400}
+#tutor .bubble small{color:var(--dim);font-size:13px}
+#tutor .bubble summary,#tutor .bubble .again{font-size:13px;cursor:pointer;color:var(--blue)}
+#tutor .bubble summary{padding:5px 0}
+#tutor .bubble details{white-space:normal}
+#tutor .chatState:empty{display:none}
+#tutor .chatState{font-size:13px}
+.voiceTest{display:flex;align-items:center;gap:8px}
+.voiceTest button{padding:6px 10px;font-size:14px}
+.voiceFeedback{color:var(--dim)}
+@media(prefers-reduced-transparency:reduce){#tutor.spoken:not(.full){background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}}
+#tutor:not(.spoken) .readingOps button:first-child{padding-left:0}
+
+#tutor:not(.spoken) .readingOps .talk{margin-left:auto;padding-inline:7px;color:var(--blue)}
+#tutor:not(.spoken) .listenOps{display:none}
+#tutor.spoken.writtenReply:not(.full),#tutor.spoken.guided:not(.full){width:min(355px,calc(100vw - 24px));border-radius:20px}
+#tutor.spoken.guided:not(.full) .guideBar{padding:2px 5px 3px 0}
+#tutor:not(.spoken) .readingOps button[aria-label]:first-child{padding-left:0}
+#tutor:not(.spoken) .chatState{margin-block:0}
+#tutor .readingOps button:disabled,#tutor .explainVoice:disabled{opacity:.5}
+
+#tutor.spoken.micPaused .chatState::before{background:var(--dim)}

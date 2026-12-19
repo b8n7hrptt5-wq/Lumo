@@ -1,0 +1,10 @@
+.question .fullReason{margin:.65em 0;font-size:inherit;line-height:inherit;color:inherit}
+.question .fullReason>summary{font-size:.93em;line-height:1.65;padding:.2em 0}
+.question .fullReason[open]>summary{margin-bottom:.35em}
+.question .answerSteps{display:block;margin:.65em 0 .2em;font-size:.9em;font-weight:500;color:var(--dim)}
+.question .answerSteps+p{margin-top:.15em}
+.question .makeup{display:block;color:var(--blue);margin-block:.35em}
+.question .opt:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.question .opt{scroll-margin-block:18px}
+.question [data-retry-notice]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+@media(prefers-contrast:more){.question .answerSteps{color:var(--text)}}

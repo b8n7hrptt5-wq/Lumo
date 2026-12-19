@@ -1,0 +1,42 @@
+dialog.sourceDialog{width:min(794px,95vw);padding:0;background:var(--paper);border-radius:18px}
+.sourceHead,.sourceTabs,.sourceFilters,.sourceUnitFilters,.sourceFooter,.sourceCount,.sourceUnit,.sourceItem{display:flex;align-items:center}
+.sourceHead{min-height:58px;gap:18px;padding:10px 14px 10px 22px}
+.sourceHead h2{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sourceTabs{background:var(--soft);border-radius:8px;padding:2px;gap:2px;flex:none}
+.sourceTabs button{padding:3px 14px;border-radius:6px;font-size:14px;color:var(--dim)}
+.sourceTabs [aria-pressed=true],.sourceTabs [aria-pressed=true]:hover{background:var(--paper);color:var(--text);box-shadow:0 1px 3px #23324a28;font-weight:550}
+#sourceOriginals,#sourceUnits{clear:both;padding:14px 20px 10px;border-block:1px solid var(--rule)}
+#sourceOriginals input{width:100%}
+.sourceFilters,.sourceUnitFilters,.sourceCount{gap:10px;font-size:14px}
+.sourceFilters{margin-top:9px}
+.sourceFilters select{flex:1}
+.sourceUnitFilters select{max-width:30%}
+.sourceUnitFilters{margin-bottom:12px}
+.sourceCount{justify-content:space-between;margin:3px 0}
+.sourceCount small,#sourceOriginals>small,#sourceUnits>small{font-size:13px;overflow-wrap:anywhere}
+#sourceNotice:not(:empty){display:block;color:var(--text);margin-top:7px}
+.sourceList{height:clamp(136px,calc(100vh - 352px),410px);overflow:auto;overscroll-behavior:contain;scroll-padding:4px;border-block:1px solid var(--rule);margin:0 0 7px;padding:4px 0}
+#sourceUnits .sourceList{height:clamp(164px,calc(100vh - 277px),482px)}
+.sourceItem{width:100%;text-align:left;justify-content:space-between;padding:8px 10px;gap:10px;border-radius:7px;font-size:15px;line-height:1.44}
+.sourceItem:focus-visible{outline-offset:-2px}
+.sourceItem>span:first-child{min-width:0;flex:1}
+.sourceItem small{font-size:13px;overflow-wrap:anywhere}
+.sourceName{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500}
+.sourceLocate{font-size:17px;flex:none;color:var(--dim);opacity:.7}
+.sourceItem:is(:hover,:focus-visible) .sourceLocate{opacity:1;color:var(--blue)}
+.sourceFooter{justify-content:space-between;padding:9px 14px;gap:7px}
+.sourceList p{padding:22px 12px;text-align:center;color:var(--dim);font-size:15px}
+.sourceUnit .shape{color:var(--dim);flex:none;width:18px;height:18px}
+.sourceUnit .courseInfo{font:18px -apple-system,sans-serif}
+@media(max-width:680px){
+  #sourceOriginals,#sourceUnits{padding-inline:14px}
+  .sourceHead{padding-left:16px}
+  .sourceFilters,.sourceUnitFilters{gap:6px}
+}
+@media(max-width:470px){
+  .sourceTabs button{padding-inline:9px}
+  .sourceUnitFilters,.sourceFilters{flex-wrap:wrap}
+  #sourceLibrary .sourceUnitFilters input{flex-basis:100%}
+  .sourceUnitFilters select{max-width:100%;flex:1}
+  .sourceFilters select{flex-basis:38%}
+}

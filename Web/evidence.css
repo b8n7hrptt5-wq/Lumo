@@ -1,0 +1,30 @@
+dialog.origin{width:min(690px,94vw);background:var(--paper);scroll-padding:20px}
+.origin :is(.originPage,#originForm){font-size:15px;overflow-wrap:anywhere}
+.origin :is(#originBack,[data-act=history]){margin:0 0 8px;padding:3px 0}
+.origin h2{margin:0 0 10px}
+.originPage>p,.originPage small,#originCount,#originForm details p{font-size:14px;color:var(--dim);margin:5px 0 14px}
+.originFilters,.originPair{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:12px}
+.originFilters{grid-template-columns:minmax(0,1fr) 105px 96px;gap:8px}
+.origin input:not([type=checkbox],[type=radio]),.origin select{width:100%;min-width:0;border-radius:10px;padding:7px 10px;background:var(--soft);border:1px solid var(--rule);color:var(--text)}
+#originCount{margin:9px 0}
+.origin .originItem{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;padding:13px 6px;text-align:left;border-top:1px solid var(--rule);border-radius:0}
+.originItem small,.originItem strong{display:block;margin:0}
+.originItem strong{font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.originItem span:last-child{flex:none;font-size:14px;color:var(--blue)}
+#originForm summary{cursor:pointer;color:var(--blue)}
+#originForm img{max-width:100%;display:block}
+#originForm>label,.originPair label{display:block;font-size:14px;margin:9px 0 0}
+#originForm input:not([type=checkbox],[type=radio]){display:block;margin-top:4px;font-size:15px}
+#originForm fieldset{margin:16px 0 0;padding:8px 0;border:none;min-width:0}
+#originForm legend{padding:0;font-size:14px}
+#originForm fieldset label,#originForm .originCheck{display:flex;gap:8px;align-items:baseline;padding:6px 0;cursor:pointer}
+#originForm fieldset label:hover{background:var(--soft)}
+#originForm .originCheck{border-top:1px solid var(--rule);padding-top:12px}
+#originError:not(:empty){color:var(--text);font-size:14px;border-left:3px solid #c16527;padding-left:10px}
+#originError:empty{display:none}
+.originEmpty{padding:30px 0;text-align:center}
+#originForm .foot{align-items:center;flex-wrap:wrap}
+#revokeOrigin{margin-right:auto}
+
+.originFind{margin:4px 0 10px;font-size:14px;color:var(--dim)}
+.originFind button{display:block;text-align:left;padding-left:0;overflow-wrap:anywhere}

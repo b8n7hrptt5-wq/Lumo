@@ -1,0 +1,46 @@
+
+.vaultPanel .vaultList{list-style:none;margin:16px 0;padding:0;border-top:1px solid var(--rule)}
+.vaultList li,.vaultChoice,#vaultForm div,.dailyBudget,.dailyBudget label,.subjectLine,.subjectLine label,.subjectTargets,.manualDone,.subjectSave{display:flex;align-items:center;gap:10px}
+.vaultList li{padding:7px 0;border-bottom:1px solid var(--rule)}
+.vaultChoice{min-width:0;text-align:left;flex:1;padding:9px}
+.vaultChoice span{flex:1;overflow-wrap:anywhere}
+.vaultChoice svg{width:19px;flex:none}
+.vaultChoice:disabled{background:var(--tint);color:var(--blue);opacity:1}
+.vaultChoice:not(:disabled):hover{background:var(--soft)}
+.vaultPanel small,.subjectPanel summary span{color:var(--dim);font-size:13px}
+.vaultPanel .link,.subjectPanel .link{font-size:14px}
+#vaultForm div{margin:9px 0;flex-wrap:wrap}
+#vaultForm input,.subjectPanel input:not([type=checkbox]),#vaultSearch{border-radius:8px;border:1px solid var(--rule);color:var(--text);background:var(--soft);padding:6px 9px;font-size:15px;min-height:34px;min-width:0;-webkit-user-select:text;font-variant-numeric:tabular-nums}
+#vaultForm input{flex:1}
+#vaultInfo,.sourceDialog h2,.sourceUnit .row span,.vaultChoice span,.subjectLine label{overflow-wrap:anywhere;unicode-bidi:plaintext}
+.subjectLine input[type=datetime-local],.subjectTargets input[type=date]{max-width:100%}
+.subjectPanel label,.vaultList button{min-width:0}
+.vaultList .link{flex-shrink:0}
+.vaultPanel button:focus-visible,.subjectPanel button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#vaultSearch{width:100%;margin-bottom:12px}
+dialog.subjectPanel{width:min(680px,96vw);padding:22px clamp(18px,4vw,32px) 0}
+.subjectPanel h2{margin-bottom:6px}
+.subjectPanel .dim{font-size:14px}
+.dailyBudget{justify-content:space-between;flex-wrap:wrap;padding:9px 0 18px}
+.dailyBudget label,.subjectTargets label,.manualDone{font-size:14px}
+.dailyBudget input{width:5em;text-align:right}
+.subjectPanel fieldset{border:0;border-top:1px solid var(--rule);margin:0;padding:13px 0 11px;min-width:0}
+.subjectLine{flex-wrap:wrap;gap:8px}
+.subjectLine label{flex:1;font-weight:520;min-width:7em;overflow-wrap:anywhere}
+.subjectLine input[type=datetime-local]{width:15.4em}
+.subjectPanel input[type=checkbox]{margin:0;flex:none;width:16px;height:16px}
+.subjectPanel summary{margin:6px 0 0 24px;color:var(--blue);font-size:14px;cursor:pointer}
+.subjectTargets{margin:12px 0;flex-wrap:wrap;gap:6px 16px}
+.subjectTargets label{display:flex;align-items:center;gap:6px}
+.subjectPanel .notPlanned label{color:var(--dim)}
+.subjectSave{position:sticky;bottom:0;justify-content:space-between;background:var(--glass);border-top:1px solid var(--rule);padding:12px 0 17px;-webkit-backdrop-filter:blur(22px)}
+.subjectSave .bad{font-size:14px;line-height:1.6;margin:0;overflow-wrap:anywhere}
+.subjectSave button{flex:none}
+@media(max-width:720px){.subjectLine label{min-width:5em}.subjectPanel summary{margin-left:0}.subjectTargets label{flex-wrap:wrap}}
+
+#skillText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65;font-family:inherit;max-height:38vh;overflow:auto;-webkit-user-select:text;padding:12px;background:var(--soft);border-radius:10px}
+#skillFeedback{font-size:14px;color:var(--dim)}
+
+.vaultPanel .vaultRemove{color:light-dark(#b3322b,#ff9188);min-height:36px}
+.vaultPanel .vaultRemove:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+@media(max-width:500px){.vaultList li{gap:3px}.vaultList .link{padding-inline:6px}}

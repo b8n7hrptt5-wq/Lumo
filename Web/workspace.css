@@ -1,0 +1,259 @@
+/* Window, navigation and the paper are separate surfaces. */
+:root[data-palette=luma]{
+ --paper:#fff;--text:#1d1d1f;--dim:#68686e;--soft:#f5f6f8;--rule:#e7e8ec;
+ --blue:#4070e3;--tint:#eef4ff;--button:#4070e3;--button-hover:#396ad8;
+ --scarf:var(--luma-blue);--glass:#ffffffc9;--dots:#91a3c35b;
+ --shadow:0 6px 22px #2026360e,0 1px 3px #20263609;
+}
+:root{
+ --luma-blue:#5689fa;
+ --book-font:"PingFang SC",-apple-system,sans-serif;
+ --frame:#f5f6f9;--glint:#ffffffef;--float-shadow:inset 0 1px 0 var(--glint),inset 0 0 0 1px #fff6,0 6px 20px #1d23360b,0 1px 4px #19213806;
+ --answer-ink:color-mix(in srgb,var(--text) 65%,var(--dim));
+}
+@media(prefers-color-scheme:dark){
+ :root{--frame:#19191c;--glint:#ffffff29;--float-shadow:inset 0 0 0 1px #ffffff14,0 3px 13px #0002}
+ :root[data-palette=luma]{--paper:#222225;--text:#f5f5f7;--dim:#afafb6;--soft:#303034;--rule:#3d3d43;--blue:#94b9ff;--tint:#223755;--glass:#38383cb8;--dots:#aeafb845}
+}
+[data-swatch=luma] i{background:var(--luma-blue)}
+[data-palette=luma] :is(input,select){accent-color:var(--scarf)}
+[data-palette=luma] .star.active,[data-palette=luma] .turnPage svg,
+[data-palette=luma] #scroll .intro.daily #dayStart .primary:after,
+[data-palette=luma] :is(#pens,[data-fold=pens]) .inkTools .active{color:var(--scarf)}
+[data-palette=luma] .prefContent input[role=switch]:checked{background:var(--scarf)}
+@media(prefers-contrast:more){
+ :root[data-palette=luma]{--blue:LinkText;--button:Highlight;--scarf:LinkText}
+}
+body{background:var(--frame);font-family:"PingFang SC",-apple-system,sans-serif}
+#scroll{background-color:var(--paper)}
+#scroll:has(.welcome){background-image:none}
+body.withRail{--rail:clamp(208px,18vw,254px);--edge:14px;--foot:37px;--art:83px}
+.withRail #scroll{margin-left:var(--rail);width:calc(100vw - var(--rail) - var(--edge));border-radius:23px;box-shadow:0 5px 22px #18213d09}
+.withRail #scroll:not(.quiz-page){height:calc(100vh - var(--edge))}
+body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
+.withRail #scroll.quiz-page~#floating #quizBar{left:var(--rail);right:var(--edge);border-radius:23px 23px 0 0;background-color:var(--paper)}
+.withRail #scroll article{width:min(900px,100% - 150px);max-width:calc(100% - 54px)}
+.withRail #luma:not([style*="left"]){right:30px}
+.withRail #line{left:calc(var(--rail) + 22px);width:calc(100vw - var(--rail) - 58px)!important;transform-origin:left;transform:scaleX(var(--progress,0))}
+:is(.withRail #sidebar,[data-fold=sidebar]){
+ position:fixed;inset:0 auto 0 0;width:var(--rail);padding:clamp(20px,5vh,48px) 16px 19px;
+ display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+ background:radial-gradient(ellipse at 16% 22%,color-mix(in srgb,var(--blue) 3%,transparent),transparent 76%);
+ animation:showRail .18s cubic-bezier(.2,.7,.3,1);z-index:2;
+}
+@keyframes showRail{from{opacity:0;transform:translateX(-12px)}}
+.railTop{min-height:0;overflow:auto;padding:3px;margin:-3px}
+:is(#sidebar,[data-fold=sidebar]) .row{height:clamp(35px,5.65vh,47px);font-size:16px;padding:0 16px;gap:16px;line-height:1.45;font-weight:400;border-radius:16px}
+:is(#sidebar,[data-fold=sidebar]) .row .shape{width:19px;height:19px;stroke-width:1.55}
+:is(#sidebar,[data-fold=sidebar]) .row:hover{background:color-mix(in srgb,var(--dim) 8%,transparent);color:var(--text)}
+:is(#sidebar,[data-fold=sidebar]) .row[aria-current],.intro.daily #morning .talkBox{
+ background:linear-gradient(155deg,color-mix(in srgb,var(--paper) 90%,transparent),var(--glass));
+ box-shadow:var(--float-shadow);backdrop-filter:blur(23px) saturate(155%);-webkit-backdrop-filter:blur(23px) saturate(155%);
+}
+:is(#sidebar,[data-fold=sidebar]) .row[aria-current]{color:var(--text)}
+:is(#sidebar,[data-fold=sidebar]) .railBottom .row{height:var(--foot);font-size:15px}
+:is(#sidebar,[data-fold=sidebar]) .railVault{display:flex;align-items:center;gap:6px;padding:6px 15px;margin-top:16px;max-width:100%;color:var(--dim);font-size:13px}
+.railVault span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.railVault svg{width:12px;height:12px;transform:rotate(90deg)}
+:is(#sidebar,[data-fold=sidebar]) #draftTask:not([hidden]){margin:8px 0;padding:6px;font-size:13px}
+:is(#sidebar,[data-fold=sidebar]) #draftTask .row{height:auto;padding:0;font-size:13px;display:block}
+:is(#sidebar,[data-fold=sidebar]) #draftTask progress{max-width:100%}
+:is(#sidebar,[data-fold=sidebar]) .railDrawing{width:98px;height:var(--art);margin:0 0 7px 1px;background:var(--portrait,url(assets/readers.png)) var(--who) center/var(--portrait-size,325px 85px) no-repeat;mix-blend-mode:multiply}
+:is(#sidebar,[data-fold=sidebar]).hasTools .railDrawing{visibility:hidden}
+.withRail #dock{left:17px;bottom:calc(25px + 3 * var(--foot))}
+@media(min-height:430px){
+ /* Reserve space inside the navigation column, never the reading viewport. */
+ body.withRail:has(#pens) .railBottom{padding-top:96px}
+ body.withRail:has(#pens .inkChoices) .railBottom{padding-top:164px}
+ .withRail #dock{--tray-left:16px}
+ .withRail #dock :is(#pens,[data-fold=pens]){
+   left:16px;bottom:calc(3 * var(--foot) + 111px);width:min(206px,var(--rail) - 32px);
+   display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:20px;align-items:stretch
+ }
+ .withRail #dock #pens .inkTools{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:3px}
+ .withRail #dock #pens .inkChoices{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;justify-items:center;border:0;border-top:1px solid var(--rule);padding:4px 0 0}
+ .withRail #dock #pens .inkChoices :is([data-width],[data-seconds]){grid-column:span 2}
+ .withRail #dock #pens .inkChoices button{min-width:0;width:100%;height:29px;padding:2px;font-size:12px;border-radius:12px}
+ .withRail #dock #pens .inkChoices button[data-color]{width:26px;height:26px;border-radius:50%}
+ .withRail #dock #pens .sep{display:none}
+ .withRail #dock #pens .inkConfirm{flex-wrap:wrap;justify-content:center;padding:2px;gap:6px}
+ .withRail #dock #pens .inkConfirm span{white-space:normal;flex-basis:100%;text-align:center;font-size:12px}
+}
+@media(prefers-color-scheme:dark){:is(#sidebar,[data-fold=sidebar]) .railDrawing{filter:invert(1);mix-blend-mode:screen}}
+@media(max-height:660px){
+ body.withRail{--foot:33px;--art:54px}
+ :is(.withRail #sidebar,[data-fold=sidebar]){padding-top:12px;padding-bottom:10px}
+ :is(#sidebar,[data-fold=sidebar]) .row{height:35px;font-size:15px}
+ :is(#sidebar,[data-fold=sidebar]) .railVault{margin-top:6px}
+ .withRail #dock{bottom:112px;left:17px}
+ .withRail #dock :is(#pens,[data-fold=pens]){bottom:177px}
+ .withRail #artist{transform:scale(.7);transform-origin:left bottom}
+}
+@media(max-width:1050px){.withRail #scroll article{width:calc(100% - 114px)}}
+@media(max-width:930px){.withRail #scroll article{width:calc(100% - 98px)}}
+
+/* Keep the same centre line from the first greeting to the end of a unit. */
+#scroll .welcome{background:var(--paper);padding:32px}
+#scroll .intro.daily{font-synthesis:none;-webkit-font-smoothing:antialiased;width:min(700px,100%);max-width:100%;padding:0 0 2vh;text-align:center}
+#scroll .intro.daily>.bear{width:clamp(96px,16vh,140px);height:auto;aspect-ratio:1;margin:0 auto clamp(18px,3vh,34px)}
+#scroll .intro.daily>small:first-of-type{font-size:14px;font-weight:400;color:var(--dim)}
+#scroll .intro.daily h1{font-size:clamp(23px,2.1vw,30px);line-height:1.5;font-weight:400;margin:15px 0 9px;letter-spacing:0;text-wrap:balance}
+#scroll .intro.daily>p{font-size:17px;font-weight:400;line-height:1.75;color:var(--answer-ink);max-width:34em}
+#scroll .intro.daily #dayStart .primary:where(:not(.arrivalAction), .showWords *){display:inline-flex;align-items:center;gap:12px;background:transparent;box-shadow:none;color:var(--blue);font-size:18px;font-weight:400;margin:21px auto 8px}
+#scroll .intro.daily #dayStart .primary:after{content:'→';font-size:1.2em;font-weight:350;transition:translate .15s}
+#scroll .intro.daily #dayStart .primary:hover:after{translate:3px 0}
+#scroll .intro.daily #morning{width:100%;max-width:680px}
+.intro.daily #morning .talkBox{padding:10px 12px 10px 24px;border:1px solid #8e95a318;border-radius:40px;box-shadow:var(--float-shadow),0 5px 21px #2026320b}
+.intro.daily #morning .talkBox:focus-within{border-color:var(--focus-ring)}
+#morning .talkBox input:placeholder-shown+button{background:var(--rule);color:var(--dim)}
+#morning .chatLog .bubble{border:none;margin:0;padding:14px 0}
+#morning .chatLog .bubble p{font-size:clamp(19px,1.75vw,25px);font-weight:400;line-height:1.62;text-wrap:balance}
+.intro.daily.conversation:has(.bubble)>:is(h1,small:first-of-type:not(#arrivalTime),p:not(.nextCourse),.yesterdaySummary){display:none}
+#morning .chatLog:not(:empty){max-height:32vh}
+@media(max-height:610px){#scroll .intro.daily>.bear{width:80px;margin-bottom:12px}#scroll .welcome{padding:14px}}
+
+/* Answers are printed in the flow of the question, with independent zoom. */
+#scroll.quiz-page .workTitle h1{font-weight:550;font-size:1.36em;line-height:1.48;letter-spacing:0}
+#scroll.quiz-page article{line-height:1.72}
+#scroll.quiz-page .question .qtext{font-weight:400;font-size:1.05em;color:var(--text)}
+#scroll.quiz-page .question .qsource{color:var(--dim);font-weight:400;line-height:var(--read-stem,1.65)}
+#scroll.quiz-page .question .opt{font-weight:400;font-size:1em;line-height:1.6;color:var(--answer-ink)}
+#scroll.quiz-page .question .opt[aria-checked=true]{color:var(--blue);background:none}
+#scroll.quiz-page .question .opt[aria-checked=true] span{font-weight:500}
+#scroll.quiz-page .opt[aria-checked=true] strong{color:var(--paper)}
+#scroll .explanation{border:0;padding:0;margin:.25em 0 0;color:var(--answer-ink);line-height:1.8}
+#scroll .explanation h3{font-weight:550;font-size:1em;color:var(--text);line-height:1.6}
+#scroll .explanation p{font-size:1em;letter-spacing:normal;margin:.45em 0}
+#scroll .explanation .link,#scroll .explanation summary{font-size:max(14px,.85em);font-weight:400}
+#scroll .explanation small{color:var(--dim);font-size:max(14px,.8em)}
+#scroll .explainBar .answerZoom{border:none;background:transparent;color:var(--dim)}
+#scroll .question .reveal{font-weight:400}
+:root[data-typeface=song]{--book-font:"Songti SC",serif}
+[data-face=song]{font-family:"Songti SC",serif}
+.typefaces button{min-width:76px}
+#scroll article :is(.prose,.qtext,.opt>span,.explanation p,.tablebox),#examRoom :is(.examFeedback p,.examText){font-family:var(--book-font);font-synthesis:none}
+#scroll.quiz-page article{font-size:clamp(17px,var(--read),18px)}
+#scroll.quiz-page .question .qsource{font-weight:400;font-size:.96em;padding-top:.07em}
+#scroll.quiz-page .question .opt[aria-checked=true] span{color:var(--text);font-weight:400}
+#scroll.quiz-page .question .opt strong{font-size:.84em;font-weight:400;font-family:-apple-system,sans-serif}
+#scroll.quiz-page .question .act{font-size:15px}
+#scroll.quiz-page .question:not(.written) .explain{margin-top:.45em}
+#scroll .question .explain:has(.choiceKey) .reveal[aria-expanded=true]{font-size:1em;font-weight:500;color:var(--text);gap:.45em}
+#scroll .question .explain:has(.choiceKey) .reveal svg{color:var(--dim);width:13px;height:13px}
+#scroll .explanation .choiceResult{display:block;line-height:1.5}
+#scroll .explanation .link{color:var(--dim);font-size:14px}
+#scroll .explanation .link:hover{color:var(--blue)}
+#scroll .question .explanation p{max-width:40em;text-wrap:pretty}
+#scroll .question .explanation p:first-of-type{margin-top:.15em}
+#scroll .question .explanation .choiceResult+p{margin-top:.6em}
+#scroll .question .fullReason>summary{font-size:15px;color:var(--blue)}
+#scroll .question .answerSteps{font-size:15px;color:var(--text)}
+#scroll .question .seen{font-size:13px;line-height:1.5;margin-block:.45em}
+#scroll #count{font-variant-numeric:tabular-nums}
+#scroll .question .explainBar{min-height:36px}
+#scroll .question .answerZoom button{font-weight:400}
+#scroll .question .answerZoom button:hover{color:var(--text)}
+#scroll .question .answerZoom [data-delta="0"]{font:13px -apple-system,sans-serif}
+#scroll .question:has(.submitted) .answerZoom{margin-left:auto}
+#scroll .question:has(.submitted) .explain:has(.reveal[aria-expanded=true]){clear:both}
+#scroll .question:has(.reveal[aria-expanded=true]) .submitted{display:none}
+#scroll .question:has(.reveal[aria-expanded=true]) .seen{margin-bottom:.6em}
+#examRoom .examFeedback p{font-size:15px;line-height:1.7;color:var(--answer-ink)}
+#examRoom .examFeedback strong{font-weight:550;color:var(--text)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ :is(#sidebar,[data-fold=sidebar]) .row[aria-current],.intro.daily #morning .talkBox{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--rule)}
+}
+@media(prefers-contrast:more){:root[data-palette]{--answer-ink:var(--text);--dim:var(--text)}}
+
+
+/* Extract the line art from the white sprite without changing the source. */
+:is(#sidebar,[data-fold=sidebar]) .railDrawing,#artist span{filter:url(#paperInk);mix-blend-mode:normal}
+@media(prefers-color-scheme:dark){:is(#sidebar,[data-fold=sidebar]) .railDrawing,#artist span{filter:url(#paperInk) invert(1)}}
+:is(#sidebar,[data-fold=sidebar]) .railTop{padding:12px 14px;margin:-12px -14px}
+:is(#sidebar,[data-fold=sidebar]) .row[aria-current]{border-radius:16px;background:linear-gradient(135deg,var(--glass),color-mix(in srgb,var(--paper) 68%,transparent))}
+:is(#sidebar,[data-fold=sidebar]) .row:focus-visible{outline-offset:0}
+:is(#sidebar,[data-fold=sidebar]) .row small:empty{display:none}
+#morning .chatLog .bubble small{font-size:clamp(16px,1.5vw,20px);line-height:1.65}
+#morning .chatLog .bubble p{margin-top:17px}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ :is(#sidebar,[data-fold=sidebar]) .row[aria-current]{background:var(--paper)}
+}
+/* Check-in and the daily plan share one stable column. */
+#scroll .checkIn #statusPlan{display:block;font-size:14px;margin:10px auto 0;min-height:1.6em;text-wrap:balance}
+#scroll .checkIn #morning{max-width:610px}
+#scroll .checkIn #dayStart .primary{margin-top:12px}
+#scroll .checkIn .dayLinks{min-height:34px}
+#scroll .checkIn .chatState:empty{display:none}
+#scroll .checkIn .talkBox button{background:var(--button);color:white}
+#scroll .checkIn .talkBox:has(input:placeholder-shown) button{background:var(--soft);color:var(--dim)}
+@media(max-height:620px){
+ #scroll .checkIn #morning{margin-block:10px}
+ #scroll .checkIn #morning .chatLog{max-height:18vh}
+ #scroll .checkIn h1{margin-block:4px}
+ #scroll .checkIn>.bear{width:66px;margin-bottom:4px}
+ #scroll .checkIn #dayStart .primary{margin-block:4px}
+}
+
+/* Morning voice. Captions, writing and the microphone work independently. */
+#scroll .audioArrival:not(.showWords) :is(#arrivalPrompt,.recapTopics,.chatLog,#arrivalTime,h1,.arrivalAction span),
+#scroll .audioArrival:not(.showWords,.hasRisk) #statusPlan,
+#scroll .audioArrival:not(.typing) #morning .talkBox,
+#scroll .audioArrival :is(#micInfo,.arrivalAction:after),
+#scroll .audioArrival.showWords .arrivalAction svg{display:none}
+#scroll .intro.daily.audioArrival #dayStart .primary:after{content:none}
+#scroll .intro.daily.audioArrival:not(.showWords,.typing)>.bear{width:clamp(115px,24vh,186px);margin-bottom:2vh}
+#scroll .audioArrival .soundLines{height:32px;display:flex;align-items:center;justify-content:center;gap:4px;margin:8px auto 22px}
+.soundLines i{background:#7aaaff;width:3px;height:3px;border-radius:4px}
+.audioArrival:is(.preparing,.voicing,:has(#arrivalMic[aria-pressed=true])) i{height:var(--peak)}
+@media(prefers-reduced-motion:no-preference){
+ .audioArrival:is(.preparing,.voicing,:has(#arrivalMic[aria-pressed=true])) .soundLines i{animation:arrivalSound .53s ease-in-out infinite alternate}
+ .audioArrival.preparing:not(.voicing) .soundLines i{animation-duration:1.3s}
+ @keyframes arrivalSound{from{transform:scaleY(.28);opacity:.48}to{transform:scaleY(1.22);opacity:1}}
+}
+.arrivalDock{display:flex;align-items:center;gap:14px;padding:6px 12px;border-radius:40px;margin:0 auto;max-width:max-content;
+ background:linear-gradient(145deg,#ffffff40,transparent),var(--glass);border:1px solid #98add738;
+ box-shadow:inset 0 1px 1px #ffffff8c,0 5px 24px #37578015,0 1px 4px #3850700c;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+#scroll .arrivalDock button,#scroll .audioArrival:not(.showWords) .arrivalAction{display:inline-grid;place-items:center;border-radius:50%;width:40px;height:40px;color:var(--dim);padding:0}
+.audioArrival :is(.arrivalDock,.arrivalAction) svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#scroll .arrivalDock button:is(:hover,[aria-pressed=true]),#scroll .arrivalAction:hover{background:#7ca9ff21;color:var(--blue)}
+#scroll .arrivalDock #arrivalMic{width:50px;height:50px;color:white;background:linear-gradient(155deg,#76afff,#4075e9);box-shadow:0 3px 10px #477cf733,inset 0 1px 2px #ffffff85}
+#scroll .arrivalDock #arrivalMic[aria-pressed=true]{background:#255ebf;box-shadow:0 0 0 6px #6098ff2e}
+#scroll .arrivalDock #arrivalMic svg{width:24px;height:24px}
+#scroll .audioArrival:not(.showWords) :is(.dayLinks,#dayStart){display:inline-flex;align-items:center;vertical-align:middle;margin:0;gap:6px}
+#scroll .intro.daily.audioArrival:not(.showWords) #dayStart .primary{margin:0 6px 0 0;color:var(--blue)}
+#scroll .audioArrival:not(.typing,.showWords) #morning{margin:16px 0 0}
+#scroll .checkIn.hasRisk #statusPlan{color:var(--text);max-width:32em}
+.recapTopics{text-align:left;max-width:34em;margin:12px auto;color:var(--dim);font-size:14px;max-height:24vh;overflow:auto}
+.recapTopics label{display:flex;align-items:baseline;gap:9px;margin:12px 0;color:var(--text)}
+.recapTopics small{display:block;line-height:1.6;color:var(--dim)}
+@media(prefers-reduced-transparency:reduce){.arrivalDock{background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}}
+.variantPractice{border-top:1px solid var(--rule);padding:18px 0 6px;line-height:1.65;color:var(--dim);font-size:14px}
+.variantPractice h4{font-size:17px;font-weight:500;margin:8px 0;color:var(--text)}
+.variantPractice label{display:flex;align-items:baseline;gap:10px;padding:7px 0;font-size:16px;color:var(--text)}
+.variantPractice p{color:var(--text);margin:8px 0}
+.variantPractice button{margin-top:10px}
+
+#panel .retryOrigin summary{font-size:13px;color:var(--dim);width:fit-content;cursor:pointer}
+#panel .variantJump:not([hidden]){display:block;margin-top:8px;padding:3px 0;font-size:14px}
+#panel .variantPractice label:has(:checked){background:var(--tint);border-radius:10px}
+#panel .variantPractice label{padding-inline:9px}
+
+#scroll .conversation #arrivalPrompt{white-space:pre-line;max-height:32vh;overflow:auto;overscroll-behavior:contain}
+
+#scroll .intro.daily.audioArrival:not(.showWords,.typing)>.bear{width:clamp(120px,23vh,172px)}
+#scroll .audioArrival:not(.showWords) .arrivalAction svg{justify-self:center;align-self:center;margin:0}
+
+#scroll .heading .demoPick{flex:none;display:grid;place-items:center;align-self:center;min-width:32px;min-height:32px}
+#scroll .heading .demoPick+.star{margin-left:0}
+#scroll .heading .demoPick:hover{background:var(--tint);color:var(--blue)}
+.demoView{padding-top:14px;text-align:center}
+.demoView h2{font-size:18px;overflow-wrap:anywhere}
+#demoStage :is(canvas,img,video){display:block;max-width:100%;max-height:58vh;margin:12px auto;border-radius:16px}
+#demoStage canvas{background:var(--soft);touch-action:none;cursor:grab}
+#demoStage canvas:active{cursor:grabbing}
+#demoStage .bar{display:flex;justify-content:center;gap:24px;margin:18px 0}
+
+#modelList{margin:20px 0;line-height:1.75;color:var(--dim)}
+#panel .modelEntry{display:block;width:100%;padding:16px 20px;margin:9px auto;border-radius:16px;background:var(--tint);color:var(--text);text-align:left}
+#panel .modelEntry:hover{color:var(--blue)}
+#panel .demoView .bar{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}

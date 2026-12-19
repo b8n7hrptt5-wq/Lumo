@@ -1,0 +1,58 @@
+dialog.mistakes{width:min(704px,94vw);padding:24px clamp(16px,4vw,32px);scroll-padding:22px}
+.mistakePage{font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mistakePage small{font-size:13px}
+.mistakePage h3{font-size:16px;margin:17px 0 8px}
+.mistakePage .row{font-size:14px}
+.mistakeTools{display:grid;grid-template-columns:minmax(140px,1fr) repeat(3,minmax(86px,106px));gap:8px}
+.mistakeTools input,.mistakeTools select{font-size:14px;border-radius:9px;padding:7px;min-width:0;width:100%;background:var(--soft);color:var(--text);border:1px solid var(--rule)}
+.mistakeTools input{padding-inline:11px}
+.mistakeTools input::placeholder{color:var(--dim)}
+.mistakeCounts,.mistakePrompt{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mistakeCounts{min-height:42px;font-size:13px}
+.mistakeCounts button{padding:6px 0;flex-shrink:0}
+.mistakeRow{border-top:1px solid var(--rule);padding:13px 0 8px}
+.mistakePrompt>div{min-width:0}
+.mistakePrompt small{display:block;margin-bottom:4px}
+.mistakePrompt strong{font-weight:500;line-height:1.55;font-size:16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mistakePrompt button{flex-shrink:0;padding:6px 8px;font-size:14px}
+.mistakePage summary{color:var(--blue);list-style:none;cursor:pointer;padding:6px 0;font-size:14px;line-height:1.55}
+.mistakePage summary::-webkit-details-marker{display:none}
+.mistakePage summary:before{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin:0 9px 2px 1px}
+.mistakePage details[open]>summary:before{transform:rotate(45deg);margin-bottom:4px}
+.mistakeRow summary span{font-size:13px;color:var(--dim);margin-left:13px}
+.mistakeDetail{margin:0 0 5px 16px}
+.mistakeDetail [role=group]{display:flex;flex-wrap:wrap;gap:6px;padding-block:5px 12px}
+.mistakeDetail [data-cause]{font-size:13px;border:1px solid var(--rule);border-radius:8px;padding:4px 9px}
+.mistakeDetail [aria-pressed=true]{color:var(--blue);background:var(--tint);border-color:currentColor;font-weight:550}
+.mistakeDetail [aria-pressed=true]:before{content:"✓ ";font-weight:600}
+.mistakeInfo{font-size:14px;border-left:2px solid var(--rule);padding-left:11px}
+.mistakeInfo p{margin:1px 0;-webkit-user-select:text;user-select:text}
+.mistakeInfo ol{margin:4px 0 0;padding:0;list-style:none;line-height:1.8}
+.mistakeInfo time{display:inline-block;min-width:7em;color:var(--dim)}
+.mistakeLinks{display:flex;flex-wrap:wrap;gap:4px 14px;padding-bottom:7px}
+.mistakeLinks button{padding:4px 0;text-align:left;overflow-wrap:anywhere}
+.mistakePage [data-more]{font-size:14px;margin-top:8px}
+@media(max-width:680px){
+ .mistakeTools{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mistakeTools input{grid-column:1/-1}
+}
+@media(max-width:420px){
+ .mistakePrompt,.mistakeCounts{align-items:start;flex-direction:column;gap:3px}
+ .mistakeCounts{padding-block:6px}
+ .mistakePrompt button{padding:3px 0}
+ .mistakeDetail{margin-left:3px}
+}
+
+.mistakeActions,.mistakeConfirm{display:flex;gap:8px;align-items:center}
+.mistakeActions{flex:none}
+.mistakeActions [data-remove=ask]{color:var(--dim)}
+.mistakeConfirm:not([hidden]){display:flex;flex-wrap:wrap;background:var(--soft);border-radius:12px;margin:10px 0;padding:10px 14px;font-size:14px}
+.mistakeConfirm[hidden]{display:none}
+.mistakeConfirm span{flex:1 1 230px}
+.mistakeConfirm button{padding:6px}
+.mistakePage [data-remove=confirm],.mistakeActions [data-remove=ask]:hover{color:var(--danger,#b43838)}
+.mistakeCounts{flex-wrap:wrap}
+.mistakeCounts small{margin-inline-end:auto}
+.mistakeTools:has(#mistakeStatus[hidden]){grid-template-columns:minmax(100px,1fr) repeat(2,minmax(80px,120px))}
+@media(max-width:580px){.mistakeTools:has(#mistakeStatus[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}.mistakePrompt{align-items:start;flex-direction:column;gap:4px}}
+@media(prefers-color-scheme:dark){.mistakePage [data-remove=confirm],.mistakeActions [data-remove=ask]:hover{color:#ff9188}}

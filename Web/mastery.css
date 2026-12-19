@@ -1,0 +1,24 @@
+.records .mastery{margin-top:16px;padding:13px 0 3px;border-top:1px solid var(--rule)}
+.records .masteryHead{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.records .masteryHead h3,.records .masterySubject summary,.records .masteryTopic summary{margin:0}
+.records .masteryHead button{padding:6px 0;font-size:14px}
+.records .mastery>small{display:block;line-height:1.6;margin:0 0 9px}
+.records .masterySubject{border-top:1px solid var(--rule)}
+.records .masterySubject>summary,.records .masteryTopic>summary{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;min-height:42px}
+.records .masterySubject>summary{font-weight:540}
+.records .masterySubject>summary small{font-weight:400;padding-left:10px}
+.records .masteryTopic{margin-left:19px;font-size:14px}
+.records .masteryTopic>summary strong{font-weight:500}
+.records .masteryTopic>summary span{color:var(--dim);padding-left:8px;font-size:13px}
+.records .masteryTopic[data-status=mastered]>summary span{color:var(--blue)}
+.records .masteryTopic>summary small{display:block;grid-column:2/-1}
+.records .masteryTopic>small{display:block;margin:0 0 8px 20px}
+.records .masteryProof{margin:0 0 13px 19px;border-left:2px solid var(--rule);padding-left:11px}
+.records .masteryProof p{margin:2px 0;user-select:text;-webkit-user-select:text}
+.records .masteryProof div{display:flex;gap:2px 12px;flex-wrap:wrap}
+.records .masteryProof button{padding:3px 0;text-align:left;overflow-wrap:anywhere}
+@media(max-width:445px){
+ .records .masteryTopic{margin-left:4px}
+ .records .masteryTopic>summary{grid-template-columns:20px minmax(0,1fr)}
+ .records .masteryTopic>summary span{grid-column:2;padding:0}
+}

@@ -1,0 +1,15 @@
+.relearn.reread{font-size:1em;line-height:1.75;margin:12px 0}
+.relearn.reread summary{display:list-item;cursor:pointer;line-height:1.6;padding:6px 0;font-weight:550}
+.relearn.reread[open]>summary{margin-bottom:3px}
+.relearn.reread p{margin:8px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.relearn.reread>small{display:block}
+.relearnExtra{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
+.relearnExtra>[data-relearn-start]{color:var(--blue);background:var(--tint);padding:6px 12px;margin-right:10px;font-size:15px}
+.relearnTask{border:0;padding:0;margin:0;min-width:0}
+.relearnTask legend{font-weight:550;font-size:16px;padding:0}
+.relearnTask input{flex-shrink:0}
+.relearnTask [data-relearn-check]{padding:7px 14px;background:var(--tint);margin:5px 0}
+.relearnTask img{max-width:100%;max-height:40vh}
+.relearnResult{padding-top:12px;border-top:1px solid var(--rule);margin-top:12px}
+.relearnResult strong{font-size:15px;font-weight:560}
+.relearnResult p{font-size:15px}

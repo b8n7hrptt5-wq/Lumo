@@ -1,0 +1,57 @@
+.daily #statusPlan{display:block;max-width:36em;margin:0 auto;overflow-wrap:anywhere;line-height:1.6;text-wrap:balance}
+.daily #nextLine:empty{margin:0}
+.daily .yesterdaySummary summary{color:var(--dim);font-size:14px;cursor:pointer;padding:5px}
+.daily .yesterdaySummary summary:hover{color:var(--blue)}
+.daily #changePlan{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:14px}
+.daily #changePlan button{padding:5px 8px}
+.daily #changePlan:not([hidden])+#dayStart .primary{margin-top:15px}
+#todaySheet .planChange{display:flex;align-items:baseline;gap:12px;justify-content:space-between;font-size:14px;line-height:1.65;border-top:1px solid var(--rule);margin-top:16px;padding-top:12px}
+#todaySheet .planChange details,#todaySheet .planChange p{border:0;margin:0;padding:0;min-width:0;overflow-wrap:anywhere}
+#todaySheet .planChange summary{color:var(--text);padding:6px 0;line-height:1.6}
+#todaySheet .planChange summary:hover,#todaySheet .planChange details[open] summary{color:var(--blue)}
+#todaySheet .planChange ul{padding:0 0 0 18px;margin:4px 0 8px;color:var(--dim)}
+#todaySheet .planChange li+li{margin-top:6px}
+#todaySheet .planChange button{padding:5px 0;white-space:nowrap}
+@media(max-width:480px){
+ #todaySheet .planChange{flex-wrap:wrap;gap:2px}
+}
+
+/* Only the next step receives the accent. Keep manual navigation available
+   without competing with the end-of-unit action. */
+.intro.daily{min-width:0;max-width:min(620px,100%);overflow-wrap:anywhere}
+.intro.daily.settled .bear{width:82px;height:82px;margin-bottom:20px}
+.intro.daily.settled h1{font-size:clamp(25px,3.2vw,31px);margin:12px 0 8px}
+.intro.daily.settled p{font-size:16px;line-height:1.65;color:var(--dim)}
+.intro.daily #dayStart .primary,#todaySheet .primary{font-size:15px;padding:7px 19px;border-radius:12px;line-height:1.55}
+.intro.daily #dayStart .primary{margin:24px auto 10px}
+.intro.daily.idle #dayStart .primary,#todaySheet.atRest .primary{
+ color:var(--text);background:var(--soft);box-shadow:inset 0 0 0 1px var(--rule)}
+.intro.daily.idle #dayStart .primary:hover,#todaySheet.atRest .primary:hover{background:var(--tint);color:var(--blue)}
+.dayLinks,#todaySheet .dayTools{display:flex;align-items:baseline;justify-content:center;gap:4px;flex-wrap:wrap}
+.dayLinks .link,#todaySheet .dayTools button{padding:5px 10px;font-size:14px;color:var(--dim);line-height:1.6;overflow-wrap:anywhere}
+.dayLinks .dayMore::after{content:'';display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:translateY(-3px) rotate(45deg);margin-left:8px}
+.dayLinks:has(:popover-open) .dayMore{color:var(--blue);background:var(--soft)}
+#dayOptions{
+  position:fixed;inset:auto;margin:0;padding:5px;min-width:160px;width:max-content;max-width:min(285px,80vw);
+  border-radius:16px;border:1px solid var(--rule);box-shadow:var(--float-shadow),var(--shadow);
+  background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%);
+}
+#dayOptions .link{display:block;width:100%;text-align:left;color:var(--text);font-size:14px;font-weight:400}
+#dayOptions .link:hover,#dayOptions .link:focus-visible{background:var(--tint);color:var(--blue)}
+@media(prefers-reduced-transparency:reduce){#dayOptions{background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none}}
+.dayLinks .link:hover,#todaySheet .dayTools button:hover{color:var(--blue);background:var(--soft)}
+#todaySheet>h2{color:var(--dim);font-size:15px;font-weight:500;margin-bottom:10px}
+#todaySheet .lead{font-size:21px;line-height:1.48;font-weight:600;margin:0 0 5px}
+#todaySheet .dayEstimate{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#todaySheet .dayAction{margin:18px 0}
+#todaySheet .dayTools{justify-content:flex-start;margin:12px -10px 0;gap:2px}
+#todaySheet #planDetail{margin-top:20px;padding-top:12px}
+#todaySheet #planDetail>summary{padding:4px 0;font-size:15px;color:var(--text)}
+#todaySheet #planDetail>summary:hover{color:var(--blue)}
+#todaySheet .tasklist li>span{min-width:0;overflow-wrap:anywhere}
+#todaySheet .tasklist li{line-height:1.5}
+@media(max-width:490px){
+ #todaySheet .tasklist li{flex-wrap:wrap;gap:4px}
+ #todaySheet .tasklist small{white-space:normal}
+}
+@media(max-height:560px){.intro.daily.settled .bear{width:60px;height:60px;margin-bottom:10px}}

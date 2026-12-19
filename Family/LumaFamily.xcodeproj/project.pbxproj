@@ -1,0 +1,83 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+ C00000000000000000000001 = {isa=PBXFileReference;lastKnownFileType=sourcecode.swift;path="../App/MiniMaxSpeech.swift";sourceTree=SOURCE_ROOT;};
+ C00000000000000000000002 = {isa=PBXBuildFile;fileRef=C00000000000000000000001;};
+ A00000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600;}; buildConfigurationList = A00000000000000000000010; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans", "zh-Hant", en, ja, Base); mainGroup = A00000000000000000000002; productRefGroup = A00000000000000000000004; preferredProjectObjectVersion = 77; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000005,B00000000000000000000005);};
+ A00000000000000000000002 = {isa = PBXGroup; children = (C00000000000000000000001,B00000000000000000000003,B00000000000000000000004,A00000000000000000000003,A00000000000000000000004);sourceTree = "<group>";};
+ A00000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>";};
+ A00000000000000000000004 = {isa = PBXGroup; children = (A00000000000000000000006,B00000000000000000000006); name = Products;sourceTree = "<group>";};
+ A00000000000000000000005 = {isa = PBXNativeTarget;buildConfigurationList=A00000000000000000000011; buildPhases=(A00000000000000000000007,A00000000000000000000008,A00000000000000000000009,B00000000000000000000016); buildRules=();dependencies=(B00000000000000000000017); fileSystemSynchronizedGroups=(A00000000000000000000003,B00000000000000000000003);name = LumaFamily;productName=LumaFamily;productReference=A00000000000000000000006;productType="com.apple.product-type.application";};
+ A00000000000000000000006 = {isa=PBXFileReference;explicitFileType=wrapper.application;includeInIndex=0;path=LumaFamily.app;sourceTree=BUILT_PRODUCTS_DIR;};
+ A00000000000000000000007 = {isa=PBXSourcesBuildPhase;buildActionMask=2147483647;files=(C00000000000000000000002);runOnlyForDeploymentPostprocessing=0;};
+ A00000000000000000000008 = {isa=PBXFrameworksBuildPhase;buildActionMask=2147483647;files=();runOnlyForDeploymentPostprocessing=0;};
+ A00000000000000000000009 = {isa=PBXResourcesBuildPhase;buildActionMask=2147483647;files=();runOnlyForDeploymentPostprocessing=0;};
+ A00000000000000000000010 = {isa=XCConfigurationList;buildConfigurations=(A00000000000000000000012,A00000000000000000000013);defaultConfigurationIsVisible=0;defaultConfigurationName=Release;};
+ A00000000000000000000011 = {isa=XCConfigurationList;buildConfigurations=(A00000000000000000000014,A00000000000000000000015);defaultConfigurationIsVisible=0;defaultConfigurationName=Release;};
+ A00000000000000000000012 = {isa=XCBuildConfiguration;buildSettings={ALWAYS_SEARCH_USER_PATHS=NO;SDKROOT=iphoneos; IPHONEOS_DEPLOYMENT_TARGET=17.0;SWIFT_OPTIMIZATION_LEVEL="-Onone";SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG;};name=Debug;};
+ A00000000000000000000013 = {isa=XCBuildConfiguration;buildSettings={ALWAYS_SEARCH_USER_PATHS=NO;SDKROOT=iphoneos; IPHONEOS_DEPLOYMENT_TARGET=17.0;SWIFT_COMPILATION_MODE=wholemodule;};name=Release;};
+ A00000000000000000000014 = {isa=XCBuildConfiguration;buildSettings={
+ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon;
+PRODUCT_NAME="$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER=study.luma.family;
+CODE_SIGN_ENTITLEMENTS=Pocket.entitlements;
+INFOPLIST_FILE=Pocket.plist;
+GENERATE_INFOPLIST_FILE=YES;
+INFOPLIST_KEY_CFBundleDisplayName="Lumo Pocket";
+INFOPLIST_KEY_UILaunchScreen_Generation=YES;
+INFOPLIST_KEY_NSPhotoLibraryUsageDescription="在本机提取所选题目图片中的文字，确认后再提问。";
+INFOPLIST_KEY_NSCameraUsageDescription="识别你拍下的题目，确认文字后再提问。";
+INFOPLIST_KEY_NSMicrophoneUsageDescription="按住说话时录入你的问题，松开发送，上滑取消。";
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription="在本机将语音转为文字。开启云端问答后，仅将文字问题和相关上下文交给模型。";
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation=YES;
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone=UIInterfaceOrientationPortrait;
+CODE_SIGN_STYLE=Automatic;
+CURRENT_PROJECT_VERSION=8;
+MARKETING_VERSION=0.6.2;
+SWIFT_VERSION=5.0;
+TARGETED_DEVICE_FAMILY=1;
+SUPPORTED_PLATFORMS="iphoneos iphonesimulator";
+};name=Debug;};
+ A00000000000000000000015 = {isa=XCBuildConfiguration;buildSettings={
+ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon;
+PRODUCT_NAME="$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER=study.luma.family;
+CODE_SIGN_ENTITLEMENTS=Pocket.entitlements;
+INFOPLIST_FILE=Pocket.plist;
+GENERATE_INFOPLIST_FILE=YES;
+INFOPLIST_KEY_CFBundleDisplayName="Lumo Pocket";
+INFOPLIST_KEY_UILaunchScreen_Generation=YES;
+INFOPLIST_KEY_NSPhotoLibraryUsageDescription="在本机提取所选题目图片中的文字，确认后再提问。";
+INFOPLIST_KEY_NSCameraUsageDescription="识别你拍下的题目，确认文字后再提问。";
+INFOPLIST_KEY_NSMicrophoneUsageDescription="按住说话时录入你的问题，松开发送，上滑取消。";
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription="在本机将语音转为文字。开启云端问答后，仅将文字问题和相关上下文交给模型。";
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation=YES;
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone=UIInterfaceOrientationPortrait;
+CODE_SIGN_STYLE=Automatic;
+CURRENT_PROJECT_VERSION=8;
+MARKETING_VERSION=0.6.2;
+SWIFT_VERSION=5.0;
+TARGETED_DEVICE_FAMILY=1;
+SUPPORTED_PLATFORMS="iphoneos iphonesimulator";
+};name=Release;};
+
+ B00000000000000000000003 = {isa=PBXFileSystemSynchronizedRootGroup;path=Shared;sourceTree="<group>";};
+ B00000000000000000000004 = {isa=PBXFileSystemSynchronizedRootGroup;path=Widget;sourceTree="<group>";};
+ B00000000000000000000005 = {isa=PBXNativeTarget;buildConfigurationList=B00000000000000000000011;buildPhases=(B00000000000000000000007,B00000000000000000000008,B00000000000000000000009);buildRules=();dependencies=();fileSystemSynchronizedGroups=(B00000000000000000000003,B00000000000000000000004);name=LumaToday;productName=LumaToday;productReference=B00000000000000000000006;productType="com.apple.product-type.app-extension";};
+ B00000000000000000000006 = {isa=PBXFileReference;explicitFileType="wrapper.app-extension";includeInIndex=0;path=LumaToday.appex;sourceTree=BUILT_PRODUCTS_DIR;};
+ B00000000000000000000007 = {isa=PBXSourcesBuildPhase;buildActionMask=2147483647;files=();runOnlyForDeploymentPostprocessing=0;};
+ B00000000000000000000008 = {isa=PBXFrameworksBuildPhase;buildActionMask=2147483647;files=();runOnlyForDeploymentPostprocessing=0;};
+ B00000000000000000000009 = {isa=PBXResourcesBuildPhase;buildActionMask=2147483647;files=();runOnlyForDeploymentPostprocessing=0;};
+ B00000000000000000000011 = {isa=XCConfigurationList;buildConfigurations=(B00000000000000000000014,B00000000000000000000015);defaultConfigurationIsVisible=0;defaultConfigurationName=Release;};
+ B00000000000000000000016 = {isa=PBXCopyFilesBuildPhase;buildActionMask=2147483647;dstPath="";dstSubfolderSpec=13;files=(B00000000000000000000018);name="Embed App Extensions";runOnlyForDeploymentPostprocessing=0;};
+ B00000000000000000000017 = {isa=PBXTargetDependency;target=B00000000000000000000005;targetProxy=B00000000000000000000019;};
+ B00000000000000000000018 = {isa=PBXBuildFile;fileRef=B00000000000000000000006;settings={ATTRIBUTES=(RemoveHeadersOnCopy,);};};
+ B00000000000000000000019 = {isa=PBXContainerItemProxy;containerPortal=A00000000000000000000001;proxyType=1;remoteGlobalIDString=B00000000000000000000005;remoteInfo=LumaToday;};
+ B00000000000000000000014 = {isa=XCBuildConfiguration;buildSettings={PRODUCT_NAME="$(TARGET_NAME)";PRODUCT_BUNDLE_IDENTIFIER=study.luma.family.today;INFOPLIST_FILE=Today.plist;GENERATE_INFOPLIST_FILE=YES;CODE_SIGN_ENTITLEMENTS=Today.entitlements;SWIFT_VERSION=5.0;APPLICATION_EXTENSION_API_ONLY=YES;SKIP_INSTALL=YES;TARGETED_DEVICE_FAMILY=1;MARKETING_VERSION=0.6.2;CURRENT_PROJECT_VERSION=8;CODE_SIGN_STYLE=Automatic;LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";};name=Debug;};
+ B00000000000000000000015 = {isa=XCBuildConfiguration;buildSettings={PRODUCT_NAME="$(TARGET_NAME)";PRODUCT_BUNDLE_IDENTIFIER=study.luma.family.today;INFOPLIST_FILE=Today.plist;GENERATE_INFOPLIST_FILE=YES;CODE_SIGN_ENTITLEMENTS=Today.entitlements;SWIFT_VERSION=5.0;APPLICATION_EXTENSION_API_ONLY=YES;SKIP_INSTALL=YES;TARGETED_DEVICE_FAMILY=1;MARKETING_VERSION=0.6.2;CURRENT_PROJECT_VERSION=8;CODE_SIGN_STYLE=Automatic;LD_RUNPATH_SEARCH_PATHS="$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";};name=Release;};
+ };
+ rootObject = A00000000000000000000001;
+}

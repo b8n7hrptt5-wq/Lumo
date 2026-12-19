@@ -1,0 +1,118 @@
+#launchMark{position:fixed;z-index:8;pointer-events:none;color:var(--text);opacity:0;transform-origin:left center}
+#launchMark svg{display:block;width:100%;overflow:visible}
+.bear :is(.sparks,.accessory,.eyes,.voiceMouth){transform-box:fill-box;transform-origin:center}
+.bear .voiceMouth,.bear[data-mood=speaking] .mouth{display:none}
+.bear[data-mood=speaking] .voiceMouth{display:block}
+.bear[data-mood=listening] .sparks{stroke:#32ad85}
+.bear[data-mood=thinking] .look{transform:translate(-17px,-19px)}
+#tutor header .bear{flex:none;width:41px;height:41px;margin:0 9px;filter:drop-shadow(0 2px 3px #162d4a1a)}
+@media(prefers-reduced-motion:no-preference){
+ .bear .look{transition:transform .18s ease-out}
+ .bear[data-near]:not(.greeting){rotate:7deg}
+ .bear{transition:rotate .24s cubic-bezier(.21,.79,.29,1.26)}
+ #luma:active>.bear{transition:rotate .08s linear}
+ .bear[data-mood=thinking] .sparks{animation:ponder 1.35s ease-in-out alternate infinite}
+ .bear[data-mood=listening] .sparks{animation:ear .86s ease-in-out infinite}
+ .bear[data-mood=listening]{rotate:-8deg}
+ .bear[data-mood=speaking] .voiceMouth{animation:syllables .82s ease-in-out infinite}
+ .bear[data-mood=speaking] .sparks{animation:ear 1.12s ease-in-out infinite}
+ @keyframes ponder{to{transform:translate(-9px,-9px) rotate(-18deg)}}
+ @keyframes ear{50%{transform:scale(1.31);opacity:.68}}
+ @keyframes syllables{0%,47%,100%{transform:scale(1,.24)}18%,75%{transform:scale(.85,1.34)}34%,89%{transform:scale(1,.63)}}
+ /* A sheet comes forward, a nested view travels sideways, answers unroll in place. */
+ .prefContent,.examIntro,.examResultTitle{animation:stepIn .235s cubic-bezier(.19,.82,.26,1)}
+ .examPaper,.examFeedback,.examBody>.examHeading,#quizBar,.guideBar,#readingBar{animation:shadeIn .2s ease-out}
+ .withRail #sidebar{animation:railEnter .26s cubic-bezier(.18,.8,.2,1)}
+ #sidebar .row,#panel :is(.row,.courseItem),.examItem,.opt,.talkBox,.talkBox button{transition:color .14s,background-color .14s,border-color .16s,box-shadow .16s}
+ :is(.railTop,.railBottom,.quickRow,.readingOps,.talkBox,.dayLinks,#dayStart,#quizBar,.examBar,.answerZoom) button:active:not(:disabled){scale:.967}
+ .turnPage:active,.notePin:active{scale:.95}
+ .reveal svg{transition:transform .18s}
+ .explanation:not([hidden]){animation:answerOpen .24s cubic-bezier(.15,.75,.24,1)}
+ .opt[aria-checked=true] strong,.star.active svg,.notePin{animation:confirmPick .26s ease-out}
+ #morning .bubble,#tutor .bubble,#memo{animation:replyIn .25s cubic-bezier(.2,.85,.3,1)}
+ .bubble>p{animation:replyIn .26s .05s backwards}
+ #tutor:not(.full){animation:unfoldTutor .26s cubic-bezier(.19,.8,.2,1)}
+ #lumaChoices:not(.preparing,.nativeGlass),#pens:not(.preparing,.nativeGlass){animation:glassEnter .23s cubic-bezier(.16,.74,.25,1)}
+ #readingForm,.sourceList,.courseItem[aria-current],.examActions{animation:shadeIn .18s ease-out}
+ @keyframes glassEnter{from{opacity:0;scale:.86}75%{scale:1.012}}
+ @keyframes unfoldTutor{from{opacity:.1;transform:scale(.74)}to{opacity:1;transform:scale(1)}}
+ @keyframes shadeIn{from{opacity:.2}}
+ @keyframes railEnter{from{opacity:0;clip-path:inset(0 56% 0 0 round 18px)}to{opacity:1;clip-path:inset(0 round 0)}}
+ @keyframes stepIn{from{opacity:.45;translate:9px 0}}
+ @keyframes answerOpen{from{clip-path:inset(0 0 94%);opacity:.3}to{clip-path:inset(0);opacity:1}}
+ @keyframes confirmPick{from{scale:.83}60%{scale:1.09}}
+ @keyframes replyIn{from{opacity:.15;translate:0 8px}}
+}
+@media(prefers-reduced-motion:reduce){
+ #sidebar,#luma,.intro .bear,#panel,.dayLinks *,#dayStart .primary::after,#tutor,#pens,#memo,.bear *{transition:none!important;animation:none!important}
+}
+
+/* The backdrop is independent of the top layer so it fades out after
+   dialog.close() has restored keyboard focus to the invoking control. */
+#panel[open],#examRoom[open]{animation:none}
+#panel::backdrop,#examRoom::backdrop{background:transparent}
+#sheetShade{position:fixed;inset:0;z-index:20;opacity:0;pointer-events:none;background:#14294713}
+body:has(#panel[open]:not(.nav,[data-place])) #sheetShade{opacity:1}
+#panel[data-leaving],#dayOptions[data-leaving]{display:block}
+#panel[data-leaving]{inset:0;margin:auto;height:fit-content;overflow:auto}
+#examRoom[data-leaving]{display:flex;flex-direction:column}
+[data-leaving]{pointer-events:none!important;z-index:21}
+[data-fold],[data-fold] *{pointer-events:none!important;animation:none!important;transition:none!important}
+[data-fold=sidebar]{z-index:4}
+@media(prefers-reduced-motion:no-preference){
+ #sheetShade{transition:opacity .18s ease-out}
+ #dayOptions:popover-open{animation:moreIn .205s cubic-bezier(.2,.84,.22,1)}
+ @keyframes moreIn{from{opacity:0;scale:.91}}
+}
+
+/* One character in conversation, including when the sidebar is opened. */
+body:has(#scroll .conversation) :is(#luma,#dock,.railDrawing){display:none}
+.bear .chatArt,.bear .chatArt :is(.happy,.wink,.thinkingDots,.hearing,.curious,.consider,.twinkle){display:none}
+.conversation>.bear .chatArt{display:inline}
+.conversation>.bear .cheeks{opacity:.35}
+.conversation>.bear .chatArt :is(.pawLeft,.pawRight,.twinkle,.hearing,.thinkingDots circle){transform-box:fill-box;transform-origin:center}
+.conversation>.bear[data-mood=listening] :is(.curious,.hearing),
+.conversation>.bear[data-mood=thinking] :is(.thinkingDots,.consider),
+.conversation>.bear[data-gesture=happy] .happy,
+.conversation>.bear[data-gesture=wink] .wink,
+.conversation>.bear[data-gesture] .twinkle{display:inline}
+.conversation>.bear[data-mood=thinking] .mouth,.conversation>.bear[data-gesture] :is(.restFace,.expression){display:none}
+.conversation>.bear[data-gesture] .cheeks{opacity:.69}
+.conversation>.bear:is([data-gesture],[data-mood]) .look{transform:translate(0,0)}
+.conversation>.bear[data-mood=listening] .look{transform:translate(9px,-3px)}
+.conversation>.bear[data-mood=thinking] .look{transform:translate(-14px,-15px)}
+.conversation>.bear[data-mood=listening] .pawRight{transform:translate(12px,-58px) rotate(-50deg)}
+.conversation>.bear[data-mood=thinking] .pawLeft{transform:translate(67px,-13px) rotate(-30deg)}
+.conversation>.bear[data-gesture=happy] .pawLeft{transform:translate(-13px,-50px) rotate(45deg)}
+.conversation>.bear[data-gesture] .pawRight{transform:translate(13px,-50px) rotate(-45deg)}
+@media(prefers-reduced-motion:no-preference){
+ .conversation>.bear :is(.pawLeft,.pawRight,.cheeks){transition:transform .32s cubic-bezier(.17,.8,.28,1.16),opacity .24s}
+ .conversation>.bear[data-mood=listening] .hearing path{animation:listenRings 1.25s ease-in-out alternate infinite}
+ .conversation>.bear .hearing path+path{animation-delay:-.48s}
+ .conversation>.bear[data-mood=thinking] .thinkingDots circle{animation:collectThought 1.32s ease-in-out infinite}
+ .conversation>.bear .thinkingDots circle:nth-child(2){animation-delay:.17s}
+ .conversation>.bear .thinkingDots circle:nth-child(3){animation-delay:.34s}
+ .conversation>.bear[data-mood=speaking] .pawLeft{animation:explainPoint 1.65s ease-in-out 2}
+ .conversation>.bear[data-mood=speaking] .pawRight{animation:explainPoint 1.87s .74s ease-in-out 2}
+ .conversation>.bear[data-gesture] .twinkle{animation:faceStar .88s ease-out both}
+ .conversation>.bear[data-gesture=wink] .pawRight{animation:waveHello .71s ease-in-out}
+ @keyframes listenRings{0%{opacity:.25}100%{opacity:.95}}
+ @keyframes collectThought{0%,75%,100%{opacity:.25;transform:scale(.78)}36%{opacity:1;transform:scale(1)}}
+ @keyframes explainPoint{0%,76%,100%{translate:0 0}30%{translate:0 -22px;rotate:16deg}52%{translate:0 -12px}}
+ @keyframes faceStar{from{transform:scale(.2) rotate(-28deg);opacity:0}28%{transform:scale(1.1);opacity:1}to{transform:translateY(-13px) scale(.68);opacity:0}}
+ @keyframes waveHello{0%,100%{rotate:0deg}35%,75%{rotate:-23deg}55%{rotate:14deg}}
+}
+.rewardAnchor{position:relative}
+.rewardAnchor>.lumaReward{display:block;position:absolute;pointer-events:none;user-select:none;z-index:1;left:calc(100% + 35px);top:calc(50% - 15px);width:30px;height:30px}
+.rewardAnchor>.lumaReward.cheerLeft{left:auto;right:calc(100% + 35px)}
+.rewardAnchor>.lumaReward>svg{display:block;width:30px;height:30px;overflow:visible}
+.rewardAnchor>.lumaReward>i{width:6px;height:2.4px;border-radius:3px;position:absolute;top:calc(50% - 1px);left:calc(50% - 3px);opacity:0}
+#artist{position:relative}
+#artist>span,.railDrawing,.collection .pair>img{transform-origin:50% 80%}
+#artist::after{content:"";position:absolute;top:8%;right:8%;width:17px;height:15px;pointer-events:none;opacity:0;background:linear-gradient(110deg,transparent 36%,var(--blue) 38% 56%,transparent 58%) 0 0/9px 11px no-repeat,linear-gradient(135deg,transparent 40%,var(--blue) 42% 57%,transparent 59%) 7px 4px/10px 11px no-repeat}
+#artist[data-wave]::after,#artist:focus-visible::after{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ #artist>span,.railDrawing,.collection .pair>img{transition:translate .16s ease-out,rotate .19s ease-out}
+ #artist::after{transition:opacity .13s}
+}
+@media(prefers-reduced-motion:reduce){#artist:hover::after{opacity:1}}

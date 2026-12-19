@@ -1,0 +1,15 @@
+:is(#memo,[data-fold=memo]){padding:0 18px 12px;right:auto;overflow-wrap:anywhere;border-radius:18px;scroll-padding-top:50px}
+:is(#memo,[data-fold=memo]) header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;padding-top:10px;background:inherit;gap:10px;z-index:1}
+:is(#memo,[data-fold=memo]) header small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+:is(#memo,[data-fold=memo]) .fold{flex-shrink:0}
+:is(#memo,[data-fold=memo]) p{margin:6px 2px;line-height:1.72}
+:is(#memo,[data-fold=memo]) .more{padding-left:2px}
+#memoList input{width:100%;background:var(--soft);color:var(--text);border:1px solid var(--rule);border-radius:11px;padding:9px 12px;margin:4px 0 10px}
+#memoList .results{max-height:48vh;overflow:auto;overscroll-behavior:contain;margin:6px -8px}
+#memoList .row>span>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#memoList .row small{margin-bottom:3px}
+#memoList .row:focus-visible{outline-offset:-3px}
+article .notePin[aria-expanded=true]{color:var(--blue);background:var(--tint)}
+article .heading .notePin{color:var(--blue)}
+article .notePin{display:grid;place-items:center;line-height:1}
+@media(max-height:540px){:is(#memo,[data-fold=memo]) p{font-size:18px}#memoList .results{max-height:37vh}}

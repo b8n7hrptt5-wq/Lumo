@@ -1,0 +1,208 @@
+/* The same bounds as the reading paper, with a single independent scroll area. */
+:is(#panel,#examRoom)[data-place]{
+ position:fixed;inset:0 var(--edge,0px) var(--edge,0px) var(--rail,0px);margin:0;
+ width:calc(100vw - var(--rail,0px) - var(--edge,0px));height:calc(100vh - var(--edge,0px));
+ max-height:none;max-width:none;border-radius:0;box-shadow:none;z-index:32;
+ background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain;
+}
+.withRail :is(#panel,#examRoom)[data-place]{border-radius:23px;box-shadow:0 5px 22px #18213d09}
+body:has(dialog[open][data-place]) :is(#floating,#line,#readingBand,#whereAmI,#readingTime){visibility:hidden}
+#panel[data-place]{
+ --gutter:clamp(24px,4vw,62px);--inner:1030px;
+ padding:clamp(22px,4vh,42px) max(var(--gutter),calc((100% - var(--rail,0px) - var(--edge,0px) - var(--inner))/2)) 45px;
+ overflow:auto;scroll-padding:48px;
+}
+#panel[data-place] h2{font-weight:550;font-size:23px;line-height:32px;outline:none;margin:0 40px 24px 0}
+#panel[data-place]>.close,#examRoom[data-place] .examDismiss{
+ display:grid;place-items:center;width:32px;height:32px;color:var(--dim);border-radius:50%;padding:0;
+ background:color-mix(in srgb,var(--soft) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+#panel[data-place]>.close{float:right;position:sticky;top:0;z-index:9;margin:0 calc(18px - max(var(--gutter), (100vw - var(--rail,0px) - var(--edge,0px) - var(--inner))/2)) 0 0}
+#panel[data-place]>.close:hover,#examRoom[data-place] .examDismiss:hover{color:var(--text);background:var(--rule)}
+#panel[data-place] .close svg,#examRoom[data-place] .examDismiss svg{width:17px;height:17px}
+#panel[data-place] .mistakePrompt strong{font-weight:400;font-size:16px;line-height:1.72;display:block}
+#panel[data-place] .mistakeRow{padding:18px 0 12px}
+#panel[data-place] .mistakePrompt{gap:26px}
+#panel[data-place] .mistakePrompt small{margin-bottom:6px}
+#panel[data-place] .mistakePrompt button{font-size:14px;color:var(--blue)}
+#panel[data-place] .mistakeRow summary{font-size:13px;color:var(--dim)}
+#panel[data-place] .mistakePage>.foot{display:none}
+#panel[data-place] .mistakeTools{gap:12px;grid-template-columns:minmax(145px,1fr) repeat(3,minmax(92px,13%))}
+#panel[data-place] .mistakeTools :is(input,select){height:36px;border:1px solid transparent;font-size:14px}
+#panel[data-place] .mistakeCounts{padding:4px 0}
+#panel[data-place].courses{padding:0}
+#panel[data-place].courses>.close{margin:18px 18px 0 0}
+#panel[data-place].courses .catalogHead{height:68px;padding:0 68px 0 28px}
+#panel[data-place].courses .catalogHead h2{margin:0}
+#panel[data-place].courses .catalogBody{height:calc(100% - 122px);min-height:230px}
+#panel[data-place].courses .courseSummary{height:54px}
+#panel[data-place].sourceDialog{padding:8px 13px 0}
+#panel[data-place].sourceDialog>.close{margin:10px 5px 0 0}
+#panel[data-place] .sourceHead h2{margin:0}
+#panel[data-place] #sourceOriginals .sourceList{height:max(160px,calc(100vh - var(--edge,0px) - 342px))}
+#panel[data-place] #sourceUnits .sourceList{height:max(160px,calc(100vh - var(--edge,0px) - 238px))}
+#panel[data-place] .preferences{height:calc(100% - 56px);min-height:260px;grid-template-columns:clamp(146px,20%,200px) minmax(0,1fr);gap:3vw}
+#panel[data-place] #savedList{max-height:calc(100% - 110px)}
+#panel[data-place] .emptySaved{padding:19vh 0}
+#panel[data-place]:is([data-place=import],[data-place=vaults],[data-place=today],[data-place=settings]:not(.settingsView):not(:has(#studio))){--inner:710px}
+#panel[data-place] .addCourse{margin-top:clamp(20px,12vh,160px)}
+#panel[data-place] .addCourse h2{margin-inline:0}
+#examRoom[data-place] .examBar{padding:12px 20px 12px 32px;gap:16px;border:0}
+#examRoom[data-place] .examBar strong{order:-1;text-align:left;font-size:19px}
+#examRoom[data-place] .examDismiss{order:2}
+#examRoom[data-place] .examDismiss::before{display:none}
+#examRoom[data-place] .examIntro{max-width:980px;padding:14px clamp(20px,4vw,52px) 50px}
+@media(max-width:760px){
+ #panel[data-place]{--gutter:18px}
+ #panel[data-place] .mistakeTools{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #panel[data-place] .mistakeTools input{grid-column:1/-1}
+ #panel[data-place] .preferences{display:block;height:auto}
+ #panel[data-place] .preferences nav{display:flex;overflow:auto;margin-bottom:14px}
+ #panel[data-place] .preferences nav button{flex:none;width:auto}
+}
+/* The first button follows the next task. Keep secondary actions quieter. */
+#scroll .audioArrival:not(.showWords) .arrivalAction{width:44px;height:44px;position:relative}
+#scroll .audioArrival:not(.showWords) #dayStart .arrivalAction{color:var(--blue);background:var(--tint)}
+#scroll .audioArrival:not(.showWords) .arrivalAction svg{width:23px;height:23px;stroke-width:1.6}
+#scroll .audioArrival [data-tip]{overflow:visible;position:relative}
+#scroll .audioArrival [data-tip]::before{
+ content:attr(data-tip);position:absolute;opacity:0;visibility:hidden;pointer-events:none;z-index:8;
+ left:50%;top:calc(100% + 5px);transform:translate(-50%,-3px);padding:5px 10px;
+ font:400 13px/1.5 system-ui;background:var(--text);color:var(--paper);border-radius:9px;
+ width:max-content;max-width:210px;white-space:normal;transition:opacity .13s,transform .13s
+}
+#scroll .audioArrival .arrivalDock [data-tip]::before{top:auto;bottom:calc(100% + 8px)}
+#scroll .audioArrival [data-tip]:is(:hover,:focus-visible)::before{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#scroll .audioArrival #dayStart button:focus-visible{outline:2px solid var(--blue)}
+@media(prefers-reduced-motion:reduce){#scroll .audioArrival [data-tip]::before{transition:none}}
+
+/* Daily collection */
+.streak{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:1.65;font-weight:400;color:var(--dim);margin:12px auto 0}
+/* Reserve the hint line so hovering never covers the reward or moves the dock. */
+#scroll .audioArrival:not(.showWords) .streak{margin-top:36px}
+.streak svg{width:16px;height:16px;stroke:#ce902c;stroke-width:1.6;fill:#ffdc7b;stroke-linejoin:round}
+.streak.earned{color:var(--text);background:color-mix(in srgb,#ffd55d 16%,var(--paper));padding:7px 14px;border-radius:20px}
+#panel .collection .displaySet,#panel .pair,.wearActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#panel .collection .displaySet{padding:15px 0 26px;gap:4vw;border-bottom:1px solid var(--rule);margin-bottom:20px}
+#panel .pair{align-items:end;flex-wrap:nowrap;gap:4px}
+.pair .bear{width:min(19vw,160px)}
+.pair img{width:min(17vw,133px);mix-blend-mode:multiply}
+.collection .displaySet>div+div{flex:1 1 210px}
+.collection h3{font-size:22px;font-weight:550;margin:4px 0 12px}
+.collection .wearActions button,.breakTools button{color:var(--blue);font-size:14px;background:var(--tint);border-radius:18px}
+.collection .wearActions button:disabled{color:var(--dim);background:var(--soft)}
+.collection .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.collection .shelf button{display:grid;place-items:center;padding:14px 4px;border-radius:14px;color:var(--dim);font-size:13px;gap:10px}
+.collection .shelf button[aria-pressed=true]{background:var(--tint);color:var(--blue)}
+.collection .shelf :is(.bear,.sealed){width:74px;height:74px}
+.collection .sealed{border:1px dashed var(--dim);border-radius:50%;display:grid;place-items:center;font-size:18px}
+@media(prefers-color-scheme:dark){.pair img{filter:invert(1);mix-blend-mode:screen}}
+/* Reading and breaks */
+#luma .readerBook{opacity:0;transform:translateY(50px);transition:opacity .2s,transform .32s}
+#luma.readingAlong:not(:hover,.asking,[aria-expanded=true]) .readerBook{opacity:1;transform:none}
+#luma.readingAlong:not(:hover,.asking,[aria-expanded=true]) .look{translate:0 10px}
+.musicRest{text-align:center;display:flex;flex-direction:column;align-items:center;min-height:100%;justify-content:center}
+.musicRest .breakStage{width:260px;max-width:74%;margin-bottom:24px}
+.musicRest .bear{width:100%;overflow:visible}
+#panel .musicRest h2{margin:0}
+.musicRest .dim{margin:8px 0 16px}
+.musicRest label{font-size:14px;margin:25px auto 5px;color:var(--dim)}
+.musicRest label input{vertical-align:middle}
+.musicRest .breakTools{display:flex;gap:10px;margin-bottom:28px}
+.musicRest:not([data-dance=quiet]) :is(.pawLeft,.pawRight){display:none}
+.musicRest[data-dance=shake] .beatHand{transform:rotate(-23deg)}
+.musicRest[data-dance=drum] .beatHand{transform:rotate(20deg)}
+@media(prefers-reduced-motion:no-preference){
+ #luma.readingAlong:not(:hover,.asking,[aria-expanded=true]) .eyes{animation:readingBlink 5.5s infinite;transform-origin:center}
+ @keyframes readingBlink{0%,83%,87%,100%{transform:scaleY(1)}85%{transform:scaleY(.09)}}
+ #luma.readingAlong:not(:hover,.asking,[aria-expanded=true]) .turnLeaf{animation:turnPaper 11s infinite}
+ #luma.readingAlong:not(:hover,.asking,[aria-expanded=true]) .look{animation:followBook 5.5s ease-in-out infinite}
+ .musicRest:not([data-dance=quiet]) .bear{animation:groove 1.08s ease-in-out infinite}
+ .musicRest[data-dance=quiet] .bear{animation:doze 5.4s ease-in-out infinite}
+ .musicRest[data-dance=shake] .beatHand{animation:shakeIt .54s ease-in-out infinite}
+ .musicRest[data-dance=drum] .beatHand{animation:hitDrum .54s ease-in-out infinite}
+ .musicRest[data-dance=conduct] .beatHand{animation:conduct 1.08s ease-in-out infinite}
+ .musicRest[data-dance] .rightHand{animation-delay:-.27s}
+ .musicRest:not([data-dance=quiet]) .eyes{animation:blinkBeat 4.32s infinite;transform-origin:center}
+ .streak.earned svg{animation:glint .75s ease-out}
+ @keyframes turnPaper{0%,78%{opacity:0;transform:scaleX(1)}80%{opacity:1}86%{transform:matrix(.61,-.32,0,1,0,0)}89%{transform:matrix(.06,-.42,0,1,0,0)}93%{transform:matrix(-.73,-.24,0,1,0,0);opacity:1}97%,100%{transform:scaleX(-1);opacity:0}}
+ @keyframes followBook{0%,45%,100%{translate:-6px 9px}38%,80%{translate:6px 11px}88%,92%{translate:0 -5px}}
+ @keyframes groove{0%,100%{transform:translate(-4%,0) rotate(-6deg)}25%,75%{transform:translate(0,4%) rotate(0)}50%{transform:translate(4%,0) rotate(6deg)}}
+ @keyframes shakeIt{0%,100%{transform:translate(-8px,-36px) rotate(-41deg)}45%{transform:translate(2px,9px) rotate(-6deg)}65%{transform:translate(-7px,-5px) rotate(-19deg)}}
+ @keyframes hitDrum{0%,100%{transform:translateY(-39px) rotate(-20deg)}38%{transform:translateY(11px) rotate(27deg)}61%{transform:translateY(-17px) rotate(9deg)}}
+ @keyframes conduct{0%,100%{transform:translate(0,-30px) rotate(-15deg)}30%{transform:translate(20px,24px) rotate(32deg)}58%{transform:translate(-18px,1px) rotate(-38deg)}}
+ @keyframes blinkBeat{0%,50%,55%,100%{transform:scaleY(1)}52%{transform:scaleY(.1)}}
+ @keyframes doze{50%{transform:translateY(6px) rotate(3deg)}}
+ @keyframes glint{0%{transform:scale(.2) rotate(-80deg)}70%{transform:scale(1.32)}}
+}
+@media(prefers-reduced-motion:reduce){#luma .readerBook{transition:none}}
+
+/* Guided setup */
+.firstLight{position:fixed;width:1px;height:1px;pointer-events:none;z-index:20}
+.firstLight i{position:absolute;width:12px;height:12px;left:-6px;top:-6px;border-radius:50%;background:#7bbaff;opacity:0}
+.firstLight i:nth-child(3n){background:#ffe499;border-radius:3px}
+.firstLight i:nth-child(4n){background:#94e4cc}
+#panel .addCourse{display:grid;justify-items:center;margin-top:3vh}
+#panel .addCourse>.bear{width:112px;margin-bottom:18px}
+:is(#panel,#scroll) .meetStep{max-width:510px;width:100%}
+:is(#panel,#scroll) .meetStep h2{margin:0 auto 12px;font-size:clamp(21px,3.5vh,26px)}
+:is(#panel,#scroll) .meetStep .metExplain{font:400 15px/1.8 system-ui;color:var(--dim);text-wrap:pretty;max-width:390px;margin:0 auto 12px}
+:is(#panel,#scroll) .meetStep .walkButtons{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:17px;flex-wrap:wrap}
+:is(#panel,#scroll) .meetStep :is(.meetNext,.site){background:var(--tint);color:var(--blue);font-weight:500;border-radius:21px;padding:9px 18px}
+:is(#panel,#scroll) .meetStep .site{background:transparent}
+:is(#panel,#scroll) .walkError:not(:empty){color:light-dark(#a73d14,#ffb193);font-size:14px}
+.budgetFields{margin:20px auto;max-width:325px}
+.budgetFields label{display:grid;grid-template-columns:1fr 88px 56px;gap:10px;align-items:center;font-size:14px;text-align:left;margin:12px 0}
+.budgetFields input{background:var(--soft);border:1px solid var(--rule);border-radius:10px;color:var(--text);padding:7px 10px;min-width:0}
+@media(max-height:620px){#scroll .meet>.bear,#panel .addCourse>.bear{width:80px;margin-bottom:7px}}
+
+
+/* Review keeps the same reading width and scroll surface as the other pages. */
+#panel[data-place=review]{
+ background:color-mix(in srgb,var(--soft) 54%,var(--paper));
+ --review-edge:color-mix(in srgb,var(--rule) 68%,transparent);
+}
+.mistakeOverview:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.mistakeOverview button,.mistakeExams,#panel[data-place] .mistakeRow,.noMistakes{
+ background:var(--paper);border:1px solid var(--review-edge);border-radius:17px;
+ box-shadow:0 2px 5px #26395804;
+}
+.mistakeOverview button{display:flex;align-items:center;padding:13px 17px;gap:12px;min-width:0;font-size:15px;text-align:start}
+.mistakeOverview button:hover{border-color:var(--blue)}
+.mistakeOverview button[aria-pressed=true]{border-color:color-mix(in srgb,var(--blue) 50%,transparent);background:var(--tint);color:var(--blue)}
+.mistakeOverview b{margin-inline-start:auto;font-size:23px;font-weight:500}
+.reviewArt{width:46px;height:46px;flex:none;display:grid;place-items:center}
+.reviewArt .bear,.noMistakes .bear{width:100%;height:auto;display:block}
+[data-bucket=due] .reviewArt{color:#cb8736}
+[data-bucket=doing] .reviewArt{color:#42968d}
+.mistakeExams{padding:16px 21px;margin-bottom:22px}
+.mistakeExams h3{margin:0 0 4px}
+.noMistakes{padding:56px 20px;display:grid;justify-items:center;text-align:center;color:var(--dim)}
+.noMistakes .bear{width:86px}
+#panel[data-place] .mistakeTools :is(input,select){height:38px;background:var(--paper);border-color:var(--review-edge);padding-inline:12px}
+#panel[data-place] .mistakeTools:has(#mistakeStatus[hidden]){grid-template-columns:minmax(120px,1fr) repeat(2,minmax(100px,16%))}
+#panel[data-place] .mistakeRow{padding:17px 21px 10px;margin-bottom:12px}
+#panel[data-place] .mistakePrompt small{font-size:13px;line-height:1.65;margin-bottom:9px;color:var(--dim)}
+.mistakeTopic{display:inline-block;margin-inline-end:6px;padding:1px 8px;border-radius:6px;background:var(--tint);color:var(--blue)}
+#panel[data-place] .mistakeActions [data-act],#panel[data-place] .mistakeActions [data-remove=restore]{padding:7px 14px;background:var(--tint);border-radius:20px}
+#panel[data-place] .mistakeActions [data-remove=ask]{color:var(--dim);font-size:13px}
+#panel[data-place] .mistakeActions [data-remove=ask]:hover{color:var(--danger,#be473b)}
+#panel[data-place] .mistakeRow summary{width:fit-content;margin-top:5px}
+#panel[data-place] .mistakeRow summary:hover{color:var(--blue)}
+#panel[data-place] .mistakeRow summary span{font-size:13px}
+@media (max-width:930px){
+ .mistakeOverview button{gap:6px;padding:9px 12px;font-size:14px}
+ .reviewArt{width:32px;height:36px}
+ .mistakeOverview b{font-size:19px}
+ #panel[data-place] .mistakePrompt{flex-direction:column;gap:10px;align-items:stretch}
+ #panel[data-place] .mistakeActions{justify-content:flex-end}
+}
+@media (max-width:720px){
+ .mistakeOverview{gap:6px!important}
+ .mistakeOverview button{flex-direction:column;text-align:center}
+ .mistakeOverview b{margin:0}
+ #panel[data-place] .mistakeTools:has(#mistakeStatus[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel[data-place] .mistakeTools:has(#mistakeStatus[hidden]) input{grid-column:1/-1}
+ #panel[data-place] .mistakeRow{padding:14px}
+}
+@media(prefers-reduced-motion:no-preference){.mistakeOverview button,.mistakeActions button{transition:background-color .15s,border-color .15s,color .15s}}

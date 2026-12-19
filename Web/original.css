@@ -1,0 +1,17 @@
+.originalPage{margin:1em 0 1.6em}
+.originalPage figcaption{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:.86em}
+.originalPage img{display:block;max-width:100%;height:auto;margin:auto;box-shadow:0 1px 9px #1628581f;border-radius:4px}
+dialog.pageView{padding:12px;max-width:none;width:calc(100vw - 32px);height:calc(100vh - 32px);max-height:none;overflow:hidden}
+.pageView header{display:flex;align-items:center;gap:8px;margin-right:42px}
+.pageView header strong{flex:1;padding-left:10px;font-size:15px;font-variant-numeric:tabular-nums}
+.pageView header button{font-size:19px;min-width:32px;padding:5px 10px}
+.pageView [data-view=fit]{font-size:14px;min-width:84px}
+.originalSheet{background:var(--soft);border-radius:14px;margin-top:10px;position:relative;overflow:auto;display:flex;height:calc(100% - 52px);overscroll-behavior:contain;cursor:zoom-in}
+.originalSheet.zoomed{cursor:grab}
+.originalSheet.zoomed:active{cursor:grabbing}
+.originalSheet img{display:block;margin:auto;height:auto;flex:none;max-width:none;box-shadow:0 1px 10px #15274526}
+#draftTask{border-bottom:1px solid var(--rule);padding:6px 3px 10px;margin-bottom:4px}
+#draftTask[hidden]{display:none}
+#draftTask .row{font-weight:500}
+#draftTask progress{height:5px;width:100%;display:block;accent-color:var(--blue)}
+#draftTask .link{color:var(--dim);font-size:13px}

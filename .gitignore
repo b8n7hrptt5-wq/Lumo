@@ -1,0 +1,7 @@
+.build/
+Private/
+*.app/
+.DS_Store
+.buildlog
+
+xcuserdata/

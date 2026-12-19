@@ -1,0 +1,9 @@
+.preferences .languageRow,.meetStep .languageRow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 0;font-size:15px}
+.languageRow select{font:inherit;color:inherit;background:var(--soft);border:1px solid var(--rule);padding:6px 12px;border-radius:10px;min-height:34px}
+.meetStep .languageRow{max-width:346px;margin:10px auto 0;color:var(--dim)}
+html:lang(en) :is(.preferences,.meetStep,#sidebar,#draftBatch,.materialIntake,.foot) :is(button,small,label,h1,h2){letter-spacing:normal;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+html:lang(en) .preferences nav button{height:auto;min-height:40px;text-align:left}
+html:lang(en) :is(.foot,.walkButtons,.meetOptions){flex-wrap:wrap}
+html:lang(en) .preferences .settingSwitch{gap:14px}
+html:lang(en) #sidebar .row span{font-size:14px}
+html:lang(ja) :is(.preferences,.meetStep,#sidebar){line-break:strict;letter-spacing:normal}

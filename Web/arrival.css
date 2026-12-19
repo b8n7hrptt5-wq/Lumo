@@ -1,0 +1,59 @@
+/* Keep the paper and pencil in the character's own coordinate system. */
+.bear .plannerArt{display:none;transform-origin:0 105px}
+#scroll .checkIn>.bear{overflow:visible}
+#scroll .checkIn.planning>.bear .plannerArt{display:inline}
+#scroll .checkIn.planning>.bear :is(.accessory,.pawLeft,.pawRight,.thinkingDots,.consider){display:none}
+#scroll .checkIn.planning>.bear .look{transform:translateY(12px)!important}
+#scroll .checkIn.planning>.bear .mouth{display:inline}
+#scroll .meet{width:min(510px,90vw);margin:auto;text-align:center}
+#scroll .meet>.bear{width:clamp(92px,19vh,152px);margin:0 auto 25px;filter:drop-shadow(0 10px 13px #264b7f16)}
+:is(#scroll,#panel) .meetStep :is(h1,h2),#scroll .checkIn:not(.meet) h1{color:var(--text);font-size:clamp(22px,3.5vh,29px);font-weight:500;line-height:1.5;letter-spacing:.02em;margin:0 auto 20px;outline:none;text-wrap:balance}
+:is(#scroll,#panel) .meetStep small{display:block;margin:18px auto 0;max-width:350px;font:400 12px/1.65 system-ui;color:var(--dim);text-wrap:balance}
+:is(#scroll,#panel) .meetStep button{font-size:15px;padding:11px 15px;border:0;background:none;color:var(--dim);border-radius:15px}
+:is(#scroll,#panel) .meetStep :is(.meetNext,button:hover){color:var(--blue)}
+:is(#scroll,#panel) .meetStep .meetField,:is(#scroll,#panel) .meetStep .meetOptions{margin:24px auto 12px;max-width:372px;background:color-mix(in srgb,var(--paper) 76%,transparent);border-radius:24px;border:1px solid var(--rule);box-shadow:inset 0 1px 1px #fff8,0 6px 26px #36629f0e;-webkit-backdrop-filter:blur(22px) saturate(145%);backdrop-filter:blur(22px) saturate(145%)}
+:is(#scroll,#panel) .meetStep .meetField{display:flex;align-items:center;padding:7px 9px 7px 20px;border-radius:32px}
+#scroll .meetField:focus-within{box-shadow:0 0 0 3px #669bf924,0 8px 26px #36629f0e;border-color:#8db3fa}
+#scroll .meetField input{flex:1;min-width:0;font:400 16px/1.6 system-ui;outline:none;border:0;background:none;padding:0;color:var(--text);box-shadow:none}
+#scroll .meetField button{padding:0;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-size:24px;color:white;background:var(--button)}
+:is(#scroll,#panel) .meetOptions button{display:flex;align-items:center;gap:14px;width:100%;padding:18px 22px;color:var(--text)}
+:is(#scroll,#panel) .meetOptions button+button{border-top:1px solid var(--rule);border-radius:0}
+:is(#scroll,#panel) .meetOptions button svg:last-child{margin-left:auto;width:15px;color:var(--dim)}
+:is(#scroll,#panel) .meetOptions button svg:first-child{color:var(--blue)}
+:is(#scroll,#panel) .meetStep ol{margin:18px auto;text-align:left;line-height:1.65;max-width:360px;list-style:decimal;padding:0 0 0 23px;font-size:15px}
+:is(#scroll,#panel) .meetStep li{margin:10px 0;padding-left:6px}
+.meetStep li::marker{color:var(--blue);font-variant-numeric:tabular-nums}
+#scroll .checkIn #arrivalPrompt{max-width:32em;line-height:1.65;text-wrap:balance}
+@media(prefers-reduced-motion:no-preference){
+ .planning .plannerArt{animation:openPad .42s cubic-bezier(.24,.94,.24,1.1) both}
+ .planning .notepad{animation:balancePad 1.6s ease-in-out infinite}
+ .planning .pencilHand{transform-origin:73px 95px;animation:checkPad 1.6s ease-in-out infinite}
+ .planning .tickInk{stroke-dasharray:26;animation:drawTick 1.6s ease-in-out infinite}
+ .planning>.bear{animation:readPad 1.6s ease-in-out infinite}
+ .meetOptions button svg:last-child{transition:translate .18s ease}
+ .meetOptions button:hover svg:last-child{translate:3px 0}
+ @keyframes openPad{from{opacity:0;transform:translateY(44px) scale(.78)}}
+ @keyframes readPad{0%,100%{rotate:-2deg}45%{rotate:2deg;translate:0 -3px}}
+ @keyframes balancePad{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+ @keyframes drawTick{0%,8%{stroke-dashoffset:26}64%,100%{stroke-dashoffset:0}}
+ @keyframes checkPad{
+  0%,100%{transform:translate(-49px,-46px) rotate(4deg)}
+  16%{transform:translate(-33px,-34px) rotate(-6deg)}
+  29%{transform:translate(6px,-38px) rotate(7deg)}
+  37%{transform:translate(-44px,-12px)}
+  53%{transform:translate(7px,-17px) rotate(6deg)}
+  64%{transform:translate(-40px,13px)}
+  81%{transform:translate(9px,4px) rotate(-7deg)}
+ }
+}
+@media(prefers-reduced-transparency:reduce){:is(#scroll,#panel) .meetStep :is(.meetField,.meetOptions){background:var(--paper);backdrop-filter:none}}
+
+
+#panel .addCourse{text-align:center;margin:12px auto 6px}
+#panel .addCourse h2{margin:0 auto 20px;line-height:1.45;font-size:21px;font-weight:500}
+:is(#scroll,#panel) .meetStep .meetOptions button{border-radius:0}
+:is(#scroll,#panel) .meetStep .meetOptions button:first-child{border-radius:22px 22px 0 0}
+:is(#scroll,#panel) .meetStep .meetOptions button:last-child{border-radius:0 0 22px 22px}
+:is(#scroll,#panel) .meetStep .meetOptions button:hover{background:var(--tint)}
+#scroll .meetStep .meetField button:hover{color:white;filter:brightness(1.05)}
+#scroll .checkIn .dayLinks{flex-wrap:wrap}

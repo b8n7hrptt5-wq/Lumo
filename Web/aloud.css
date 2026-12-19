@@ -1,0 +1,9 @@
+::highlight(luma-reading){background-color:rgba(68,151,255,.22)}
+.spokenRects{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.spokenRects i{position:absolute;background:rgba(68,151,255,.2);border-radius:3px}
+#readingBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;padding:3px 7px;border-radius:24px;font-size:15px}
+#readingBar button{border-radius:19px;min-height:35px}
+#readingBar .end{color:var(--dim)}
+#floating:has(#pens) #readingBar{bottom:104px}
+.sc .sub::selection,.sc .prose ::selection{background:#ff71704a;color:inherit}
+@media(prefers-color-scheme:dark){::highlight(luma-reading){background-color:rgba(68,151,255,.35)}}

@@ -1,0 +1,71 @@
+#scroll article .prose,.readingSample{line-height:var(--read-leading,1.86);letter-spacing:var(--read-tracking,normal)}
+#scroll article .qtext{line-height:var(--read-stem,1.65);letter-spacing:var(--read-tracking,normal)}
+#scroll article :is(.prose,.qtext) :is(code,.lumaFormula,kbd,math){letter-spacing:normal}
+#readingForm .readingSample{overflow:hidden;border-radius:12px;background:var(--paper);border:1px solid var(--rule);font-size:17px;padding:10px 0;margin:12px 0 18px}
+.readingSample span{display:block;padding:0 14px}
+#readingForm .readingCheck{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px}
+#readingForm .readingCheck input{margin:0;width:16px;height:16px}
+.readerAdjust{display:grid;grid-template-columns:3em minmax(60px,1fr) 4.2em;gap:12px;align-items:center;min-height:40px}
+.readerAdjust input{min-width:0;margin:0;width:100%;cursor:pointer}
+.readerAdjust output{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.readerAdjust:has(:disabled),.readingSmall{color:var(--dim)}
+#readingForm .readingSmall{font-size:14px;line-height:1.55;margin:8px 0}
+#readingForm .foot{justify-content:space-between}
+dialog:has(#readingForm),dialog.mistakes{background:var(--paper)}
+@media(max-height:565px){
+  dialog:has(#readingForm){padding:15px 22px;max-height:calc(100vh - 24px)}
+  #readingForm h2{margin:0 0 8px;font-size:19px}
+  #readingForm .readingSample{margin:6px 0 9px;font-size:15px;padding:5px 0}
+  #readingForm .readingSample span:first-child{display:none}
+  #readingForm .readingCheck{margin:4px 0}
+  .readerAdjust{min-height:32px}
+  #readingForm .readingSmall{margin:5px 0;font-size:13px}
+  #readingForm .foot{margin-top:8px}
+}
+#whereAmI{position:fixed;top:0;height:9px;left:0;right:0;z-index:3;cursor:help}
+#whereAmI:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+#readingTime{pointer-events:none;z-index:5;position:fixed;left:50%;top:12px;transform:translateX(-50%);font-size:14px;
+  width:max-content;max-width:85vw;border-radius:16px;padding:5px 13px;background:var(--paper);color:var(--text);
+  font-variant-numeric:tabular-nums;box-shadow:var(--shadow);border:1px solid var(--rule)}
+body:has(dialog[open]) #readingTime,.drawing #whereAmI{display:none}
+
+
+/* The glass edge catches the light without softening the text inside. */
+#readingBand,.sampleLens{
+  --rim:rgba(66,132,225,.26);--edge:#ffffffed;--glow:#fffa;
+  --wash:#a8cdff13;--mist-ink:139,167,204;
+  position:fixed;pointer-events:none;z-index:1;
+  border-radius:999px;
+  background:
+    radial-gradient(ellipse 125px 48% at var(--shine,32%) 0%,var(--glow),transparent),
+    linear-gradient(180deg,#ffffff35 0%,transparent 26%,transparent 67%,#559eff10),
+    linear-gradient(95deg,#64adff25,transparent 16%,transparent 82%,#72b1ff26),
+    var(--wash);
+  box-shadow:inset 0 1.3px 1px var(--edge),inset 0 -1px 1px #679cf13d,
+    inset 3px 0 3px var(--glow),inset -2px 0 2px var(--glow),
+    0 0 0 .8px var(--rim),0 3px 8px #254f9612;
+}
+.sampleLens{position:absolute}
+#readingForm .readingSample{position:relative;padding:6px;border-radius:18px;background:var(--paper)}
+.readingSample span{padding-inline:13px}
+:is(#readingBand,.sampleLens):not(.noMist):before{
+  content:"";position:absolute;pointer-events:none;
+  left:var(--veil-left);top:var(--veil-top);width:var(--veil-width);height:var(--veil-height);
+  background:rgba(var(--mist-ink),var(--mist));
+  -webkit-backdrop-filter:blur(var(--frost)) saturate(110%);
+  backdrop-filter:blur(var(--frost)) saturate(110%);
+  clip-path:var(--aperture);
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(#readingBand,.sampleLens).glide{transition:top 105ms cubic-bezier(.16,.74,.22,1)}
+  :is(#readingBand,.sampleLens).glide:before{transition:top 105ms cubic-bezier(.16,.74,.22,1),clip-path 105ms cubic-bezier(.16,.74,.22,1)}
+}
+@media(prefers-color-scheme:dark){
+ #readingBand,.sampleLens{--rim:#91bbff5c;--edge:#d7ebff7d;--glow:#e6f3ff36;--wash:#70acff1f;--mist-ink:0,7,21}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ :is(#readingBand,.sampleLens):not(.noMist):before{
+   -webkit-backdrop-filter:none;backdrop-filter:none
+ }
+ #readingBand,.sampleLens{background:none;box-shadow:none;outline:1.5px solid var(--blue)}
+}

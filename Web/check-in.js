@@ -1,0 +1,276 @@
+'use strict';
+// One check-in per application launch. This is separate from switching collections
+// or reloading the reader. Only the date and the return route survive a relaunch.
+globalThis.CheckIn=(()=>{
+ let session=null;
+ function prepare(quiet=false){
+   if(!book||(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status!=='submitted')))return;
+   close();
+   const date=day(),record=st.days[date]??={id:st.current,submits:0};
+   const short=!!(record.opened||record.seconds||record.submits||record.reviewed||st.route!=='start');
+   const route=st.route==='start'?(record.checkInUnit===book.id?record.checkInReturn:null):st.route;
+   const back=short&&['book','quiz'].includes(route)?route:null;
+   record.opened=true;record.checkInReturn=back;record.checkInUnit=book.id;
+   if(back)st.resume=back;
+   st.route='start';
+   session={date,short,back,shown:quiet===true,id:book.id,minutes:short?1:10,elapsed:0,last:performance.now() };
+ }
+ function active(){
+   if(session&&(session.date!==day()||session.id!==book?.id||st.route!=='start'))close();
+   return !!session;
+ }
+ function close(){
+   if(!session)return;
+   clearInterval(session.timer);session=null;
+ }
+ // A complete example and the sentence explaining it are more useful than a heading.
+ function excerpt(section){
+   const lines=(section.body||[]).filter(p=>!/^###|^(?:\*\*)?(?:例题|解析|答案)/.test(p));
+   const text=lines.join(' ').replace(/\*\*/g,'').replace(/^[•-]\s*/,'');
+   const sentences=text.split(/(?<=[。！？])\s*/).filter(x=>x&&!/[?？]/.test(x));
+   const lead=sentences.slice(0,3).join('');
+   const rule=lines.find(p=>p.includes('**'))?.replace(/\*\*/g,'').split(/[？?]/).at(-1).trim()||'';
+   const key=lines.join(' ').match(/\*\*([^*，。？！：；]{2,12})\*\*/)?.[1];
+   const example=lead.length<=165?lead:sentences[0]||'';
+   const detail=(example+(rule&&!example.includes(rule)?' '+rule:'')).trim();
+   return {detail:detail.length>360?example:detail,key};
+ }
+ function yesterday(date=day(-1)){
+   const rec=st.days[date]||{},rows=[];
+   for(const b of books){
+     const data=st.units[b.id]||{},seen=new Set(Array.isArray(rec.readSections?.[b.id])?rec.readSections[b.id]:[]);
+     try{
+       const reinforced=JSON.parse(rec.reinforced?.[b.id]||'[]');
+       if(Array.isArray(reinforced))reinforced.forEach(id=>seen.add(id));
+     }catch{}
+     for(const q of b.questions){
+       const a=data.answers?.[q.id],r=data.reviews?.[q.id];
+       if(!a?.flagged&&!q.flagged&&(a?.firstDay===date||r?.day===date))seen.add(q.section);
+     }
+     if(!seen.size&&rec.id===b.id&&rec.seconds>0)seen.add(data.positions?.book?.section);
+     for(const s of b.sections){
+       if(data.completed!==date&&!seen.has(s.id))continue;
+       rows.push({bookId:b.id,id:s.id,subject:b.subject,title:s.title,unit:b.title,...excerpt(s)});
+     }
+   }
+   const recent=rows.findIndex(r=>r.bookId===rec.id&&r.id===rec.lastSection);
+   if(recent>0)rows.unshift(...rows.splice(recent,1));
+   return rows;
+ }
+ function pending(){return !!session&&!session.short&&!session.planned;}
+ function discuss(text,answer={}){
+   if(!active()||session.short||session.generating)return;
+   const s=session;
+   const picks=Array.isArray(answer.focus)?answer.focus:[];
+   s.rows.forEach((item,i)=>{
+     if(picks.includes(i+1)||(!answer.reply&&(text.includes(item.title)||text.includes(item.subject)))){
+       if(!s.picks.has(i))s.planned=false;
+       s.picks.add(i);
+     }
+   });
+   for(const box of page.querySelectorAll?.('[data-recap]')||[])box.checked=s.picks.has(Number(box.dataset.recap));
+   update(s.state);
+   if(pending()&&(answer.ready===true||/^(开始排课|生成课表|就这些|没了)[。！]?$/.test(text.trim()))){makePlan(true);return true;}
+ }
+ function makePlan(fromReply=false,direct=false){
+   if(!active()||!pending())return;
+   const field=$('#morning input');
+   if(!fromReply&&(Tutor.morningBusy()||field?.disabled||field?.value?.trim())){field?.focus();return;}
+   const s=session,groups=new Map();
+   if(!s.rows)s.rows=[];
+   for(const index of s.picks){
+     const r=s.rows[index];if(!r)continue;
+     if(!groups.has(r.bookId))groups.set(r.bookId,[]);
+     groups.get(r.bookId).push(r.id);
+   }
+   st.days[s.date].strengthen=[...groups].map(([bookId,sections])=>({bookId,sections}));
+   s.planned=true;s.generating=true;s.invited=false;s.done=true;
+   s.planAt=performance.now();
+   $('.checkIn')?.classList?.add('planning');
+   if(!direct)announce(({en:'I’ll put together today’s plan.',ja:'今日の予定を組みますね。','zh-Hant':'我來安排今天的課。'})[globalThis.LumaLanguage?.code]||(s.rows.length&&s.spoken?'好，我大致知道你掌握得怎么样了。现在给你排今天的课。':'好，我来安排今天的课。'));
+   Today.replan(false,!direct);
+   update(Today.currentAgenda());
+ }
+ function topic(r){
+   if(!r)return '';
+   if(r.detail?.includes('分散系'))return '分散系';
+   if(r.key&&r.key.length<=9&&!/[。！：]/.test(r.key))return r.key;
+   return '《'+r.title+'》';
+ }
+ function opening(rows,back,short=false,renew=false){
+   const reply=globalThis.MeetLuma?.greeting({short,renew})||'你好呀！',first=rows[0];
+   const lang=globalThis.LumaLanguage?.code,what=first?topic(first):'';
+   if(lang==='en')return {reply,check:first?'Do you remember '+what+' from '+(short?'earlier today':'yesterday')+'?':short?'How are you feeling?':'Want to chat or start a lesson?'};
+   if(lang==='ja')return {reply,check:first?(short?'今日':'昨日')+'学んだ「'+what+'」、覚えていますか？':short?'調子はどうですか？':'少し話しますか？ それとも始めますか？'};
+   if(lang==='zh-Hant')return {reply,check:first?(short?'今天':'昨天')+'我們聊到'+what+'，還記得嗎？':short?'現在感覺怎麼樣？':'想聊聊，還是直接開始上課？'};
+   if(first){
+     const last=st.days[day()]?.lastStudy;
+     const minutes=Math.floor((Date.now()-last)/60000);
+     const when=!short?'昨天':!(minutes>=0&&minutes<1440)?'今天':minutes<2?'刚才':
+       minutes<60?minutes+' 分钟前':Math.floor(minutes/60)+' 小时前';
+     return {reply,check:when+'我们聊到了'+(first.subject||'')+'里的'+topic(first)+'，还记得吗？'};
+   }
+   if(short)return {reply,check:back==='quiz'?'刚才做题还顺利吗？':'这会儿感觉怎么样？'};
+   return {reply,check:'今天想先聊点什么？也可以直接说“开始课程”。'};
+ }
+ function announce(line){
+   const s=session;if(!s)return;
+   s.lastLine=line;
+   const prompt=$('#arrivalPrompt');
+   if(prompt)prompt.textContent=line;
+   if(s.canSpeak&&s.away!==true)Tutor.announce?.(line);
+   else {prompt?.closest?.('.checkIn')?.classList.add('showWords');globalThis.LumaMotion?.respond?.();}
+ }
+ function command(text){
+   if(!active())return false;
+   const s=session;
+   const t=text.replace(/[。！？!?,，、\s~～吧呀啦啊]/g,'');
+   const yes=/^(yes|sure|ok|はい|好啊|可以)$/i.test(t)||/^(好|好的|行|可以|好呀|嗯|要|好嘞|没问题)$/.test(t);
+   const start=/^(?:start|start(?:my|the)?(?:lesson|class|course|learning)|letsstart|resume|continue|始めよう|開始|始めて|授業を始めて|勉強を始める|続ける|開始(?:課程|上課|學習)?|繼續學習)$/i.test(t)||/^(?:嗯|好的?|那|行|可以|现在|请|帮我|我们|直接|马上|就|那就|我要|想|我想|快点|先|不用聊了)*(?:开始(?:今天的?|今日的?)?(?:上课|学习|课程|学|上课了|下一课|练习|听课)?|上课|继续学习|接着学|进入课程|开课|学起来)(?:了|咯)?$/.test(t);
+   if(start||(s.invited&&yes)){
+     if(pending())makePlan(true,true);
+     const {next,extra}=Today.currentAgenda();
+     if(s.back)return back(),true;
+     if(next||extra)Today.dispatch(next?'begin':'extra');
+     else if(book)go(st.resume==='quiz'?'quiz':'book');
+     return true;
+   }
+   if(/^(?:好|好的|帮我|那就|现在|可以)*(?:开始排课|排课|生成(?:今天的|今日)?课表|安排今天的课|聊完了|就这些)$/.test(t)&&pending()){
+     makePlan(true);return true;
+   }
+   if(s.invited&&/^(?:再聊.*|等会.*|先不.*|不|暂时不.*)$/.test(t)){
+     more(false);announce('好，那就再聊会儿。你想聊什么？');return true;
+   }
+   s.spoken=true;return false;
+ }
+ function invite(s){
+   s.generating=false;s.done=true;s.invited=true;
+   $('.checkIn')?.classList?.remove('planning');
+   const state=s.state||{},task=state.next||state.extra;
+   const line=s.back?'要接着上次的'+(s.back==='quiz'?'练习':'课')+'吗？':
+     !task?'今天没有待办了。想继续看书吗？':
+     (s.short?'':state.err?'先用本机排好的课表。':'今天的课表排好了。')+'先'+(task.kind==='review'?'复习':'学')+task.subject+'，现在开始吗？';
+   announce(({en:s.back?'Ready to pick up where you left off?':task?'Shall we start with '+task.subject+'?':'All done. Want to keep reading?',ja:s.back?'続きから始めますか？':task?task.subject+'から始めますか？':'今日はここまでです。もう少し読みますか？','zh-Hant':s.back?'要接著上次的進度嗎？':task?'先學'+task.subject+'，現在開始嗎？':'今天的課都完成了，想繼續看書嗎？'})[globalThis.LumaLanguage?.code]||line);
+ }
+ function tick(){
+   const s=session;
+   if(!s||!active())return;
+   const now=performance.now(),delta=now-s.last;s.last=now;
+   if(!document.hidden&&!s.away&&!panel.open&&!Exam.visible()&&delta>=0&&delta<5000)s.elapsed+=delta;
+   if(document.hidden||s.away||panel.open||Exam.visible()||Guide.active()||Tutor.morningBusy()||$('#morning input')?.disabled||$('#morning input')?.value?.trim())return;
+   if(s.generating){
+     if(!s.state?.waiting&&performance.now()-s.planAt>=1500)invite(s);
+     return;
+   }
+   if(s.elapsed>=s.minutes*60000&&!s.done){
+     s.done=true;
+     if(pending())makePlan();else invite(s);
+     const el=$('#arrivalTime');
+     if(el)el.textContent='准备好了就开始，也可以接着聊';
+   }
+ }
+ function mount(state){
+   const s=session;
+   s.rows??=s.short?yesterday(day()).slice(0,1):yesterday();
+   s.picks??=new Set();
+   s.planned??=s.short;
+   if(s.short&&!s.rows.length&&s.back){
+     const sec=book.sections.find(x=>x.id===u.positions?.book?.section);
+     if(sec&&st.days[s.date]?.seconds)s.rows.push({bookId:book.id,id:sec.id,title:sec.title,unit:book.title,subject:book.subject,...excerpt(sec)});
+   }
+   s.intro??=opening(s.rows,s.back,s.short,true);
+   s.prompt=s.intro.reply;
+   const spoken=typeof CloudVoice!=='undefined'&&CloudVoice.ready()&&st.speakMorning!==false&&Tutor.enabled('chat');
+   const summary=!s.short&&s.rows.length?'<details class="recapTopics"><summary>昨天的内容 · '+s.rows.length+' 节</summary>'+s.rows.map((r,i)=>
+     '<label><input type="checkbox" data-recap="'+i+'" '+(s.picks.has(i)?'checked':'')+'><span>'+safe(r.subject+' · '+r.title)+'<small>'+safe(r.detail)+'</small></span></label>').join('')+'</details>':'';
+   const symbol=(key,desc,path)=>'<button type="button" id="'+key+'" aria-label="'+desc+'" data-tip="'+desc+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg></button>';
+   s.voice=true;s.canSpeak=spoken;
+   const bars=[3,6,11,7,16,21,11,17,9,6,3].map((h,i)=>'<i style="--peak:'+h+'px;animation-delay:-'+(i*157)+'ms"></i>').join('');
+   const dock='<div class="soundLines" aria-hidden="true">'+bars+'</div><div class="arrivalDock">'+symbol('arrivalCaption','显示或隐藏文字','M3 5h18v14H3z M6 11h4m4 0h4M6 15h12')+
+     symbol('arrivalMic','点一下说话，也可以按住空格','M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10a7 7 0 0 0 14 0M12 17v5M9 22h6')+
+     symbol('arrivalKeys','切换打字','M2 6h20v12H2z M6 10h.5m3.4 0h.5m3.4 0h.5m3.4 0h.5M8 14h8')+'</div>';
+   const headings=s.rows.map((r,i)=>(i+1)+' '+r.subject+'《'+r.unit+'》'+r.title).join('\n');
+   const context=(headings+'\n'+s.rows.map((r,i)=>(i+1)+' '+r.detail).join('\n')).trim().slice(0,5500);
+   const title=safe(s.intro.reply);
+   const local=!Tutor.enabled('chat');
+   page.innerHTML=`<div class="welcome"><div class="intro daily conversation checkIn audioArrival">
+     ${mascot()}<small id="arrivalTime">${local?'本机引导 · ':''}约 ${s.minutes} 分钟</small>
+     <h1>${title}</h1><p id="arrivalPrompt" aria-live="polite">${safe(s.lastLine||s.intro.check)}</p>${summary}${dock}
+     <div id="morning"></div><small id="statusPlan" role="status"></small>
+     <div id="dayStart"></div><div class="dayLinks">${act('today','今日安排','link')}</div>
+     ${globalThis.Keepsakes?.badge()||''}
+   </div></div>`;
+   for(const box of page.querySelectorAll?.('[data-recap]')||[])box.onchange=()=>{
+     if(box.checked)s.picks.add(+box.dataset.recap);else s.picks.delete(+box.dataset.recap);
+     s.planned=false;update(s.state);
+   };
+   const brief=(s.short?'同一天再次打开，约一分钟闲聊。以轻松的日常聊天为主，不安排新课，不考试，应用会在一分钟后邀请开始。':'今天第一次打开，约十分钟复盘。')+
+     (context?(s.short?'\n今天刚看过的内容\n':'\n昨日小节编号和课文摘句\n')+context:'\n没有可用的近期记录，不要假设学过什么。');
+   Tutor.morning(brief,local,{voice:true,spoken,short:s.short,prompt:s.prompt,intro:s.intro,rows:s.rows,revisit:s.shown});
+   s.shown=true;
+   $('#morning').addEventListener('input',Today.morningIdle);
+   clearInterval(s.timer);s.last=performance.now();s.timer=setInterval(tick,1000);
+   update(state);
+ }
+ function control(key,label,kind){
+   if(!session.voice)return act(key,label,kind);
+   const paths={
+     import:'M2 8V6q0-2 2-2h5l2 2h8q2 0 2 2v10q0 2-2 2H4q-2 0-2-2Zm0 1h19m-9.5 2.5v6m-3-3h6',
+     makePlan:'M13 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-7M7 8h4M7 12h2m2 4 1-4 8-9 3 3-8 9Z',
+     today:'M3 7q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2Zm0 2h18M8 3v4m8-4v4M8 15l3 3 5-6',
+     chatLonger:'M15 13q-2 2-6 2l-5 3 1-4C-1 10 2 3 9 3c7 0 10 6 6 10ZM18 9c5 1 6 7 2 9l1 3-5-2q-3 0-5-2M6 9h.1M9 9h.1M12 9h.1'
+   };
+   const art=paths[key]?'<path d="'+paths[key]+'"/>':'<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/><path d="M15 9l4 3-4 3Z" fill="currentColor" stroke-width="1"/>';
+   return '<button data-act="'+key+'" class="'+kind+' arrivalAction" aria-label="'+label+'" data-tip="'+label+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+art+'</svg><span>'+label+'</span></button>';
+ }
+ function update({next,extra,waiting,err,p}){
+   if(!active()||!$('#arrivalTime'))return;
+   const s=session,ended=st.earlyEnd===day(),task=ended?null:next||extra;
+   s.state={next,extra,waiting,err,p};
+   const root=$('.checkIn');
+   const risk=p?.risks?.find(x=>x.includes('还差至少')||x.includes('加强复习还需'));
+   root?.classList?.toggle('hasRisk',!!risk);
+   if(pending()){
+     $('#dayStart').dataset.key='';
+     $('#statusPlan').textContent=risk||'';
+     $('#dayStart').innerHTML=control('makePlan','生成今日课表','primary');
+     $('.checkIn .dayLinks').innerHTML=(task?control(next?'begin':'extra','直接开始','link'):'')+control('import','打开资料','link');
+     return;
+   }
+   const resume=s.back&&!ended;
+   $('#statusPlan').textContent=waiting?'正在安排今天的学习…':err?err:
+     resume?'接着学 · '+book.title:task?(s.short?'下一步':'计划已排好')+' · '+task.subject+' · '+task.title:
+     ended?'今天的学习已结束':'今天没有待学的任务';
+   if(risk)$('#statusPlan').textContent=risk;
+   const key=resume?'resumeFocus':task?(next?'begin':'extra'):'resumeHere';
+   const label=resume?(s.back==='quiz'?'继续练习':'继续学习'):task?(waiting?'先按本机计划开始':'开始学习'):'继续阅读';
+   const start=$('#dayStart');
+   if(start.dataset.key!==key||start.querySelector('.primary')?.textContent!==label){
+     start.dataset.key=key;
+     start.innerHTML=control(key,label,'primary');
+   }
+   const links=$('.checkIn .dayLinks');
+   links.innerHTML=(!waiting?control('chatLonger','再聊一会儿','link'):'')+control('today','今日安排','link')+control('import','打开资料','link');
+ }
+ function more(mic=true){
+   if(!active())return;
+   const input=$('#morning input');
+   if(!input)return;
+   session.done=false;session.invited=false;session.elapsed=0;session.minutes=1;
+   $('#arrivalTime').textContent='慢慢来，准备好了再开始';
+   if(!input.value&&!input.disabled&&!Tutor.morningBusy()){
+     const note=$('#morning .chatState');
+     if(note)note.textContent='还有哪一步想再想一想？';
+   }
+   if(mic&&session.voice&&!$('.checkIn')?.classList?.contains('typing')){
+     if(!Tutor.morningBusy()&&!input.disabled)$('#arrivalMic')?.click?.();
+   }else if(!session.voice||$('.checkIn')?.classList?.contains('typing'))input.focus({preventScroll:true});
+ }
+ function back(){
+   if(!active()||!session.back)return;
+   const route=session.back;
+   close();Today.cancelPending();Today.resume();go(route);
+ }
+ function away(value){if(session){session.away=value;session.last=performance.now();}}
+ return {pending,makePlan,discuss,yesterday,opening,command,short:()=>!!session?.short,prepare,active,mount,update,more,back,close,away};
+})();

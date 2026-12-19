@@ -1,0 +1,11 @@
+.webPractice{border-top:1px solid var(--rule);margin:2em 0 1.5em;padding-top:1em}
+.webPractice h3{font-size:1.04em;font-weight:590;margin:0 0 .35em}
+.webPractice ol{margin:.5em 0;padding-left:1.5em;font-size:.93em}
+.webPractice li{margin:.28em 0}
+.webPractice pre{background:var(--soft);border-radius:12px;padding:.8em 1.1em;margin:.6em 0 .85em;overflow-x:auto;font:normal .84em/1.65 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+.webPractice small{display:block;line-height:1.6;color:var(--dim);font-size:.79em}
+.webPractice .controls{margin:.55em 0;font-size:1em;gap:1em}
+.webPractice .controls button{font-size:.88em;padding:5px 8px;margin-left:-8px}
+.webPractice details{font-size:.9em;margin:.65em 0;color:inherit}
+.webPractice summary{color:var(--blue);cursor:pointer}
+.webPractice [aria-pressed=true]{background:var(--tint)}

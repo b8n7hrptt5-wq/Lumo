@@ -1,0 +1,44 @@
+/* Inline typesetting follows the reader's zoom, colour, selection and ink layer.
+   Reserve horizontal scrolling for an expression wider than its own line. */
+.lumaFormula{
+  display:inline-block;
+  vertical-align:middle;
+  max-inline-size:100%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding-block:.1em;
+  color:inherit;
+  line-height:normal;
+  direction:ltr;
+  -webkit-user-select:text;
+  user-select:text;
+}
+.lumaFormula math{
+  font-family:"STIX Two Math","STIXGeneral",math;
+  font-size:1.08em;
+  color:inherit;
+  direction:ltr;
+  text-wrap:nowrap;
+}
+.lumaFormula mtext{
+  font-family:-apple-system,"PingFang SC",sans-serif;
+  white-space:pre;
+}
+.lumaFormula.formulaBlock{
+  display:block;
+  margin-block:.65em;
+  padding-block:.22em;
+}
+.lumaFormula.formulaBlock math{
+  font-size:1.16em;
+  inline-size:max-content;
+  margin-inline:auto;
+  margin-block:0;
+}
+.lumaFormula .formulaJoin{
+  /* The speech and quote walkers read the operator without an extra visible glyph. */
+  font-size:0;
+  opacity:0;
+  letter-spacing:0;
+}
+.lumaFormula math ::selection{background:#ff71704a}

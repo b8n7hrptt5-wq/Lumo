@@ -1,0 +1,53 @@
+/* Floating tools never resize the reading viewport. */
+body:has(#pens){--ink-shelf:76px;--ink-audio:0px}
+body:has(#pens):has(#readingBar){--ink-audio:54px}
+#floating:has(#pens) #readingBar{bottom:calc(var(--ink-shelf) + 4px)}
+#floating:has(#pens)~#toast{bottom:calc(var(--ink-shelf) + var(--ink-audio) + 6px)}
+/* Only the tray moves. The artist never changes its box or stacking context. */
+#dock{--tray-left:116px;--tray-right:14px}
+#floating:has(.back) #dock{--tray-right:82px}
+#artist:active{background:transparent;transform:none}
+@media(max-width:930px){
+  #dock{--tray-left:80px}
+  #artist:active{transform:scale(.72)}
+}
+#dock .trayAnchor{display:contents}
+#dock :is(#pens,[data-fold=pens]){
+  position:fixed;left:var(--tray-left);bottom:14px;width:max-content;
+  gap:8px;min-width:0;flex-wrap:nowrap;padding:6px;border-radius:23px;
+  max-width:calc(100vw - var(--tray-left) - var(--tray-right));overflow-x:auto;overscroll-behavior:contain;animation:none
+}
+@media(prefers-reduced-motion:no-preference){#dock :is(#pens,[data-fold=pens]).inkOpening{animation:arrive .16s}}
+:is(#pens,[data-fold=pens]) :is(.inkTools,.inkChoices,.inkConfirm){
+  display:flex;align-items:center;gap:2px;flex-shrink:0
+}
+:is(#pens,[data-fold=pens]) .inkChoices{border-left:1px solid var(--rule);padding-left:8px}
+:is(#pens,[data-fold=pens]) .sep{margin:0 5px}
+#dock :is(#pens,[data-fold=pens]) button{flex:none;min-width:34px;height:34px;padding:6px}
+:is(#pens,[data-fold=pens]) [data-width].picked,:is(#pens,[data-fold=pens]) [data-seconds].picked{background:var(--tint);color:var(--blue)}
+:is(#pens,[data-fold=pens]) .nibSample{display:block;width:19px;height:var(--thickness);border-radius:10px;background:currentColor}
+:is(#pens,[data-fold=pens]) [data-color].picked{box-shadow:inset 0 0 0 1.5px var(--text)}
+#dock :is(#pens,[data-fold=pens]) [data-color].picked i{outline:none}
+#dock :is(#pens,[data-fold=pens]) [data-seconds],#dock :is(#pens,[data-fold=pens]) [data-clear]{
+  padding-inline:10px;border-radius:17px;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums
+}
+#dock :is(#pens,[data-fold=pens]) button:focus-visible{outline-width:2px;outline-offset:1px}
+:is(#pens,[data-fold=pens]) .inkConfirm{font-size:14px;padding-left:8px;gap:6px}
+:is(#pens,[data-fold=pens]) .inkConfirm span{white-space:nowrap}
+:is(#pens,[data-fold=pens]) [data-clear=confirm]{background:#b73226;color:white}
+:is(#pens,[data-fold=pens]) [data-clear=confirm]:hover:not(:disabled){background:#952319}
+:is(#pens,[data-fold=pens]) [data-pen=clear]:hover:not(:disabled){color:#b73226;background:#ffebe7}
+@media(max-width:849px), (min-width:900px) and (max-width:1080px){
+  body:has(#pens .inkChoices){--ink-shelf:108px}
+  #dock :is(#pens,[data-fold=pens]){flex-direction:column-reverse;align-items:flex-start;gap:4px;border-radius:20px;bottom:9px}
+  :is(#pens,[data-fold=pens]) .inkChoices{border-left:none;border-bottom:1px solid var(--rule);padding:0 0 5px}
+  :is(#pens,[data-fold=pens]) .inkTools{width:100%;justify-content:space-between}
+}
+@media(max-width:465px){
+  #dock :is(#pens,[data-fold=pens]) button{height:30px;min-width:29px;padding:4px}
+  :is(#pens,[data-fold=pens]) .inkConfirm{flex-wrap:wrap;flex-shrink:1}
+  :is(#pens,[data-fold=pens]) .inkConfirm span{white-space:normal}
+  body:has(#pens .inkConfirm){--ink-shelf:120px}
+}
+@media(prefers-reduced-transparency:reduce){#dock :is(#pens,[data-fold=pens]){background:var(--paper);-webkit-backdrop-filter:none}}
+#dock :is(#pens,[data-fold=pens]):is(.glassPreparing,.nativeGlass){opacity:0;animation:none;pointer-events:none;backdrop-filter:none;-webkit-backdrop-filter:none}
