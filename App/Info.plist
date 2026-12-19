@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>Luma</string>
 <key>CFBundleIdentifier</key><string>study.luma.mac</string>
 <key>CFBundleIconFile</key><string>Icon.icns</string>
-<key>CFBundleVersion</key><string>49</string>
-<key>CFBundleShortVersionString</key><string>1.0.16</string>
+<key>CFBundleVersion</key><string>51</string>
+<key>CFBundleShortVersionString</key><string>1.0.18</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
 <key>NSHighResolutionCapable</key><true/>
@@ -26,6 +26,6 @@
 <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>lumopack</string><string>lumapack</string></array></dict>
 </dict></array>
 <key>NSPrincipalClass</key><string>NSApplication</string>
-<key>NSMicrophoneUsageDescription</key><string>仅在你主动选择语音提问或按住空格复盘时使用麦克风。不会保存录音。</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>使用这台 Mac 的离线语音识别将问题转为文字。仅支持本机识别。</string>
+<key>NSMicrophoneUsageDescription</key><string>启用语音提问或口述时使用麦克风。AI 听写临时录音，确认后才发送给硅基流动。</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>普通口述和语音提问使用这台 Mac 的离线识别。可选的 AI 听写单独授权。</string>
 </dict></plist>

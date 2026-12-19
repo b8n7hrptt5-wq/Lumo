@@ -5,7 +5,8 @@
 .bear[data-mood=speaking] .voiceMouth{display:block}
 .bear[data-mood=listening] .sparks{stroke:#32ad85}
 .bear[data-mood=thinking] .look{transform:translate(-17px,-19px)}
-#tutor header .bear{flex:none;width:41px;height:41px;margin:0 9px;filter:drop-shadow(0 2px 3px #162d4a1a)}
+/* Surfaces.fold removes the dialog ID before the closing animation ends. */
+:is(#tutor,[data-fold=tutor]) header .bear{flex:none;width:41px;height:41px;margin:0 9px;filter:drop-shadow(0 2px 3px #162d4a1a)}
 @media(prefers-reduced-motion:no-preference){
  .bear .look{transition:transform .18s ease-out}
  .bear[data-near]:not(.greeting){rotate:7deg}

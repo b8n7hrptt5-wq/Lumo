@@ -2,7 +2,7 @@
 // Original answers are immutable. Practice checks can be overridden.
 const Written=(()=>{
  const labels={right:'答对了',partial:'漏了要点',wrong:'没做对',pending:'待自评'};
- const speech=()=>'<div class="answerSpeech"><button type="button" class="link" data-dictate aria-pressed="false" title="本机转写，不上传录音">口述</button><small role="status"></small></div>';
+ const speech=()=>'<div class="answerSpeech"><button type="button" class="link" data-dictate aria-pressed="false" title="本机转写，不上传录音">口述</button><small role="status"></small><button type="button" class="link" data-recognize="speech">AI 听写</button><button type="button" class="link" data-recognize="scan">识别手写答案</button></div>';
  const canAsk=()=>typeof Tutor!=='undefined'&&Tutor.enabled('chat');
  const sendHint='向文字模型发送本题文字、作答与参考要点，使用答疑预算';
  const is=q=>q?.kind==='written';

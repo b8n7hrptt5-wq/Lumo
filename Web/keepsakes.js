@@ -39,8 +39,8 @@ globalThis.Keepsakes=(()=>{
    const progressButton=document.querySelector('#scroll .streak');
    if(progressButton)progressButton.outerHTML=badge();
    for(const el of document.querySelectorAll('.railDrawing,#artist>span'))el.style.cssText=Drawing.portrait();
-   const svg=document.querySelector('#panel[open] .musicRest .bear')||document.querySelector('#luma>.bear,#scroll .intro>.bear');
-   if(svg){
+   for(const svg of document.querySelectorAll('#panel[open] .musicRest .bear,#luma>.bear,#scroll .intro>.bear,#tutor header .bear')){
+     if(!svg.querySelector('.accessory'))continue;
      const temp=document.createElement('div');temp.innerHTML=mascot();
      const look=temp.firstChild;
      // Keep the gaze node used by dragging, and preserve the reading animation.
@@ -74,6 +74,43 @@ globalThis.Keepsakes=(()=>{
    }
    save(true);
  }
+ // Negative IDs are fixed basics. Positive IDs still refer to earned sets.
+ function friends(){
+   return [...Drawing.basicNames.map((name,i)=>({name,id:-1-i})),
+     ...names.slice(0,status().count).map((name,i)=>({name,id:i+1}))];
+ }
+ function changeFriend(look){
+   const all=friends(),other=all.filter(x=>x.id!==Drawing.portraitId());
+   const pick=look==='random'?other[Math.floor(Math.random()*other.length)]:all.find(x=>x.name===look);
+   if(look==='daily')delete st.buddy;
+   else if(pick)st.buddy=pick.id;
+   else return {line:'这位小人还不能用。要看看能选的形象吗？',offer:'buddies'};
+   for(const el of document.querySelectorAll('.railDrawing,#artist>span')){
+     el.style.cssText=Drawing.portrait();
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+       el.animate?.([{opacity:0,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:220,easing:'ease-out'});
+   }
+   save(true);
+   return {line:pick?'侧边栏换成「'+pick.name+'」了。':'侧边栏小人会每天轮换。'};
+ }
+ function buddies(){
+   const all=friends(),chosen=all.find(x=>x.id===st.buddy)?.id||0;
+   const grid=items=>'<div class="looks buddyGrid">'+items.map(({name,id})=>
+     '<button data-buddy="'+id+'" aria-pressed="'+(id===chosen)+'">'+
+     (id?'<span aria-hidden="true" class="buddyInk" style="'+Drawing.portrait(undefined,id)+'"></span>':icon('review'))+
+     '<span>'+name+'</span></button>').join('')+'</div>';
+   const earned=all.filter(x=>x.id>0);
+   show('<h2>侧边栏小人</h2><p class="dim">选好后，左下角的画笔小人也会一起换。Lumo 的配饰保持不变。</p>'+
+     grid([{name:'每天轮换',id:0},...all.filter(x=>x.id<0)])+
+     '<h3>已解锁 · '+earned.length+' / '+names.length+'</h3>'+
+     (earned.length?grid(earned):'<p class="dim">连续完成 3 天核心任务，解锁第一位小人。</p>')+
+     '<div class="foot">'+act('wardrobe','查看装扮收藏','link')+'</div>');
+   for(const b of panel.querySelectorAll('[data-buddy]'))b.onclick=()=>{
+     const id=Number(b.dataset.buddy);
+     const result=changeFriend(id?all.find(x=>x.id===id).name:'daily');
+     Panels.dismiss();toast(result.line);
+   };
+ }
  function wardrobe(n=st.days[day()]?.lumaSet||status().count||1){
    const {count:total,streak,left}=status();
    const image=i=>'<img src="assets/friend-'+i+'.svg" alt="">';
@@ -88,7 +125,7 @@ globalThis.Keepsakes=(()=>{
        '<p>每连续完成 3 天核心任务，就能解锁下一套。可选任务不影响进度。</p>')+'</div></div>'+
      '<div class="shelf">'+names.slice(0,total+1).map((name,i)=>'<button data-set="'+(i+1)+'" aria-pressed="'+(i+1===n)+'" '+(i>total?'disabled':'')+'>'+
        (i<=total?piece(i+1):'<span class="sealed">'+(i+1)+'</span>')+'<span>'+(i>total?'未解锁':name)+'</span></button>').join('')+'</div>'+
-     '<div class="foot">'+act('looks','基础配饰','link')+'<button data-default-friend>小人每天轮换</button></div></div>');
+     '<div class="foot">'+act('looks','基础配饰','link')+act('buddies','选择小人','link')+'<button data-default-friend>小人每天轮换</button></div></div>');
    const root=panel.querySelector('.collection');
    root.onclick=e=>{
      const b=e.target.closest('button');if(!b)return;
@@ -98,7 +135,7 @@ globalThis.Keepsakes=(()=>{
      else if(b.hasAttribute('data-default-friend')){delete st.buddy;apply();Panels.dismiss();toast('小人会每天轮换');}
    };
  }
- return {names,base,status,count,selected,badge,wardrobe,progress,earn,apply};
+ return {friends,changeFriend,buddies,names,base,status,count,selected,badge,wardrobe,progress,earn,apply};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.Keepsakes;
 

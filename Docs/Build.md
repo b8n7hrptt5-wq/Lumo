@@ -1,6 +1,6 @@
 # 从源码运行 Lumo
 
-在 Mac 上安装 Xcode 和命令行工具，启动一次 Xcode 并完成组件安装。用带当前 macOS、iOS SDK 的完整 Xcode 打开工程。本文命令都从项目根目录执行。
+在 Mac 上安装 Xcode 和命令行工具，启动一次 Xcode 并完成组件安装。用带当前 macOS、iOS SDK 的完整 Xcode 打开工程。本文命令都从项目根目录执行。建议将源码解压到未开启云同步的本地目录。若严格签名检查提示 Finder information，同步服务可能给 .app 添加了元数据。请将源码移至本地目录后重新构建。
 
 ## Mac
 

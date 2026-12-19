@@ -130,3 +130,48 @@ test('按学科答复复习来源，区分有原题、已答、已移除和无�
  s.st.units.a.answers.q.removedFromReview=true;
  assert.match(ask(),/没有可重练的往日/);
 });
+test('模型选择动作，原始话语不被二次匹配，上一轮和衣柜送入下轮',async()=>{
+ const {state:s,assistant:a}=app(),requests=[];
+ let model;
+ s.document={addEventListener(){}};
+ s.outfit=()=>s.st.outfit??0;
+ s.Keepsakes.changeFriend=look=>{s.friend=look;return {line:'小人已换成'+look};};
+ s.host=async(op,data)=>{
+   if(op==='aiStatus')return {enabled:true,chat:1000};
+   assert.equal(op,'aiCall');
+   requests.push(JSON.parse(data.content));return model;
+ };
+ vm.runInNewContext(fs.readFileSync('Web/tutor.js','utf8')+';globalThis.driver=Tutor;',s);
+ await s.driver.init();
+ a.run=()=>assert.fail('online path must not use command matching');
+ const turn=(question,history=[],live=()=>true)=>s.driver.modelTurn('morning',{brief:'复盘',history,question},null,live);
+ model={tool:{name:'outfit',look:'random'},reply:'我是小蓝猫'};
+ const changed=await turn('今天有点冷，你也暖和点吧');
+ assert.match(changed.reply,/围巾/);assert.equal(s.st.outfit,1);
+ model={tool:{name:'buddy',look:'望远镜'}};
+ const prior=[{question:'旁边那位也换个造型',reply:'换成读书啦。'}];
+ await turn('再换一个',prior);
+ assert.equal(s.friend,'望远镜');assert.equal(s.st.outfit,1);
+ assert.deepEqual(requests.at(-1).history,prior);
+ assert.match(requests.at(-1).brief,/"current":"围巾"/);
+ model={reply:'那先保持原样。'};
+ await turn('换个打扮？算了。');assert.equal(s.st.outfit,1);
+ model={tool:{name:'outfit',look:'原样'}};
+ assert.equal(await turn('先摘下',[],()=>false),null);assert.equal(s.st.outfit,1);
+ const r=await s.driver.modelTurn('ask',{question:'先摘下',lesson:null,history:[]},null,()=>true);
+ assert.equal(s.st.outfit,0);assert.match(r.reply,/原来/);
+ assert.equal(requests.length,5);
+});
+test('锁定装扮、额外参数、未知操作、考试期间回包均不能越权',()=>{
+ const {state:s,assistant:a}=app();
+ assert.match(a.tool({name:'outfit',look:'王冠'},'这件').line,/没解锁/);
+ for(const t of [{name:'open',page:'deleteCourse:a'},{name:'outfit',look:'random',code:'X'},{name:'confirm'},{name:'erase'}])
+   assert.ok(a.tool(t,'').line);
+ assert.equal(s.st.outfit,undefined);assert.equal(s.moved,undefined);
+ const offer=a.tool({name:'dailyTime',minutes:45},'留三刻钟').offer;
+ assert.equal(s.st.planSettings.core,60);
+ a.tool({name:'confirm'},'按这个来',offer);
+ assert.equal(s.st.planSettings.core,45);
+ s.Exam.visible=()=>true;
+ assert.equal(a.tool({name:'outfit',look:'random'},''),null);assert.equal(s.st.outfit,undefined);
+});

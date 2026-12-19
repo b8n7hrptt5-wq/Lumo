@@ -4,7 +4,7 @@
 globalThis.CheckIn=(()=>{
  let session=null;
  function prepare(quiet=false){
-   if(!book||(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status!=='submitted')))return;
+   if(!book||(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running')))return;
    close();
    const date=day(),record=st.days[date]??={id:st.current,submits:0};
    const short=!!(record.opened||record.seconds||record.submits||record.reviewed);
@@ -156,6 +156,28 @@ globalThis.CheckIn=(()=>{
    session.invited=false;
    announce(result.line,question);return true;
  }
+ function startCourse(){
+     if(!active())return {line:'首页已切换，请重新选择课程。'};
+     const s=session;
+     s.offer=null;s.invited=false;
+     if(pending())makePlan(true,true);
+     const {next,extra}=Today.currentAgenda();
+     if(s.back){back();return {handled:true};}
+     if(next||extra)Today.dispatch(next?'begin':'extra');
+     else if(book)go(st.resume==='quiz'?'quiz':'book');
+     else return {line:'这里还没有课程。要打开资料库吗？',offer:'library'};
+     return {handled:true};
+ }
+ function pendingOffer(){
+   if(!active())return null;
+   if(session.offer&&performance.now()-session.offerAt<90000)return session.offer;
+   return session.invited?{suggestion:'study'}:null;
+ }
+ function takeOffer(){
+   const offer=pendingOffer();
+   if(active()){session.spoken=true;session.offer=null;session.invited=false;}
+   return offer;
+ }
  function command(text){
    if(!active())return false;
    const s=session;
@@ -168,11 +190,7 @@ globalThis.CheckIn=(()=>{
      if(yes||offer?.bookId||offer?.topic){respond(LumoAssistant.confirm(offer));return true;}
    }
    if(start||/^(?:学习|学吧|开学|我要学习|去学习|开始吧|走起|咱们开始|来吧开始)$/.test(t)||(s.invited&&yes)){
-     if(pending())makePlan(true,true);
-     const {next,extra}=Today.currentAgenda();
-     if(s.back)return back(),true;
-     if(next||extra)Today.dispatch(next?'begin':'extra');
-     else if(book)go(st.resume==='quiz'?'quiz':'book');
+     startCourse();
      return true;
    }
    if(/^(?:好|好的|帮我|那就|现在|可以)*(?:开始排课|排课|生成(?:今天的|今日)?课表|安排今天的课|聊完了|就这些)$/.test(t)&&pending()){
@@ -336,5 +354,5 @@ globalThis.CheckIn=(()=>{
    close();Today.cancelPending();Today.resume();go(route);
  }
  function away(value){if(session){session.away=value;session.last=performance.now();}}
- return {respond,notice:announce,pending,makePlan,discuss,yesterday,opening,command,short:()=>!!session?.short,prepare,active,mount,update,more,back,close,away};
+ return {startCourse,takeOffer,respond,notice:announce,pending,makePlan,discuss,yesterday,opening,command,short:()=>!!session?.short,prepare,active,mount,update,more,back,close,away};
 })();

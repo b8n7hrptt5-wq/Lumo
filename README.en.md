@@ -8,6 +8,12 @@ Walk six metres, turn around and walk back. How can you travel twelve metres and
 
 On Mac, Lumo can check today's plan, move a subject up the list and set a timer. Drag your companion out of the way as you read. Tap the little artist for a highlighter, save a sentence, then find it in your collection. When you take a break, try a different outfit or ask Lumo to dance.
 
+## What's new on Mac
+
+Preview a paper without starting the clock. Switch papers mid-test and return to your answers, flags and remaining time. With chat enabled, ask Lumo to pick an outfit or reorder today's tasks. Schedule changes wait for your confirmation. You can also choose the little artist separately in the reading settings.
+
+[Get the 1.0.18 source](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip) · [Watch the original demo](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)
+
 ## Try a lesson
 
 1. [Build Lumo from source](Docs/Build.md) with Xcode. The Mac app requires macOS 14 or later. For iPhone and widgets, sign the iOS 17 project with your own development team.
@@ -16,7 +22,7 @@ On Mac, Lumo can check today's plan, move a subject up the list and set a timer.
 
 For your own material, open a PDF, image, Word document or Markdown file. To build a structured course, use the agent instructions in the course catalogue. Only run scripts you trust.
 
-Reading locally needs no API key. Cloud explanations, grading and speech can incur charges and send selected content to a provider. Check important answers against the original material.
+Local reading needs no API key. Standard dictation runs on your Mac. Optional AI recognition asks before sending recordings, images or scanned pages to SiliconFlow. Cloud explanations, grading and speech can incur charges and send selected content to a provider. Check important answers against the original material.
 
 ## Share feedback
 

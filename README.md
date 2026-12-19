@@ -8,20 +8,21 @@
 
 课前，问它「今天学什么」，或者告诉它「今天先学物理」。读到一半，点线稿小人拿出荧光笔。想歇一会儿，叫 Lumo 换身装扮、跳一段，再让它计时五分钟。
 
-可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，片中的四个例子可以单独下载。
+可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，源码里附了四节演示课。
 
-[看 56 秒演示](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)　·　[Mac 新版与校验值](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v1.0.16)　·　[构建指南](Docs/Build.md)
+[看 56 秒演示](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)　·　[1.0.18 源码](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip)　·　[构建指南](Docs/Build.md)
 
-**Mac 1.0.16**　[查看新版对话面板](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.16/Lumo-Conversation.png)
+## Mac 1.0.18
 
-试着说「先复习物理，再学数学」，Lumo 会调整今天还没完成的必做任务。问完「有哪些错题」，接着说「第二道我忘了」，就能回到对应的讲义小节。也可以问「复习题从哪里来」，查看当前课程库的重练情况。
+- **想先看看试卷？** 在列表里点「预览」就能翻题，不计时。做了一半想换科目，点「换卷」。回来时从「继续作答」找回原来的答案、标疑和剩余时间。
+- **想换个造型？** 打开文字模型，试试「今天有点冷，给自己挑件暖和的」。Lumo 会从已解锁的配饰里选。想换拿笔的那位，去「设置 → 阅读 → 侧边栏小人」。
+- **想改今天的安排？** 说「先复习物理，再学数学」，看看 Lumo 选了哪些任务，确认后再调整顺序。
 
-| 下载 | 怎么用 |
+| 从源码开始 | 怎么用 |
 | --- | --- |
-| [Mac 1.0.16](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.16/Lumo-1.0.16.dmg) | macOS 14 或以上，支持 Apple 芯片和 Intel。打开磁盘映像，把 Lumo 拖到「应用程序」。仅本地签名，未经 Apple 公证，系统可能阻止打开。可从源码构建。 |
-| [iPhone 工程与小组件](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.16.zip) | iOS 17 或以上。下载整个工程，用 Mac 上的 Xcode 构建并签名。[安装步骤](Docs/Build.md) |
-| [Lumo Pocket 0.6.2 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Pocket-0.6.2-unsigned.ipa) | 供会自行签名的用户使用。不能直接点开安装，主程序和小组件都需要签名。 |
-| [片中四节演示课](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Demo.zip) | 在 Mac 上解压，打开 Examples 中的「课程.lumopack」。先确认当前课程库，应用会把示例写入这个库。 |
+| Mac | macOS 14 或以上，支持 Apple 芯片和 Intel。用 Xcode 构建，详见[安装步骤](Docs/Build.md)。 |
+| iPhone 与小组件 | iOS 17 或以上。用自己的 Apple 开发团队在 Xcode 中签名。 |
+| 演示课 | 打开下载目录中的 [Examples/课程.lumopack](Examples/课程.lumopack)，在应用内确认导入目标。 |
 
 ## 用一分钟试试
 
@@ -35,7 +36,7 @@
 
 在 Mac 上点「打开资料」阅读 PDF、图片、Word、Markdown 等。文件损坏、加密或复杂版式可能影响读取。要做成可排课的完整单元，在「课程目录 → 用 AI 智能体制作课程」复制制课指令，把它和有权使用的资料交给你选择的外部工具。课程包格式见[格式及验收](Skills/luma-import/references/format.md)。来自他人的脚本应先检查内容，直接打开课程包即可导入。
 
-本地阅读和演示无需密钥。选择云端问答、评阅或语音后，相关文字或学习片段可能发给你配置的服务商并产生费用。学生使用时请避免发送姓名等个人信息。AI 给出的解释和评价需要核对。
+本地阅读和演示无需密钥。普通听写使用本机识别。可选的 AI 识别会在发送录音、图片或扫描页给硅基流动前请求确认。选择云端问答、评阅或语音后，相关文字或学习片段可能发给你配置的服务商并产生费用。学生使用时请避免发送姓名等个人信息。AI 给出的解释和评价需要核对。
 
 ## 源码与许可
 

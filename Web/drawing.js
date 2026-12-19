@@ -168,11 +168,17 @@ const Drawing = (() => {
       '</span><button data-clear="cancel">取消</button><button data-clear="confirm">清空</button></div>';
   }
   // The same local calendar day selects the same drawing in both locations.
-  function portrait(d=new Date()){
-    const set=[-10,'cat','headphones',-97,'laptop',-187,'telescope','pilot','chemist','geometry','starreader'];
+  const basicNames=['放大镜','猫咪','耳机','读书','笔记本电脑','画图','望远镜','飞行员','化学实验','几何','星空阅读'];
+  function portraitId(d=new Date()){
+    const chosen=globalThis.Keepsakes?.selected();
+    if(chosen)return chosen;
+    if(Number.isInteger(st.buddy)&&st.buddy<0&&-st.buddy<=basicNames.length)return st.buddy;
     const n=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
-    const reward=globalThis.Keepsakes?.selected();
-    const item=reward?'friend-'+reward:set[(n%set.length+set.length)%set.length];
+    return -1-((n%basicNames.length+basicNames.length)%basicNames.length);
+  }
+  function portrait(d=new Date(),id=portraitId(d)){
+    const set=[-10,'cat','headphones',-97,'laptop',-187,'telescope','pilot','chemist','geometry','starreader'];
+    const item=id>0?'friend-'+id:set[-id-1];
     return typeof item==='number'?'--who:'+item+'px':'--who:center;--portrait:url(assets/'+item+'.svg);--portrait-size:90% auto';
   }
   function toolbar(focus){
@@ -389,5 +395,5 @@ const Drawing = (() => {
     active=null;undo=[];redo=[];revision=0;open=false;mode='read';strokes=data;saved=save;
     document.body.classList.remove('drawing');toolbar();paint();
   }
-  return {portrait,mount,toggle,paint,change,end,requestClear,readonly,reading:()=>mode==='read'&&!confirming,close:()=>{if(open)toggle();}};
+  return {portrait,portraitId,basicNames,mount,toggle,paint,change,end,requestClear,readonly,reading:()=>mode==='read'&&!confirming,close:()=>{if(open)toggle();}};
 })();

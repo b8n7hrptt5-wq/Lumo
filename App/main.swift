@@ -44,6 +44,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     private let navGlass=NavGlass()
     private let penGlass=PenGlass()
     private var firstLoad=true
+    private let recognition=OptionalRecognition()
     private let voice=ReadAloud()
     private let voiceConfig=CloudVoiceSettings()
     private var speechChoiceKey:String {"speech.provider."+vaults.active}
@@ -801,6 +802,20 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                 scale = Double(pct)/100
                 zoomLabel.title = "\(pct)%"
                 for k in ["minus","zoom","plus"] { flags[k]?.isEnabled = request["reader"] as? Bool == true }
+            case "recognize":
+                guard let mode=request["mode"] as? String,!quitting else{reply(nil,"识别不可用。");return}
+                let current=vaultSession
+                Task { @MainActor in
+                    guard current==vaultSession,!quitting,!dictation.active else{reply(nil,"请先结束当前麦克风输入。");return}
+                    if mode=="speech"{voice.stop()}
+                    do{
+                        let text=try await recognition.handle(mode,in:window,valid:{[weak self] in
+                            self?.vaultSession==current && self?.quitting==false
+                        })
+                        reply(text,nil)
+                    }catch{reply(nil,error.localizedDescription)}
+                }
+                return
             case "micStart":
                 #if CHECK
                 if ProcessInfo.processInfo.environment["LUMA_VOICE_LAYOUT"]=="1"{reply(true,nil);return}
@@ -816,7 +831,11 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     catch {reply(nil,error.localizedDescription)}
                 }
                 return
-            case "micStop":reply(dictation.stop(),nil);return
+            case "micStop":
+                if request["finish"] as? Bool == true {
+                    Task { @MainActor in reply(await dictation.finish(),nil) }
+                }else{reply(dictation.stop(),nil)}
+                return
             case "stop": voice.stop()
             case "speak":
                 #if !CHECK
@@ -872,6 +891,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     func windowDidExitFullScreen(_ notification:Notification) { if !quitting { UserDefaults.standard.set(false,forKey:"fullscreen") } }
     func applicationDidResignActive(_ notification:Notification) {
         quickGlass.hide();navGlass.hide()
+        recognition.cancelRecording()
         dictation.stop()
         send("blur")
         delayedPause = Timer.scheduledTimer(withTimeInterval:5,repeats:false) { [weak self] _ in

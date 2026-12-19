@@ -71,3 +71,8 @@
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
  #scroll .checkIn .wordGlass{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--rule)}
 }
+
+.talkBox button.aiSpeech{order:-1;background:transparent;color:var(--blue);font-size:13px;min-width:32px;flex-shrink:0}
+[data-recognize][aria-busy=true]{cursor:progress}
+.answerSpeech>[data-recognize]{padding-inline:6px;white-space:nowrap}
+.answerSpeech{flex-wrap:wrap}

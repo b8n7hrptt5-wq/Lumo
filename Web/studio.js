@@ -153,7 +153,7 @@ const Studio=(()=>{
  };
  function memory(){StyleMemory.open();}
  function paste(){
-   show('<div class="materialIntake"><h2>粘贴学习资料</h2><textarea id="localNotes" aria-label="学习资料" placeholder="把笔记或课本里的文字粘贴到这里，无需排版。" rows="10"></textarea><div class="foot">'+act('import','返回')+'<button class="primary" id="readNotes" disabled>下一步</button></div></div>');
+   show('<div class="materialIntake"><h2>粘贴学习资料</h2><button class="link" data-recognize="scan">AI 识别图片或扫描 PDF</button><textarea id="localNotes" aria-label="学习资料" placeholder="把笔记或课本里的文字粘贴到这里，无需排版。" rows="10"></textarea><div class="foot">'+act('import','返回')+'<button class="primary" id="readNotes" disabled>下一步</button></div></div>');
    const input=$('#localNotes'),go=$('#readNotes');input.oninput=()=>go.disabled=!input.value.trim();input.focus();
    go.onclick=()=>choose('paste',input.value).catch(failure);
  }

@@ -256,3 +256,12 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 #panel .modelEntry{display:block;width:100%;padding:16px 20px;margin:9px auto;border-radius:16px;background:var(--tint);color:var(--text);text-align:left}
 #panel .modelEntry:hover{color:var(--blue)}
 #panel .demoView .bar{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+
+.looks.buddyGrid .buddyInk{display:block;width:98px;height:76px;max-width:100%;background:var(--portrait,url(assets/readers.png)) var(--who) center/var(--portrait-size,325px 85px) no-repeat;filter:url(#paperInk)}
+@media(prefers-color-scheme:dark){.looks.buddyGrid .buddyInk{filter:url(#paperInk) invert(1)}}
+#sidebar button.railDrawing{display:block;padding:0;border:none;cursor:pointer}
+
+.friendRow{display:flex;align-items:center;justify-content:space-between}
+#sidebar .friendLink{font-size:13px;color:var(--dim);padding:6px 10px;border-radius:14px}
+#sidebar .friendLink:is(:hover,:focus-visible){color:var(--blue);background:var(--tint)}
+body:has(#scroll .conversation) .friendRow{display:none}

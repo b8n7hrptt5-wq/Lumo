@@ -95,8 +95,8 @@ const Panels=(()=>{
     const sections={
       study:(globalThis.LumaLanguage?.picker()||'')+row('welcomeTour','初次见面','修改称呼或再看导入教程','lumaFace')+row('planPrefs','学习时间与考试日期','每天学多久，各科何时考试')+row('studio','课程设置','调整难度、顺序和版本')+toggle('sound','单元完成提示音')+
        toggle('autoVariant','重练时自动出变式题')+'<p class="dim">每组最多一道。将原题、解析和课文摘句发给文字模型，出题和验题各调用一次，计入答疑预算。</p>',
-      look:swatches()+facePicker()+row('readingPrefs','阅读辅助','行聚焦、行距与字距')+row('wardrobe','装扮收藏','连续学习 · 配饰和小人')+row('looks','Lumo 的配饰',st.outfit==null?'随课随机':st.outfit===-2?'每天换一个':costumes[outfit()][0]),
-      voice:CloudVoice.providerRow(row('aiSettings','文字模型与预算',Tutor.provider()+' · '+(Tutor.enabled('chat')||Tutor.enabled('plan')?'用量与授权':'未启用')),Tutor.provider()==='DeepSeek'?'deepseek':null,'DeepSeek')+CloudVoice.controls()+row('memory','学习偏好与记忆','查看、改写或清除记忆')+row('studySkills','学习技能','排课、复盘和答疑')+
+      look:swatches()+facePicker()+row('readingPrefs','阅读辅助','行聚焦、行距与字距')+row('buddies','侧边栏小人',Keepsakes.friends().find(x=>x.id===st.buddy)?.name||'每天轮换')+row('wardrobe','装扮收藏','连续学习 · 配饰和小人')+row('looks','Lumo 的配饰',st.outfit==null?'随课随机':st.outfit===-2?'每天换一个':costumes[outfit()][0]),
+      voice:CloudVoice.providerRow(row('aiSettings','文字模型与预算',Tutor.provider()+' · '+(Tutor.enabled('chat')||Tutor.enabled('plan')?'用量与授权':'未启用')),Tutor.provider()==='DeepSeek'?'deepseek':null,'DeepSeek')+CloudVoice.controls()+row('recognition','AI 识别','可选 · 听写、图片、扫描 PDF 和手写答案')+row('memory','学习偏好与记忆','查看、改写或清除记忆')+row('studySkills','学习技能','排课、复盘和答疑')+
         toggle('speakMorning','自动播报晨间复盘')+toggle('autoMic','点 Lumo 直接开麦')+'<p class="dim">启用答疑后可用。本机转写，说完自动发送。播放时暂停收音，按空格可打断提问。</p>',
       files:row('vaults','切换课程库',Vaults.title())+row('backups','备份与恢复','iCloud 云盘或自选文件夹')+'<p class="dim">学习记录保存在这台 Mac 上。</p>',
       keys:[['切换课程库','⌘ K'],['Lumo','⌘ T'],['课程目录','⌘ L'],['单元详情','⌘ J'],['文字答疑','D 然后 Z'],['打断讲解或朗读并开麦提问','空格'],['书写工具','⌘ B'],['撤销笔迹','⌘ Z'],['打开资料','⌘ O'],['默认大小','⌘ 0'],['选答案','数字键'],['提交当前题','回车'],['退出练习','Esc']].map(([a,b])=>'<div class="settingSwitch">'+a+'<kbd>'+b+'</kbd></div>').join('')

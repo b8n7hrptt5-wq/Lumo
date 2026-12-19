@@ -24,6 +24,8 @@ struct InputRetry: LocalizedError {
     private var timeout:Timer?
     private var token=UUID()
     private var latest=""
+    private var draining=false
+    private var settled=false
     private var continuing=false
     var notify:((String,String)->Void)?
     private var hints=[String]()
@@ -37,14 +39,14 @@ struct InputRetry: LocalizedError {
     #else
     private var capturing:Bool {engine != nil}
     #endif
-    var active:Bool {capturing || suspended}
+    var active:Bool {capturing || suspended || draining}
     // Retire the whole recognition request, including queued partials and
     // its silence timer. Reuse permissions, never the buffered audio.
     func playbackChanged(_ value:Bool){
         playing=value
         if value {
             resume?.cancel();resume=nil
-            guard continuing,capturing else{return}
+            guard continuing,capturing || draining else{return}
             suspendInput()
         }else{
             tailUntil = .now + .milliseconds(650)
@@ -158,13 +160,24 @@ struct InputRetry: LocalizedError {
             let failed=error != nil
             Task { @MainActor in
                 guard let self,self.token==id else{return}
-                if let value=text,!value.isEmpty,value != self.latest{
-                    self.latest=value
-                    self.notify?("partial",value)
+                if self.draining {
+                    if let text,!text.isEmpty {self.latest=text}
+                    if final || failed {self.settled=true}
+                    return
+                }
+                if let value=text,!value.isEmpty {
+                    if value != self.latest {
+                        self.latest=value
+                        self.notify?("partial",value)
+                    }
                     if self.continuing {
                         self.timeout?.invalidate()
-                        self.timeout=Timer.scheduledTimer(withTimeInterval:1.05,repeats:false){[weak self] _ in
-                            Task { @MainActor in if self?.token==id {self?.next()} }
+                        self.timeout=Timer.scheduledTimer(withTimeInterval:Self.pause(for:value),repeats:false){[weak self] _ in
+                            Task { @MainActor in
+                                guard let self,self.token==id,!self.draining else{return}
+                                await self.drain()
+                                if self.token==id && self.continuing && !self.suspended {self.next()}
+                            }
                         }
                     }
                 }
@@ -181,6 +194,34 @@ struct InputRetry: LocalizedError {
             }
         }
     }
+    static func pause(for text:String)->TimeInterval {
+        let t=text.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+        let incomplete=["因为","如果","比如","还有","然后","为什么","我想问","等于","但是"," and"," because"," if","、","，",","]
+        return t.count<4 || incomplete.contains(where:{t.hasSuffix($0)}) ? 2.25:1.65
+    }
+    // Stop the tap immediately but give Speech a chance to finalize the last word.
+    // Cancellation (including loss of focus) invalidates the token without waiting.
+    private func drain() async {
+        if !draining {
+            guard let current=engine else{return}
+            draining=true;settled=false
+            timeout?.invalidate();timeout=nil
+            current.stop();current.inputNode.removeTap(onBus:0)
+            engine=nil;audio?.endAudio();audio=nil
+        }
+        let id=token
+        for _ in 0..<20 {
+            guard token==id,!settled,!Task.isCancelled else{return}
+            try? await Task.sleep(for:.milliseconds(35))
+        }
+    }
+    func finish() async ->String {
+        let id=token
+        continuing=false
+        await drain()
+        guard token==id else{return ""}
+        return stop()
+    }
     private func next(){
         let text=latest
         retireInput()
@@ -192,7 +233,7 @@ struct InputRetry: LocalizedError {
         #if MIC_GATE_TEST
         capturing=false
         #endif
-        token=UUID()
+        token=UUID();draining=false;settled=false
         timeout?.invalidate();timeout=nil
         if let engine{
             engine.stop();engine.inputNode.removeTap(onBus:0)

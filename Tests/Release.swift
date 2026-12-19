@@ -112,6 +112,18 @@ func verifyRelease(_ web: WKWebView, root: URL) {
                }
             }
             Workspace.dismiss();
+            Exam.open();
+            const clickExam=op=>document.querySelector('#examRoom [data-exam="'+op+'"]').click();
+            clickExam('preview:paper0');
+            check($('#examRoom').dataset.view==='preview'&&!$('#examRoom [data-response]')&&!st.exams.attempts.length,'read only preview');
+            clickExam('prep:paper0');clickExam('start');$('#examRoom [data-response]').click();clickExam('switch');
+            await wait(()=>$('#examRoom').dataset.view==='list');
+            clickExam('prep:paper1');clickExam('start');clickExam('switch');
+            await wait(()=>$('#examRoom').dataset.view==='list');
+            clickExam('draft:1');clickExam('resume');
+            check($('#examRoom [data-response]').checked&&st.exams.attempts[0].status==='paused','saved answers on paper switch');
+            clickExam('leave');await wait(()=>!Exam.visible());
+            st.exams.attempts=[];
             for(const b of books)delete st.units[b.id];
             books=[fixture];
             for(let i=0;i<3;i++){
@@ -167,7 +179,13 @@ func verifyRelease(_ web: WKWebView, root: URL) {
               check($('#pens').scrollWidth<=$('#pens').clientWidth+1,'tools overflow');
             }
             console.log('tray',tray.width,tray.height);
-            artist.click();if(rail)Sidebar.toggle();
+            artist.click();
+            await action('buddies');
+            check(panel.querySelectorAll('[data-buddy]').length>=12,'eleven basic friends and daily mode');
+            panel.querySelector('[data-buddy="-3"]').click();
+            check(st.buddy===-3&&Drawing.portrait().includes('headphones.svg'),'selected friend');
+            if(panel.open)panel.close();
+            if(rail)Sidebar.toggle();
             Courses.open();
             check(panel.querySelectorAll('[data-act^="deleteCourse:"]').length===2,'catalog removal');
             Workspace.dismiss();if(panel.open)panel.close();
@@ -200,6 +218,12 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             speak('暂停计时');check($('.lumoClock button').textContent==='继续','pause');
             speak('取消计时');check(!$('.lumoClock'),'cancel timer');
             const firstLook=outfit();speak('换一身打扮');check(st.outfit!==firstLook&&Number.isInteger(st.outfit),'change look');
+            const swap=LumoAssistant.tool({name:'outfit',look:'圆眼镜'},'来点书卷气');
+            check(st.outfit===2&&st.buddy===-3&&swap.line.includes('圆眼镜')&&$('.checkIn .bear .wornGlasses'),'model wardrobe '+swap.line);
+            const pick=LumoAssistant.tool({name:'buddy',look:'望远镜'},'旁边那位想看看星星');
+            check(st.buddy===-7&&st.outfit===2&&pick.line.includes('望远镜'),'independent buddy');
+            LumoAssistant.tool({name:'buddy',look:'daily'},'恢复轮换');
+            check(st.buddy===undefined,'daily restored');
             const secondLook=st.outfit;speak('再换一套');check(st.outfit!==secondLook,'interrupt look');
             speak('跳舞');await wait(()=>$('.checkIn .bandArt'));speak('停止跳舞');
             speak('记住，以后先举例再解释公式');check(StyleMemory.context().preferences.some(x=>x.includes('先举例')),'memory');
@@ -221,7 +245,29 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             Tutor.open(book.sections[0].id);
             const askInput=$('#tutor form input');askInput.value='今天学什么';askInput.form.requestSubmit();
             await wait(()=>$('#tutor .chatLog').textContent.includes('分钟'));
-            Tutor.close();
+            const dismissTutor=async(expanded)=>{
+              const dialog=$('#tutor'),face=dialog.querySelector('header .bear');
+              if(expanded)dialog.querySelector('.wide').click();
+              await new Promise(r=>setTimeout(r,320));
+              const metrics=()=>{
+                const style=getComputedStyle(face);
+                return [style.width,style.height,dialog.offsetWidth,dialog.offsetHeight,dialog.querySelector('header').offsetHeight].join('/');
+              };
+              const before=metrics();
+              check(before.startsWith('41px/41px/'),'initial tutor avatar '+before);
+              dialog.querySelector('.fold').click();
+              check(!$('#tutor')&&!$('#luma').classList.contains('asking'),'close restores floating face');
+              if(dialog.isConnected){
+                check(dialog.inert&&dialog.dataset.fold==='tutor','stale tutor surface');
+                check(before===metrics(),'tutor resize at close '+before+' -> '+metrics());
+                await new Promise(r=>requestAnimationFrame(r));
+                if(dialog.isConnected)check(before===metrics(),'tutor resize mid fold '+before+' -> '+metrics());
+              }
+              await wait(()=>!dialog.isConnected);
+            };
+            await dismissTutor(false);
+            Tutor.open(book.sections[0].id);
+            await dismissTutor(true);
             if(!books.some(b=>b.id===fixture.id))books.push(fixture);st.units[fixture.id]=rec;
             MeetLuma.home();await wait(()=>CheckIn.active()&&$('#morning form'));
             speak('信息技术有哪些错题');check(said().includes('信息的表达'),'topic list '+said());

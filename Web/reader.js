@@ -158,7 +158,7 @@ async function exams(requested){
   if(Exam.visible())return;
   Drawing.end();snapshot();
   if(!examFilesReady){
-    const resume=st.exams?.attempts?.some(a=>a&&a.status!=='submitted');
+    const resume=st.exams?.attempts?.some(a=>a&&a.status==='running');
     if(!resume)show('<div class="paperLoading"><h2>整卷模考</h2><p role="status">正在读取试卷…</p></div>');
     const owner=panel.querySelector('.paperLoading');
     waitingForPapers=!!resume;
@@ -733,6 +733,7 @@ async function action(key){
   if(Today.dispatch(op,id,anchor))return;
   if(['aiSettings','askTutor','disableAI','forgetAI','confirmForget'].includes(op))return Tutor.handle(op);
   switch(op){
+    case 'recognition':await host('recognize',{mode:'settings'});break;
     case 'markGo':case 'markDelete':Marks.action(op,id,anchor);break;
     case 'webPractice':if(typeof Practice!=='undefined')await Practice.handle(id);break;
     case 'backups':await Backup.open();break;
@@ -783,6 +784,7 @@ async function action(key){
     case 'folder':host('library');panel.close();break;
     case 'vaults':Vaults.display();break;
     case 'wardrobe':Keepsakes.wardrobe();break;
+    case 'buddies':Keepsakes.buddies();break;
     case 'looks':looks();break;
     case 'evidence':Evidence.open();break;
     case 'readingPrefs':ReaderFocus.open();break;
@@ -1015,7 +1017,7 @@ async function boot(){
   Today.begin();render();
   if(MeetLuma.active())MeetLuma.show();
   if(CheckIn.active())save(true);
-  if(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status!=='submitted'))await exams().catch(failure);
+  if(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running'))await exams().catch(failure);
   else if(!MeetLuma.active()&&(!data.applicationLaunch||!globalThis.LumaMotion?.launch(CheckIn.short())))launchGreeting();
   window.prepareDraftExit=Drafts.prepareExit;
   window.flush=async()=>{Today.record();Tutor.leave();Drawing.end();snapshot();await save(true);};

@@ -225,9 +225,10 @@ const Exam=(()=>{
   }
   function upcomingDrills(store,today,finished=[]){
     const attempts=store?.attempts;
-    if(!Array.isArray(attempts)||attempts.some(a=>!usable(a)||a.status!=='submitted'))return [];
+    if(!Array.isArray(attempts)||attempts.some(a=>!usable(a)||a.status==='running'))return [];
     const seen=new Set(),out=[];
     for(const [index,a] of attempts.entries()){
+      if(a.status!=='submitted')continue;
       const paper=a.paper===oldIT?revisedIT:a.paper;
       if(seen.has(paper)||finished.includes(a.subject))continue;
       seen.add(paper);
@@ -260,7 +261,14 @@ const Exam=(()=>{
     linkDrill(p,a);
     return true;
   }
-  const active=()=>Array.isArray(state().attempts)&&state().attempts.find(a=>usable(a)&&a.status!=='submitted');
+  // A paused paper is a saved draft. Only the running timer owns the room.
+  const active=()=>Array.isArray(state().attempts)&&state().attempts.find(a=>usable(a)&&a.status==='running');
+  const draft=id=>state().attempts.find(a=>a.status==='paused'&&paperKey(a.paper)===id);
+  function choosePaper(p){
+    if(!p||active())return;
+    selected=p;attempt=draft(p.id)??null;
+    return attempt?paused():prepare(p);
+  }
   const esc=value=>String(value??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
   const button=(op,label,style='')=>'<button type="button" class="'+style+'" data-exam="'+op+'">'+esc(label)+'</button>';
   const clock=ms=>{const seconds=Math.ceil(ms/1000);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
@@ -344,7 +352,7 @@ const Exam=(()=>{
   function screen(kind,toolbar,html){
     clearTimeout(scrollSave);
     view=kind;dialog.dataset.view=kind;
-    dialog.dataset.split=String(!!selected?.split&&['writing','result','drill'].includes(kind));
+    dialog.dataset.split=String(!!selected?.split&&['writing','result','drill','preview'].includes(kind));
     bar.innerHTML=toolbar;body.innerHTML=html;body.scrollTop=0;
     if(globalThis.Workspace)Workspace.exam(dialog,kind);
     else if(!visible())dialog.showModal();
@@ -356,7 +364,7 @@ const Exam=(()=>{
     if(!Array.isArray(catalog)||!cfg||!Number.isFinite(room)||room<=0||!Number.isFinite(midnight))return;
     const history=records?.attempts||[],later=records?.later||[];
     if(!Array.isArray(history)||!Array.isArray(later)||
-       history.some(a=>!usable(a)||a.status!=='submitted'||!Number.isFinite(a.ended)||a.ended>=midnight))return;
+       history.some(a=>!usable(a)||a.status==='running'||(a.status==='submitted'&&(!Number.isFinite(a.ended)||a.ended>=midnight))))return;
     const resolve=id=>id===oldIT&&catalog.some(p=>p.id===revisedIT)?revisedIT:id;
     const tried=new Set(history.map(a=>resolve(a.paper))),saved=new Set(later.map(resolve));
     const due=catalog.filter(p=>{
@@ -403,7 +411,7 @@ const Exam=(()=>{
       }
       if(requested){
         const match=papers.get(paperKey(requested));
-        if(match&&!records.attempts.some(a=>paperKey(a.paper)===match.id))return prepare(match);
+        if(match&&(draft(match.id)||!records.attempts.some(a=>paperKey(a.paper)===match.id)))return choosePaper(match);
         list();notice('本卷已做过或版本已变化，请核对试卷列表。');return;
       }
       return list();
@@ -424,10 +432,12 @@ const Exam=(()=>{
     session=null;dialog.close();attempt=selected=null;
     if(!globalThis.Surfaces)body.innerHTML=bar.innerHTML='';
   }
-  async function saveAndLeave(){
+  async function saveAndLeave(toList=false){
     // A slow save must never close another attempt or a resumed paper.
     const owner=attempt,room=dialog,saved=persist(),id=writeID;
-    if(await saved&&id===writeID&&room===dialog&&owner===attempt&&owner.status==='paused')close();
+    if(await saved&&id===writeID&&room===dialog&&owner===attempt&&owner.status==='paused'){
+      if(toList)list();else close();
+    }
   }
   function hasResponse(p,a){
     return p?p.questions.some(q=>answered(q,a.answers[q.id])||mark(q,a).self&&mark(q,a).earned!=null):
@@ -438,6 +448,7 @@ const Exam=(()=>{
       (text(q.rubric)||q.key!=null&&(q.type==='single'||q.type==='multi'&&q.exact===true)));
   }
   function list(){
+    clearInterval(ticker);attempt=selected=session=null;
     const records=state(),history=records.attempts,deferred=new Set(records.later.map(paperKey));
     const byPaper=new Map();
     for(const a of history){
@@ -452,14 +463,19 @@ const Exam=(()=>{
       examSubject=result.subject;
       const available=result.items.map(p=>{
         const past=byPaper.get(p.id)||[],later=deferred.has(p.id);
-        const status=later?'稍后做':past.some(a=>hasResponse(p,a))?'已做过':past.length?'交过空卷':'未做';
-        return '<button type="button" class="examItem" data-exam="prep:'+p.id+'"><span><b>'+esc(p.subject)+'</b>　'+esc(p.title)+
-          '<small>'+p.minutes+' 分钟 · '+p.questions.length+' 题'+(!scorable(p)?' · 仅核对':'')+'</small></span><small>'+status+' ›</small></button>';
+        const parked=past.find(a=>a.status==='paused');
+        const status=parked?'继续 · '+clock(parked.left):later?'稍后做':past.some(a=>hasResponse(p,a))?'已做过':past.length?'交过空卷':'未做';
+        return '<div class="examPick"><button type="button" class="examItem" data-exam="prep:'+p.id+'"><span><b>'+esc(p.subject)+'</b>　'+esc(p.title)+
+          '<small>'+p.minutes+' 分钟 · '+p.questions.length+' 题'+(!scorable(p)?' · 仅核对':'')+'</small></span><small>'+status+' ›</small></button>'+
+          '<button class="link previewLink" data-exam="preview:'+p.id+'" aria-label="预览 '+esc(p.title)+'">预览</button></div>';
       }).join('');
-      const previous=result.history.map(({a,i})=>'<button class="examItem" data-exam="history:'+i+'"><span>'+esc(a.title)+
+      const previous=result.history.filter(({a})=>a.status==='submitted').map(({a,i})=>'<button class="examItem" data-exam="history:'+i+'"><span>'+esc(a.title)+
         '<small>'+esc(date(a.started)+flags(a)+(a.timeout?' · 到时交卷':'')+(hasResponse(papers.get(paperKey(a.paper)),a)?'':' · 未作答'))+'</small></span><small>查看 ›</small></button>').join('');
-      const count=result.items.length+' 份试卷 · '+result.history.length+' 条记录';
-      return '<p class="dim" role="status" id="examMatches">'+count+'</p>'+(available||'<p class="dim">'+(items.length?'没有符合条件的试卷。':'还没有可用的整卷。可选 Word、图片、Markdown、PDF 或文本，由 AI 整理题目和选项。已有试卷文件也能直接导入。')+'</p>')+
+      const ongoing=result.history.filter(({a})=>a.status==='paused');
+      const saved=ongoing.map(({a,i})=>'<button class="examItem" data-exam="draft:'+i+'"><span>'+esc(a.subject)+'　'+esc(a.title)+
+        '<small>剩余 '+clock(a.left)+' · '+(papers.has(paperKey(a.paper))?'已暂停':'需找回原卷')+'</small></span><small>继续 ›</small></button>').join('');
+      const count=result.items.length+' 份试卷 · '+ongoing.length+' 份未完成';
+      return '<p class="dim" role="status" id="examMatches">'+count+'</p>'+(saved?'<h2>继续作答</h2>'+saved+'<h2>全部试卷</h2>':'')+(available||'<p class="dim">'+(items.length?'没有符合条件的试卷。':'还没有可用的整卷。可选 Word、图片、Markdown、PDF 或文本，由 AI 整理题目和选项。已有试卷文件也能直接导入。')+'</p>')+
         (previous?'<h2>作答记录</h2>'+previous:'');
     };
     const {subjects,subject}=filterPapers(items,history,examSubject,'');
@@ -468,7 +484,7 @@ const Exam=(()=>{
       '</select></label><input type="search" id="paperSearch" aria-label="搜索试卷" placeholder="搜索标题、年份或出处" value="'+esc(examQuery)+'">'+
       '<button class="link" type="button" id="clearPaperFilters">重置</button></div>';
     screen('list',button('back','返回学习','link')+'<strong>整卷模考</strong>'+button('import','导入试卷','link'),
-      '<section class="examIntro"><h1>选择试卷</h1><p class="dim">点「开始考试」才计时。重做会另存一份记录。</p>'+
+      '<section class="examIntro"><h1>选择试卷</h1><p class="dim">预览不计时。暂停后可以换卷，答案和剩余时间会分别保留。</p>'+
       controls+'<div id="examResults">'+rows()+'</div>'+
       warnings.map(w=>'<p class="dim">'+esc(w)+'</p>').join('')+'</section>');
     const picker=body.querySelector('#paperSubject'),search=body.querySelector('#paperSearch');
@@ -488,15 +504,24 @@ const Exam=(()=>{
       (scorable(p)?'只计有核实依据的题目，主观题可稍后自评。':'缺少可靠的评分依据，交卷后仅供核对，不计成绩。')+'</p>'+
       '<details class="examOrigin"><summary>试卷来源</summary><p>'+esc(p.source)+'</p>'+
       (typeof reservedPapers!=='undefined'&&reservedPapers.some(x=>x.id===p.id)?'<p>本机资料卷，原卷身份待核。</p>':'')+'</details>'+
-      '<div class="examActions">'+button('later','稍后做','link')+button('start','开始考试','primary')+'</div></section>');
+      '<div class="examActions">'+button('later','稍后做','link')+button('preview:'+p.id,'预览试卷','link')+button('start','开始考试','primary')+'</div></section>');
+  }
+  function preview(p){
+    if(!p||active())return;
+    selected=p;attempt=null;
+    scale=100;contrast=false;
+    screen('preview',button('list','试卷列表','link')+'<strong>预览 · '+esc(p.title)+'</strong>'+
+      button('prep:'+p.id,draft(p.id)?'回到暂停页':'考前准备','primary')+button('back','关闭'),
+      content(false,null,true));
+    if(p.split)adjust();
   }
   function unavailable(){
-    const a=active();
+    const a=attempt?.status==='paused'?attempt:active();
     clearInterval(ticker);
     screen('missing','<strong>找不到原卷</strong>'+(a?.status==='running'?'<time id="examClock" role="timer"></time>':'')+button('import','重新导入','link'),
       '<section class="examIntro"><h1>作答记录仍在</h1><p>请重新导入原来的试卷文件。不同版本的题目不会共用答案。</p>'+
       (a?'<p>考试'+(a.status==='paused'?'已暂停':'仍在计时')+'。找回原卷后可以继续作答。</p>'+
-        '<div class="examActions">'+(a.status==='paused'?button('back','返回学习'):button('pause','暂停并返回学习','primary'))+'</div>'+
+        '<div class="examActions">'+(a.status==='paused'?button('list','试卷列表')+button('back','返回学习'):button('pause','暂停并返回学习','primary'))+'</div>'+
         '<details class="examMissingEnd"><summary>结束这次考试</summary><p>当前无法检查漏答和标疑。确认交卷后不能继续作答，找回原卷后可查看结果。</p>'+
         button('missingSubmit','确认交卷并保留作答','link')+'</details>':button('list','返回试卷列表','link'))+'</section>');
     if(a?.status==='running'){ticker=setInterval(tick,500);tick();}
@@ -578,11 +603,15 @@ const Exam=(()=>{
   }
   const typeset=s=>typeof Formula==='undefined'?esc(s):Formula.render(s);
   const letter=i=>String.fromCharCode(65+i);
-  function question(q,i,submitted,drill=false){
-    const saved=drill?session.draft[q.id]?.value:attempt.answers[q.id],v=validAnswer(q,saved)?saved:undefined,flag=!!attempt.flags?.[q.id];
+  function question(q,i,submitted,drill=false,reading=false){
+    const saved=drill?session.draft[q.id]?.value:attempt?.answers[q.id],v=validAnswer(q,saved)?saved:undefined,flag=!!attempt?.flags?.[q.id];
     const heading='<div class="examHeading"><h3>'+esc(q.label)+'</h3>'+ (pageOf(i)?button('page:'+i,'卷面 '+pageOf(i),'link sourcePage'):'')+(q.points?'<small>'+q.points+' 分</small>':'')+
-      (drill?'':submitted?flag?'<small>标疑</small>':'':'<button type="button" class="examFlag" aria-pressed="'+flag+'" data-exam="flag:'+i+'">'+(flag?'已标疑':'标疑')+'</button>')+'</div>';
+      (drill||reading?'':submitted?flag?'<small>标疑</small>':'':'<button type="button" class="examFlag" aria-pressed="'+flag+'" data-exam="flag:'+i+'">'+(flag?'已标疑':'标疑')+'</button>')+'</div>';
     const prompt=(text(q.stem)?'<p class="examText">'+typeset(q.stem)+'</p>':'')+(q.png?picture(q,q.label):'');
+    if(reading){
+      const options=q.type==='text'?'':q.options.map((s,j)=>'<p class="examText">'+typeset(s===letter(j)?s:letter(j)+'　'+s)+'</p>').join('');
+      return '<section tabindex="-1" id="examQ'+i+'" class="examQuestion">'+heading+prompt+options+'</section>';
+    }
     let controls='';
     if(q.type==='text'){
       controls=submitted?'<p class="examText">我的作答　'+esc(text(v)?v:'未作答')+'</p>':
@@ -685,9 +714,9 @@ const Exam=(()=>{
     const n=session.checked.size,total=session.ids.size;
     bar.querySelector('#drillProgress').textContent=n===total?'本次答对 '+session.success+' / '+total+'（不含蒙对）':'已核对 '+n+' / '+total;
   }
-  function content(submitted,drill=null){
+  function content(submitted,drill=null,reading=false){
     const {questions,pages,split}=selected;
-    const questionList=questions.map((q,i)=>drill?(drill.has(i)?drillPrompt(i):''):question(q,i,submitted));
+    const questionList=questions.map((q,i)=>drill?(drill.has(i)?drillPrompt(i):''):question(q,i,submitted,false,reading));
     const sheets=pages.map(p=>picture(p,'原卷第 '+p.page+' 页').replace('<figure>','<figure data-page="'+p.page+'">'));
     if(submitted&&selected.answerPages.length){
       const answers='<details class="examAnswers"><summary>查看原卷参考答案 · '+selected.answerPages.length+' 页</summary>'+
@@ -700,7 +729,7 @@ const Exam=(()=>{
       '<button data-exam="larger" aria-label="放大原卷">＋</button><button data-exam="contrast" aria-pressed="false">高对比</button>'+
       (pageOf(0)?'<button data-exam="sync" aria-label="卷面和作答区按页联动" title="卷面和作答区按页联动" aria-pressed="true">联动中</button>':'')+'</div>'+
       '<div tabindex="0" aria-label="原卷" class="examSheets"><div class="examCanvas">'+sheets.join('')+
-      '</div></div></div><div tabindex="0" aria-label="作答区" class="examInputs">'+questionList.join('')+'</div></div>';
+      '</div></div></div><div tabindex="0" aria-label="'+(reading?'题目':'作答区')+'" class="examInputs">'+questionList.join('')+'</div></div>';
     const groups=pages.map((page,k)=>drill&&!questions.some((q,i)=>q.page===page.page&&drill.has(i))?'':sheets[k]+questions.map((q,i)=>q.page===page.page?questionList[i]:'').join(''));
     return '<div class="examPaper">'+(groups.length?groups:questionList).join('')+'</div>';
   }
@@ -758,7 +787,7 @@ const Exam=(()=>{
     bar.querySelector('#examCount').textContent='已答 '+done+' / '+selected.questions.length;
   }
   function paper(index){
-    screen('writing',clockBar()+button('pause','暂停')+button('leave','暂停并离开','link')+button('check','交卷前检查','primary'),content(false));
+    screen('writing',clockBar()+button('pause','暂停')+button('switch','换卷','link')+button('leave','暂停并离开','link')+button('check','交卷前检查','primary'),content(false));
     restore();
     if(index!=null){
       jumpSheet(Number(index));
@@ -769,9 +798,9 @@ const Exam=(()=>{
   }
   function paused(){
     clearInterval(ticker);
-    screen('paused','<strong>'+esc(selected.subject)+' · 已暂停</strong>',
-      '<section class="examIntro"><h1>还剩 '+clock(attempt.left)+'</h1><p>本次已标记为有中断。返回学习后，从「整卷模考」继续，本次作答和剩余时间都会保留。</p>'+
-      '<div class="examActions">'+button('back','返回学习','link')+button('resume','继续考试','primary')+'</div></section>');
+    screen('paused',button('switch','试卷列表','link')+'<strong>'+esc(selected.subject)+' · 已暂停</strong>',
+      '<section class="examIntro"><h1>'+esc(selected.title)+'</h1><p>还剩 '+clock(attempt.left)+'　·　已答 '+(selected.questions.length-checkList(selected,attempt).missing.length)+' / '+selected.questions.length+'</p><p class="dim">本次已标记中断。换卷后，从「整卷模考」的「继续作答」找回这份卷子。</p>'+
+      '<div class="examActions">'+button('back','返回学习','link')+button('preview:'+selected.id,'预览试卷','link')+button('resume','继续考试','primary')+'</div></section>');
   }
   function answer(e){
     if(view==='drill')return savePick(e.target);
@@ -784,7 +813,7 @@ const Exam=(()=>{
   }
   function inspect(){
     const {missing,flags:marked}=checkList(selected,attempt);
-    screen('check',clockBar()+button('leave','暂停并离开','link')+button('return','返回试卷','link'),
+    screen('check',clockBar()+button('switch','换卷','link')+button('leave','暂停并离开','link')+button('return','返回试卷','link'),
       '<section class="examIntro"><h1>交卷前检查</h1><p>还有 '+missing.length+' 道未答，'+marked.length+' 道标疑。点题号返回原题，计时继续。</p>'+
       '<div class="examGrid">'+selected.questions.map((q,i)=>{
         const pending=missing.includes(i),flag=marked.includes(i);
@@ -1086,11 +1115,11 @@ const Exam=(()=>{
     papers.set(p.id,p);
     if(!visible()||requested!==attempt)return;
     if(requested){
-      if(requested.status!=='submitted')return open();
+      if(requested.status!=='submitted')return open(requested.paper);
       selected=papers.get(paperKey(requested.paper));
       return result();
     }
-    if(view==='list')prepare(papers.get(paperKey(p.id)));
+    if(view==='list')choosePaper(papers.get(paperKey(p.id)));
   }
   async function handle(op){
     const [name,id]=op.split(':');
@@ -1099,7 +1128,7 @@ const Exam=(()=>{
     notice('');
     const store=state();
     // A mouse click or keyboard shortcut can arrive before WebKit dispatches the last scroll.
-    if(view==='writing'&&(name==='pause'||name==='check'||name==='leave')){
+    if(view==='writing'&&(name==='pause'||name==='check'||name==='leave'||name==='switch')){
       if(selected.split){
         const sheets=body.querySelector('.examSheets'),inputs=body.querySelector('.examInputs');
         attempt.position=Math.round(sheets.scrollTop);
@@ -1108,7 +1137,7 @@ const Exam=(()=>{
       }else attempt.position=Math.round(body.scrollTop);
       if(name==='check')persist();
     }
-    if(name==='page'&&['writing','drill','result'].includes(view))return jumpSheet(Number(id));
+    if(name==='page'&&['writing','drill','result','preview'].includes(view))return jumpSheet(Number(id));
     if(['smaller','larger','fit','contrast'].includes(name))return adjust(name);
     if(view==='pdf'&&name==='pdfCancel'&&importing){pdfDraft=null;list();notice('已停止后续请求，已发送的部分可能计费。');return;}
     if(importing)return;
@@ -1139,22 +1168,31 @@ const Exam=(()=>{
     }
     if(view==='batch'&&name==='list')discardBatch();
     if(name==='back')return close();
-    if(name==='missingSubmit'&&view==='missing'&&active()){
+    if(name==='missingSubmit'&&view==='missing'&&attempt&&attempt.status!=='submitted'){
       if(attempt.status==='paused')resume(attempt,now);
       submit(attempt,now);clearInterval(ticker);persist();attempt=null;return list();
     }
     if(!active()){
       if(name==='list'){attempt=selected=null;return list();}
-      if(name==='prep')return prepare(papers.get(id));
+      if(name==='switch'&&view==='paused')return saveAndLeave(true);
+      if(name==='draft'&&view==='list'){
+        const a=store.attempts[Number(id)];
+        if(a?.status!=='paused')return;
+        attempt=a;selected=papers.get(paperKey(a.paper));
+        return selected?paused():unavailable();
+      }
+      if(name==='preview'&&['list','prepare','paused'].includes(view))return preview(papers.get(id));
+      if(name==='prep')return choosePaper(papers.get(id));
       if(name==='later'&&view==='prepare'){
         if(!store.later.some(x=>paperKey(x)===selected.id))store.later.push(selected.id);
         persist();close();return;
       }
       if(name==='start'&&view==='prepare'){
+        if(draft(selected.id))return choosePaper(selected);
         attempt=start(selected,now);store.attempts.unshift(attempt);
         store.later=store.later.filter(x=>paperKey(x)!==selected.id);persist();return paper();
       }
-      if(name==='history'){
+      if(name==='history'&&store.attempts[Number(id)]?.status==='submitted'){
         attempt=store.attempts[Number(id)];selected=papers.get(paperKey(attempt.paper));
         return selected?result():unavailable();
       }
@@ -1195,15 +1233,15 @@ const Exam=(()=>{
         return;
       }
     }
-    const leaving=name==='leave'&&(view==='writing'||view==='check');
+    const leaving=(name==='leave'||name==='switch')&&(view==='writing'||view==='check');
     const pausing=name==='pause'&&(view==='writing'||view==='missing');
     if((leaving||pausing)&&pause(attempt,now)){
       if(view==='missing'){unavailable();return saveAndLeave();}
       paused();
-      if(leaving)return saveAndLeave();
+      if(leaving)return saveAndLeave(name==='switch');
       persist();return;
     }
-    if(name==='resume'&&resume(attempt,now)){persist();return paper();}
+    if(name==='resume'&&view==='paused'&&!active()&&resume(attempt,now)){persist();return paper();}
     if(name==='flag'&&view==='writing'){
       const qid=selected.questions[id].id;
       attempt.flags??={};

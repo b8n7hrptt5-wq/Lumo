@@ -4,7 +4,7 @@ globalThis.MeetLuma=(()=>{
  const active=()=>pending;
  function init(data){
    lastLine='';nickname=String(data.nickname||'').trim();
-   pending=data.applicationLaunch&&!data.metLuma&&!st.exams?.attempts?.some?.(a=>a?.status!=='submitted');
+   pending=data.applicationLaunch&&!data.metLuma&&!st.exams?.attempts?.some?.(a=>a?.status==='running');
  }
  // One shuffle bag per occasion, shared by spoken and written greetings.
  // Store only phrase numbers. Rerendering a screen must not advance the bag.
@@ -122,7 +122,7 @@ globalThis.MeetLuma=(()=>{
          break;
        case 'pick':
          source=false;
-         html=say('想直接读，还是先做成课程？','PDF 和图片保留原页。Word、Markdown 和文本按正文打开，可以标注和收藏。',menu(['choose','book','直接打开资料'],['paste','sheet','粘贴文字'],['codex','library','用 AI 智能体制作课程']), (initial?back('mode'):'')+later());
+         html=say('想直接读，还是先做成课程？','PDF 和图片保留原页。Word、Markdown 和文本按正文打开，可以标注和收藏。',menu(['choose','book','直接打开资料'],['paste','sheet','粘贴文字或 AI 识别'],['codex','library','用 AI 智能体制作课程']), (initial?back('mode'):'')+later());
          break;
        case 'codex':
          look=3;

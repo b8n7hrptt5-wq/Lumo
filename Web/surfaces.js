@@ -197,7 +197,7 @@ globalThis.Workspace=(()=>{
    }
  }
  function exam(el,kind){
-   const browse=kind==='list'||kind==='prepare'||kind==='batch';
+   const browse=['list','prepare','preview','batch'].includes(kind);
    if(browse){
      const back=el.querySelector('[data-exam=back]');
      if(back){

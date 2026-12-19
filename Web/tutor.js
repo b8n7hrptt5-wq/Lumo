@@ -24,6 +24,29 @@ const Tutor=(()=>{
      if(status[mode+'Used']>=.85*status[mode])toast((mode==='plan'?'排课':'答疑')+'预算已使用 85% 以上');
    }
  }
+ // Each user message has one owner. Once a model has answered, never
+ // reinterpret its reply or retry the same command with the offline parser.
+ async function modelTurn(type,payload,offer,live){
+   const assistant=globalThis.LumoAssistant,library=st,route=st.route,date=day(),sent=Date.now();
+   const field=type==='morning'?'brief':'summary';
+   const meta=[payload[field]];
+   if(assistant){
+     // Keep the existing privacy boundary for sharing the current timetable.
+     if(type==='morning'||/(学习|上课|复习|今天|明天|课表|先.*再|安排|错题|考试)/.test(payload.question))meta.push(assistant.context());
+     meta.push('Lumo 当前状态（数据） '+assistant.toolContext(offer));
+   }
+   const result=await ask(type,{...payload,[field]:meta.filter(Boolean).join('\n')});
+   if(!live(!!(result.tool||result.intent))||library!==st||route!==st.route||day()!==date||Exam.visible())return null;
+   if(result.tool){
+     const hit=assistant?.tool(result.tool,payload.question,Date.now()-sent<90000?offer:null);
+     return {operation:true,reply:hit?.line||'这次没有执行操作。',handled:hit?.handled,offer:hit?.offer};
+   }
+   if(result.intent&&assistant){
+     const hit=assistant.query(result.intent,payload.question,result);
+     if(hit)return {operation:true,reply:hit.line,offer:hit.offer};
+   }
+   return result;
+ }
  let sessionId=0,micMode='',speechDraft='',holdTimer,holdField=null,voiceReady=false;
  let heldSpeech=false,morningAudio=0,transcribing=0;
  const morningBusy=()=>!!(holdTimer||holdField||micMode==='morning'||transcribing);
@@ -43,9 +66,64 @@ const Tutor=(()=>{
    clearTimeout(r.idle);
    r.idle=setTimeout(()=>{if(recording===r)shutdownMic();},30000);
  }
+ const voiceInputs=new WeakMap();
+ let recognizing=false;
+ async function recognize(button){
+   if(recognizing||micMode||morningBusy())return toast('请先完成当前输入');
+   const field=button.closest('.answerSpeech')?.previousElementSibling||button.closest('.talkBox')?.querySelector('input')||button.closest('.materialIntake')?.querySelector('textarea');
+   if(!field||field.hidden||field.disabled||field.readOnly)return;
+   const mode=button.dataset.recognize;
+   recognizing=true;button.disabled=true;button.setAttribute('aria-busy','true');
+   const original=button.textContent;
+   button.textContent='…';
+   try{
+     const text=await host('recognize',{mode});
+     if(!text||!field.isConnected||field.disabled||field.hidden||field.readOnly)return;
+     const next=field.value+(field.value?(field.matches('textarea')?'\n':' '):'')+text;
+     if(field.maxLength>0&&next.length>field.maxLength){
+       const result=document.createElement('textarea');
+       result.readOnly=true;result.rows=4;result.value=text;result.setAttribute('aria-label','完整识别结果');
+       field.parentNode.append(result);result.focus();result.select();toast('超出输入框长度，完整结果可复制');return;
+     }
+     field.value=next;
+     if(mode==='speech')voiceInputs.set(field,next.trim());
+     field.dispatchEvent(new Event('input',{bubbles:true}));
+     field.focus();toast('请核对识别结果，确认后再提交');
+   }catch(error){toast(String(error.message||error));}
+   finally{recognizing=false;button.disabled=false;button.removeAttribute('aria-busy');button.textContent=original;}
+ }
+ if(typeof document!=='undefined')document.addEventListener('click',e=>{
+   const button=e.target.closest?.('[data-recognize]');
+   if(button){e.preventDefault();e.stopImmediatePropagation();void recognize(button);}
+ },true);
+ function vocabulary(ref={}){
+   const lesson=typeof book==='object' && book ? book:{};
+   const topics=Array.isArray(lesson.sections)?lesson.sections:[];
+   const focus=topics.find(x=>x.title===ref.section);
+   const text=[...(ref.paragraphs||[]),...(focus?.body||[])].join(' ').slice(0,6000);
+   const terms=text.match(/\b[A-Za-z][A-Za-z0-9+-]{1,18}\b/g)||[];
+   const keywords=Array.from(text.matchAll(/\*\*([^*]{2,20})\*\*/g),m=>m[1]);
+   const names=typeof books!=='undefined'&&Array.isArray(books)?books.slice(0,60).map(b=>b.subject):[];
+   const values=['Lumo',ref.subject,ref.unit,ref.section,lesson.subject,lesson.title,
+     ...terms.slice(0,8),...keywords.slice(0,8),...(focus?.table||[]).slice(1,9).map(row=>row[0]),
+     '开始学习','今日安排','计时','错题',...names,...topics.map(s=>s.title)];
+   return [...new Set(values.filter(v=>typeof v==='string'&&v.trim()&&v.length<=40))].slice(0,32);
+ }
  async function dictate(button){
-   if(recording){shutdownMic();return;}
-   if(micMode||room||morningBusy())return toast('请先结束当前语音');
+   if(recording){
+     const r=recording;if(r.finishing)return;
+     r.finishing=true;r.note.textContent='正在听完最后一句…';
+     const text=await host('micStop',{finish:true}).catch(()=>'');
+     if(r===recording){
+       if(text&&r.field.isConnected){
+         r.field.value=(r.base+text).slice(0,r.field.maxLength);
+         r.field.dispatchEvent(new Event('input',{bubbles:true}));
+       }
+       shutdownMic();
+     }
+     return;
+   }
+   if(recognizing||micMode||room||morningBusy())return toast('请先结束当前语音');
    const field=button.parentElement.previousElementSibling;
    if(!field?.matches('textarea')||field.disabled||field.hidden||field.readOnly)return;
    const note=button.nextElementSibling;
@@ -60,7 +138,7 @@ const Tutor=(()=>{
    try{
      await host('stop');
      if(r!==recording)return;
-     const ok=await host('micStart',{continuous:true});
+     const ok=await host('micStart',{continuous:true,hints:vocabulary()});
      if(r!==recording)return;
      if(!ok)throw Error('麦克风未开启，可直接打字');
      note.textContent='正在听，停顿后可以接着说';
@@ -211,8 +289,7 @@ const Tutor=(()=>{
    placeVoice();
    try{
      const ref=s.ref||{};
-     const terms=(ref.paragraphs||[]).join(' ').match(/\b[A-Za-z][A-Za-z0-9+-]{1,18}\b/g)||[];
-     const hints=[...new Set([ref.section,ref.subject,ref.unit,...terms].filter(Boolean))].slice(0,32);
+     const hints=vocabulary(ref);
      const ok=await host('micStart',{continuous:true,hints});
      if(sessionId!==expected||s!==room)return;
      if(!ok)throw Error('麦克风未开启。');
@@ -239,7 +316,7 @@ const Tutor=(()=>{
      const hint=document.createElement('small');hint.id='micInfo';hint.textContent='正在开启本机识别…';
      (rest||$('#morning')).append(hint);
      try{
-       const ok=await host('micStart',{continuous:click});
+       const ok=await host('micStart',{continuous:click,hints:vocabulary()});
        if(expected!==sessionId)return;
        if(!ok)throw Error('麦克风未开启。');
        hint.textContent='在听 · 松开后检查文字，回车发送';voiceReady=true;globalThis.LumaMotion?.mood('listening',true);
@@ -256,7 +333,7 @@ const Tutor=(()=>{
    const expected=++sessionId;micMode='';microphone()?.remove();voiceReady=false;globalThis.LumaMotion?.mood('listening',false);
    transcribing=expected;
    try{
-     const result=await host('micStop').catch(()=>'');
+     const result=await host('micStop',{finish:!cancel}).catch(()=>'');
      if(sessionId!==expected||!field.isConnected)return;
      if(cancel){
        if(resume&&st.speakMorning!==false&&Guide.active()&&!Guide.playing())Guide.toggle();
@@ -264,7 +341,7 @@ const Tutor=(()=>{
      }
      if(resume)Guide.end(false);
      const text=result||speechDraft;
-     if(text)field.value=(field.value+text).slice(0,1200);else toast('没有听清，请再试一次。');
+     if(text){field.value=(field.value+text).slice(0,1200);voiceInputs.set(field,field.value.trim());}else toast('没有听清，请再试一次。');
      if(text&&field.closest?.('.audioArrival:not(.typing),#breakCommands')){
        queueMicrotask(()=>{if(field.isConnected&&!field.disabled&&sessionId===expected)field.form.requestSubmit();});
        return;
@@ -339,7 +416,7 @@ const Tutor=(()=>{
     <form class="pref" id="aiPrefs">${group('plan','自动排课')}${group('chat','答疑、复盘与批改')}
     ${status.chat>0&&status.chatEnabled===false?'<p class="dim">已设共用预算，文字答疑尚未开启。授权时保留这笔预算会同时开启文字答疑。</p>':''}
     <p class="dim">填 0 可停用单项。MiniMax 和 IndexTTS 分别按字符设限。${batch()?'已有讲义批次，只能更新当前服务的预算和密钥。请先结束这批，再切换服务。':'下一步在 Mac 窗口选择 DeepSeek 或 OpenAI，填写对应 API 密钥。'}ChatGPT 订阅和 API 分开计费。</p>
-    <details><summary>会发送哪些资料？</summary><p class="dim">使用 AI 排课时会发送进度摘要。批改只发送本题文字、参考要点与作答。复盘和答疑会发送相关文字、问题、便签和本轮对话。复盘和询问日程时还会发送课表摘要和考试时间。开启记忆后会附上本库偏好，自动记忆从本轮回答中提取，不额外请求模型。不发送音频给这两家模型。重新授权会清空本轮对话。</p></details>
+    <details><summary>会发送哪些资料？</summary><p class="dim">使用 AI 排课时会发送进度摘要。批改只发送本题文字、参考要点与作答。复盘和答疑会发送相关文字、问题、便签和本轮对话。对话附带可用页面、小人和配饰名称、当前装扮、计时和待确认状态。复盘和询问日程时还会发送课表摘要和考试时间。开启记忆后会附上本库偏好，自动记忆从本轮回答中提取，不额外请求模型。不发送音频给这两家模型。重新授权会清空本轮对话。</p></details>
     <details><summary>用量如何估算？</summary><p class="dim">两家共用月预算，切换不重置。每百万输入和输出分别按 DeepSeek 2 元和 8 元、OpenAI 1 元和 4 元预留。OpenAI 按 1 美元折 8 元和缓存写入价估算。成功后按返回用量更新。连接中断或缺少用量时保留预留额，不自动重试。未计入汇率、价格变动或其他客户端的用量，以服务商账单为准。</p></details>
     <p role="alert" class="bad"></p><div class="foot"><button class="primary">${batch()?'更新当前服务':status.enabled?'切换服务或更新预算':'选择服务并授权'}</button></div></form>
     ${status.enabled?act('disableAI','停用文字模型','link'):''}${act('forgetAI','移除本机密钥','link')}`);
@@ -453,7 +530,7 @@ const Tutor=(()=>{
      paragraphs:Guide.blocks(s.id).map(n=>n.textContent),
      table:s.table||[],model:s.originalPage?'只有提取文字可用，你无法直接看到 PDF 原图。':s.model?'本页有互动演示，不能直接读取其当前画面':undefined};
  }
- const controls=(placeholder)=>`<form class="talkBox"><input type="text" aria-label="${placeholder}" placeholder="${placeholder}" maxlength="1200" autocomplete="off"><button type="submit" aria-label="发送">↑</button></form>`;
+ const controls=(placeholder)=>`<form class="talkBox"><input type="text" aria-label="${placeholder}" placeholder="${placeholder}" maxlength="1200" autocomplete="off"><button type="submit" aria-label="发送">↑</button><button class="link aiSpeech" type="button" title="AI 听写 · 确认后上传" aria-label="AI 听写" data-recognize="speech">听写</button></form>`;
  // Preserve the entire response. Fold only at sentence / phrase boundaries.
  function answerParts(text){
    const parts=[];
@@ -553,20 +630,17 @@ const Tutor=(()=>{
      try{
        const payload={lesson:ref,history:session.history.slice(-4),summary:summary(session),question:q};
        if(fromMic&&type==='ask'&&ref)payload.input='speech';
-       let hit=null;
-       if(type==='ask'&&globalThis.LumoAssistant){
-         hit=session.offer&&Date.now()-session.offerAt<90000&&/^(好[的呀啊嘞]?|可以|行|嗯|确认|确定)[。！!]*$/.test(q)?LumoAssistant.confirm(session.offer):LumoAssistant.run(q);
-         session.offer=hit?.offer;session.offerAt=Date.now();
-         if(hit?.handled)return;
+       const offer=Date.now()-session.offerAt<90000?session.offer:null;
+       session.offer=null;
+       let result;
+       if(local){
+         result=type==='ask'?await modelTurn(type,payload,offer,operation=>room===session&&(!operation||(!session.interrupted&&!session.queued&&!panel.open))):await ask(type,payload);
+       }else{
+         const hit=offer&&/^(好[的呀啊嘞]?|可以|行|嗯|确认|确定)[。！!]*$/.test(q)?LumoAssistant.confirm(offer):globalThis.LumoAssistant?.run(q);
+         result=hit?{reply:hit.line,offer:hit.offer,handled:hit.handled}:{reply:'需要聊天或讲题时，请先开启文字模型。'};
        }
-       if(!hit&&type==='ask'&&/(?:学习|上课|复习|今天|明天|课表|先.*再|安排|错题|考试)/.test(q)&&globalThis.LumoAssistant)
-         payload.summary=[payload.summary,LumoAssistant.context()].filter(Boolean).join('\n');
-       const result=hit?{reply:hit.line}:local?await ask(type,payload):{reply:'需要聊天或讲题时，请先开启文字模型。'};
-       if(!hit&&result.intent&&globalThis.LumoAssistant){
-         const info=LumoAssistant.query(result.intent,q,result);
-         if(info){result.reply=info.line;session.offer=info.offer;}
-       }
-       if(room!==session)return;
+       if(room!==session||!result||result.handled)return;
+       session.offer=result.offer;session.offerAt=Date.now();
        if(typeof result.reply!=='string'||!result.reply.trim())throw Error('没有收到有效内容。');
        // Spoken mode hides the log, but a switch to typing or synthesis error
        // must reveal the same answer immediately, without another model call.
@@ -597,7 +671,7 @@ const Tutor=(()=>{
        }
        log.scrollTop=log.scrollHeight;
        session.history.push({question:q,reply:result.reply});
-       if(local&&!hit)remember(session,result);
+       if(local&&!result.operation)remember(session,result);
        info.textContent=s&&session.changed?'收起后保留便签':'';
        if(session.voice){
          info.textContent='正在听';
@@ -717,7 +791,7 @@ const Tutor=(()=>{
    }
    if(!enabled('chat'))return;
    area.innerHTML='<div class="chatLog" aria-live="polite"></div>'+controls('打字，或在输入框外按住空格说话')+'<small class="chatState"></small>';
-   if(!options.prompt&&CloudVoice.ready()&&st.speakMorning!==false&&!turns.length&&!(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status!=='submitted'))&&st.greeted!==day()){
+   if(!options.prompt&&CloudVoice.ready()&&st.speakMorning!==false&&!turns.length&&!(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running'))&&st.greeted!==day()){
      st.greeted=day();save(true);void say(area,brief);
    }
    const log=area.querySelector('.chatLog'),input=area.querySelector('input'),form=area.querySelector('form'),info=area.querySelector('.chatState');
@@ -735,17 +809,20 @@ const Tutor=(()=>{
    form.onsubmit=async e=>{
      e.preventDefault();if(morningBusy()){info.textContent='等转写完成后，检查文字再发送。';return;}
      const q=input.value.trim();if(!q||input.disabled)return;
+     const spoken=voiceInputs.get(input)===q;voiceInputs.delete(input);
      Guide.end();const playback=++morningAudio;
-     if(globalThis.CheckIn?.command?.(q)){input.value='';return;}
+     const offer=globalThis.CheckIn?.takeOffer?.();
      input.disabled=true;root?.classList.add('preparing');info.textContent=options.voice?'':'正在想你的问题…';
      try{
        const recap=lead?brief+'\n刚才带学生回顾的内容和已经问过的问题\n'+lead:brief;
-       const result=await ask('morning',{brief:recap+'\n'+(globalThis.LumoAssistant?.context()||''),history:turns.slice(-4),question:q});
-       if(round!==morningRound||!area.isConnected)return;
+       const result=await modelTurn('morning',{...(spoken?{input:'speech'}:{}),brief:recap,history:turns.slice(-4),question:q},
+         offer,()=>round===morningRound&&area.isConnected&&!panel.open);
+       if(!result||result.handled)return;
        if(typeof result.reply!=='string'||!result.reply.trim())throw Error('没有收到回答。');
-       const fact=globalThis.LumoAssistant?.query(result.intent,q,result);
-       if(fact&&globalThis.CheckIn?.respond?.(fact,q)){turns.push({question:q,reply:fact.line});input.value='';info.textContent='';return;}
-       if(globalThis.CheckIn?.discuss?.(q,result)){
+       if(result.operation&&globalThis.CheckIn?.respond?.({line:result.reply,offer:result.offer},q)){
+         turns.push({question:q,reply:result.reply});input.value='';info.textContent='';return;
+       }
+       if(!result.operation&&globalThis.CheckIn?.discuss?.(q,result)){
          input.value='';info.textContent='';return;
        }
        turns.push({question:q,reply:result.reply});message(log,q,result.reply,result.steps);
@@ -789,5 +866,5 @@ const Tutor=(()=>{
    ++morningAudio;
    if(area)void say(area,line);
  }
- return {transcript,rememberTurn(question,reply){turns.push({question,reply});if(turns.length>12)turns.shift();},restMic(){if(holdField)void releaseSpace(false);else hold(true);},announce,tap,answerParts,placeVoice,blur,heard,init,enabled,provider,ask,open,close,markers,leave,handle,morning,morningBusy,context,notesFor};
+ return {modelTurn,transcript,rememberTurn(question,reply){turns.push({question,reply});if(turns.length>12)turns.shift();},restMic(){if(holdField)void releaseSpace(false);else hold(true);},announce,tap,answerParts,placeVoice,blur,heard,init,enabled,provider,ask,open,close,markers,leave,handle,morning,morningBusy,context,notesFor};
 })();

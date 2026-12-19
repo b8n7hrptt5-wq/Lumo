@@ -139,7 +139,7 @@ const Today=(()=>{
    // Replacing a built-in on the same day can invalidate both cached plans.
    // Save the local replacement without sending a second planning request.
    if(ensure()!==plan||previous!==st.previousPlan)save(true);
-   if(fresh&&st.route==='start'&&!(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status!=='submitted')))void propose();
+   if(fresh&&st.route==='start'&&!(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running')))void propose();
  }
  function summary(){
    const yesterday=day(-1),y=st.days[yesterday],b=find(y?.id);
@@ -669,7 +669,7 @@ const Today=(()=>{
     case 'begin':launch();break;
     case 'rest':$('#breakHint')?.remove();rest();break;
     case 'later':continuous=1800;breakDue=false;$('#breakHint')?.remove();break;
-    case 'restDone':panel.close();resume();if(globalThis.CheckIn?.active())CheckIn.command('开始学习');break;
+    case 'restDone':panel.close();resume();if(globalThis.CheckIn?.active())CheckIn.startCourse();break;
     case 'endDay':
       cancelPending();if(reader()){Drawing.end();snapshot();$$('[data-model]').forEach(m=>m.stop());}
       globalThis.CheckIn?.close();

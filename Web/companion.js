@@ -136,10 +136,26 @@ globalThis.Companion=(()=>{
    const commands=root.querySelector('#breakCommands');
    if(commands){
      commands.querySelector('button').onclick=()=>Tutor.restMic();
-     let offer;
-     commands.onsubmit=e=>{
+     let offer,expires=0;
+     const history=[];
+     commands.onsubmit=async e=>{
        e.preventDefault();
-       const input=commands.querySelector('input'),q=input.value.trim();input.value='';
+       const input=commands.querySelector('input'),q=input.value.trim();
+       if(!q||input.disabled)return;
+       input.value='';
+       if(Tutor.enabled('chat')){
+         const status=root.querySelector('.dim'),pending=Date.now()<expires?offer:null;
+         offer=null;input.disabled=true;status.textContent='在听你说…';
+         try{
+           const result=await Tutor.modelTurn('ask',{lesson:null,history:history.slice(-4),question:q},pending,live);
+           if(!result||result.handled||!live())return;
+           status.textContent=result.reply;
+           history.push({question:q,reply:result.reply});
+           offer=result.offer;expires=Date.now()+90000;
+         }catch(e){if(live()){status.textContent=e.message||'暂时没连上，请再试一次。';input.value=q;}}
+         finally{input.disabled=false;if(live())input.focus();}
+         return;
+       }
        if(/^(?:开始|学习|开始学习|开始课程|继续学习|继续|上课|接着学|回去学习)[吧啊。！]*$/.test(q)){Today.dispatch('restDone');return;}
        const result=offer&&/^(好的?|行|确认|可以)[。！]*$/.test(q)?LumoAssistant.confirm(offer):LumoAssistant.run(q);
        offer=result?.offer;

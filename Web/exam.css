@@ -198,3 +198,10 @@
 .paperFilters select{max-width:min(260px,60vw)}
 #examMatches{font-size:14px;font-variant-numeric:tabular-nums}
 #examResults .examItem>span{min-width:0;overflow-wrap:anywhere}
+
+#examResults .examPick{display:flex;align-items:center;border-bottom:1px solid var(--rule);gap:12px}
+#examResults .examPick .examItem{min-width:0;flex:1;border-bottom:0}
+#examResults .previewLink{flex:none;color:var(--blue);padding:7px 12px;font-size:14px;border-radius:12px}
+#examResults .previewLink:hover{background:var(--tint)}
+#examRoom[data-view=preview] .examBar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#examRoom[data-view=preview] .examInputs .examText{grid-column:1/-1}

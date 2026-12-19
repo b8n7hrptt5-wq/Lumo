@@ -44,7 +44,7 @@ const Navigation=(()=>{
       if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
       if(e.key==='Escape'){e.preventDefault();hide();panel.close();return;}
       if(!['Home','End','ArrowDown','ArrowUp'].includes(e.key))return;
-      const buttons=[...panel.querySelectorAll('button')].filter(b=>b.offsetHeight&&!b.disabled);
+      const buttons=[...panel.querySelectorAll('button')].filter(b=>b.offsetHeight&&!b.disabled&&getComputedStyle(b).visibility!=='hidden');
       const i=buttons.indexOf(document.activeElement),n=buttons.length;
       e.preventDefault();
       const index=e.key==='Home'?0:e.key==='End'?n-1:(i+n+(e.key==='ArrowUp'?-1:1))%n;
@@ -77,7 +77,7 @@ const Sidebar=(()=>{
     if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
     if(e.key==='Escape'){e.preventDefault();if(!e.repeat){if(Workspace.current())Workspace.dismiss();else toggle();}return;}
     if(!['Home','End','ArrowDown','ArrowUp'].includes(e.key))return;
-    const buttons=[...sidebar.querySelectorAll('button')].filter(b=>b.offsetHeight&&!b.disabled);
+    const buttons=[...sidebar.querySelectorAll('button')].filter(b=>b.offsetHeight&&!b.disabled&&getComputedStyle(b).visibility!=='hidden');
     const i=buttons.indexOf(document.activeElement),n=buttons.length;
     e.preventDefault();
     buttons[e.key==='Home'?0:e.key==='End'?n-1:(i+n+(e.key==='ArrowUp'?-1:1))%n]?.focus();
@@ -99,7 +99,7 @@ const Sidebar=(()=>{
         row('lumaHome','Lumo','','lumaFace')+row('books','课程目录','','book')+
         row('review','复习与错题','','review')+row('exam','整卷模考','','sheet')+
         row('history','学习记录','','history')+'<div id="draftTask" hidden></div></div>'+
-        '<div class="railBottom"><div class="railDrawing" aria-hidden="true"></div>'+
+        '<div class="railBottom"><div class="friendRow"><button class="railDrawing" data-act="buddies" title="更换侧边栏小人" aria-label="更换侧边栏小人"></button><button class="friendLink" data-act="buddies">换小人</button></div>'+
         row('stars','我的收藏','','bookmark')+row('library','资料库','','library')+
         row('settings','设置','','settings')+'</div>';
       sidebar.querySelector('.railDrawing').style.cssText=Drawing.portrait();
