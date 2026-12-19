@@ -1,4 +1,4 @@
-[![Lumo 在 Mac 上演示路程与位移，iPhone 展示今天的计划](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)
+[![Lumo 在 Mac 上演示路程与位移，iPhone 展示今天的计划](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4)
 
 # Lumo，你的学习搭子
 
@@ -10,7 +10,7 @@
 
 可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，源码里附了四节演示课。
 
-[看 56 秒演示](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)　·　[1.0.18 源码](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip)　·　[构建指南](Docs/Build.md)
+[English video](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)　·　[中文宣传片 · 1 分 24 秒](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4)　·　[1.0.18 源码](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip)　·　[构建指南](Docs/Build.md)
 
 ## Mac 1.0.18
 

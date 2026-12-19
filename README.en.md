@@ -4,7 +4,7 @@
 
 Walk six metres, turn around and walk back. How can you travel twelve metres and have zero displacement? Drag the blue dot in the physics lesson, then ask the little face in the margin to explain what changed.
 
-![A physics lesson on Mac and a study plan on iPhone](Docs/cover.png)
+[![A physics lesson on Mac and a study plan on iPhone](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)
 
 On Mac, Lumo can check today's plan, move a subject up the list and set a timer. Drag your companion out of the way as you read. Tap the little artist for a highlighter, save a sentence, then find it in your collection. When you take a break, try a different outfit or ask Lumo to dance.
 
@@ -12,7 +12,7 @@ On Mac, Lumo can check today's plan, move a subject up the list and set a timer.
 
 Preview a paper without starting the clock. Switch papers mid-test and return to your answers, flags and remaining time. With chat enabled, ask Lumo to pick an outfit or reorder today's tasks. Schedule changes wait for your confirmation. You can also choose the little artist separately in the reading settings.
 
-[Get the 1.0.18 source](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip) · [Watch the original demo](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)
+[Get the 1.0.18 source](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.18.zip) · [中文宣传片](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4) · [Watch in English · 1:24](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)
 
 ## Try a lesson
 
