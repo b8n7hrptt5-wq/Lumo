@@ -1,8 +1,12 @@
 [![Lumo 在 Mac 上演示路程与位移，iPhone 展示今天的计划](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)
 
-# Lumo
+# Lumo，你的学习搭子
 
-把手里的资料读懂，再用一道题看看自己记住了什么。
+[English](README.en.md)　·　[☆ 给 Lumo 加星](https://github.com/b8n7hrptt5-wq/Lumo#star)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
+
+你走了 12 米，怎么位移还是零？把小蓝点拖回出发的地方，看看路程和位移各是多少。想听听原因，就把页面边上的 Lumo 拖到手边，打开答疑，问一句「这两个数为什么不一样？」
+
+课前，问它「今天学什么」，或者告诉它「今天先学物理」。读到一半，点线稿小人拿出荧光笔。想歇一会儿，叫 Lumo 换身装扮、跳一段，再让它计时五分钟。
 
 可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，片中的四个例子可以单独下载。
 
@@ -36,3 +40,9 @@
 ## 源码与许可
 
 [非商业使用许可](LICENSE)允许免费学习、修改和非商业分发，须保留版权及许可声明，发布修改版还要说明修改和日期。商业用途需另行取得授权。提交问题请隐去密钥、课程原件和个人学习记录。
+
+<a id="star"></a>
+
+## 喜欢 Lumo？
+
+在仓库页面右上角点 **☆ Star** 就可以收藏。想告诉我们哪里卡住了，或希望 Lumo 学会什么，可以[在这里留言](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)。反馈是公开的，截图请先遮住个人信息。
