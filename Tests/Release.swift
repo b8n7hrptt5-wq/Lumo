@@ -8,6 +8,9 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             for key in ["plan","morning","ask","spoken-question","explain","review","written","variant","verifyVariant","lesson","classReport"] {
                 _ = try StudySkills.instruction(key)
             }
+            let assistantRequest=try TeacherRequest(type:"morning",content:#"{"brief":"测试","question":"我想看图","history":[],"preferences":["先画示意图"],"learnPreferences":true,"topics":["图解"]}"#)
+            let modelTurn=try assistantRequest.answer(["choices":[["finish_reason":"stop","message":["content":#"{"reply":"好。","intent":"agenda","preference":{"topic":"图解","quote":"我想看图","text":"用图表示"}}"#]]]])
+            guard modelTurn["intent"] as? String=="agenda",modelTurn["preference"] != nil else{throw LibraryError.damage}
             let pack=root.appendingPathComponent("test.lumopack")
             for (part,raw) in [
                 ("courses/01.json",#"{"version":1,"subject":"物理","title":"运动","source":"测试资料","sections":[{"id":"s01","title":"位移","body":["读图判断位移。"]}],"questions":[]}"#),
@@ -167,10 +170,77 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             artist.click();if(rail)Sidebar.toggle();
             Courses.open();
             check(panel.querySelectorAll('[data-act^="deleteCourse:"]').length===2,'catalog removal');
+            Workspace.dismiss();if(panel.open)panel.close();
+            MeetLuma.home();await wait(()=>CheckIn.active()&&$('#morning form'));
+            const speak=text=>{const input=$('#morning input');input.value=text;input.form.requestSubmit()};
+            const said=()=>$('#arrivalPrompt').textContent;
+            speak('今天学什么');check(said().includes('分钟'),'live agenda '+said());
+            $('#arrivalKeys').click();
+            const stage=$('.arrivalStage'),rect=q=>$(q).getBoundingClientRect();
+            const transcript=$('#morning .chatLog');
+            for(let n=0;n<6;n++)Tutor.transcript('可以先看看车窗外的站台，再看看座位上的背包。你选哪个作参照？','能举个例子吗？');
+            const settle=()=>new Promise(r=>setTimeout(r,400));
+            for(const width of [438,660,980]){
+              stage.style.width=width+'px';stage.style.height='448px';stage.style.minHeight='0';
+              await settle();
+              const side=rect('#arrivalPanel'),frame=rect('.arrivalStage');
+              for(const selector of ['.checkIn>.bear','.arrivalDock','.studyActions','.streak']){
+                if(!$(selector))continue;
+                const r=rect(selector);
+                check(r.right<side.left&&r.top>=frame.top&&r.bottom<=frame.bottom&&r.left>=frame.left,'overlap '+selector+' '+width+' '+JSON.stringify([r,side,frame]));
+              }
+              check(transcript.scrollHeight>transcript.clientHeight&&rect('#morning form').top>=rect('#morning .chatLog').bottom-1,'independent scroll '+width);
+            }
+            stage.removeAttribute('style');
+            $('#morning input').value='未发送的想法';$('#closeWords').click();
+            check(!$('#morning input').offsetHeight&&!$('#arrivalPrompt').offsetHeight,'transcript closed');
+            $('#arrivalKeys').click();check($('#morning input').value==='未发送的想法','draft retained');
+            speak('计时');check(said().includes('几分钟'),'duration followup');
+            speak('二十五');check($('.lumoClock time')?.textContent==='25:00','timer '+said());
+            speak('暂停计时');check($('.lumoClock button').textContent==='继续','pause');
+            speak('取消计时');check(!$('.lumoClock'),'cancel timer');
+            const firstLook=outfit();speak('换一身打扮');check(st.outfit!==firstLook&&Number.isInteger(st.outfit),'change look');
+            const secondLook=st.outfit;speak('再换一套');check(st.outfit!==secondLook,'interrupt look');
+            speak('跳舞');await wait(()=>$('.checkIn .bandArt'));speak('停止跳舞');
+            speak('记住，以后先举例再解释公式');check(StyleMemory.context().preferences.some(x=>x.includes('先举例')),'memory');
+            speak('打开记忆设置');await wait(()=>$('#memTalk'));
+            $('#memTalk').value='先讲一个旅行中的例子';$('#savePrefs').click();
+            await wait(()=>panel.classList.contains('settingsView'));x();
+            await save(true);
+            check(Core.profile((await host('load')).state).styleMemory.items[0].text==='先讲一个旅行中的例子','memory persistence');
+            speak('休息');await wait(()=>panel.open&&$('.musicRest'));
+            const breakInput=$('#breakCommands input');
+            breakInput.value='计时5分钟';breakInput.form.requestSubmit();
+            check($('.lumoClock time')?.textContent==='05:00','break command');LumoAssistant.cancel();
+            panel.close();Today.resume();
+            speak('每天学习两小时');check(said().includes('确认'),'budget confirmation '+said());
+            speak('好的');check(st.planSettings.core===120,'confirmed study budget');
+            speak('还不想开始学习');check(CheckIn.active(),'false positive');
+            speak('今天学什么');const offered=Today.currentAgenda().next||Today.currentAgenda().extra;
+            speak('好的');await wait(()=>book.id===offered.bookId&&st.route==='book');
+            Tutor.open(book.sections[0].id);
+            const askInput=$('#tutor form input');askInput.value='今天学什么';askInput.form.requestSubmit();
+            await wait(()=>$('#tutor .chatLog').textContent.includes('分钟'));
+            Tutor.close();
+            if(!books.some(b=>b.id===fixture.id))books.push(fixture);st.units[fixture.id]=rec;
+            MeetLuma.home();await wait(()=>CheckIn.active()&&$('#morning form'));
+            speak('信息技术有哪些错题');check(said().includes('信息的表达'),'topic list '+said());
+            speak('第一道我忘了');await wait(()=>st.route==='book'&&book.id===fixture.id&&$('#s-s'));
+            if(window.previewConversation){
+              MeetLuma.home();await wait(()=>CheckIn.active()&&$('#morning form'));
+              $('#arrivalKeys').click();
+              $('#arrivalPrompt').textContent='昨天我们看了路程和位移。还记得那张折返图吗？';
+              Tutor.transcript('先复习物理《位移》，再学数学《函数》。现在开始吗？','先复习物理，再学数学');
+              Tutor.transcript('你提到的是路程和位移。要回到讲义里看那张折返图吗？','我有点忘了上次那道题。');
+              $('.firstWords h1').textContent='早上好，今天想从哪儿开始？';
+              $('#statusPlan').textContent='下一步 · 物理 · 路程与位移';
+              if($('#toast'))$('#toast').style.visibility='hidden';
+              await settle();
+            }
             return timings;
             """
             let passed: Any? = try await withCheckedThrowingContinuation { continuation in
-                web.callAsyncJavaScript(test,arguments:[:],in:nil,in:.page){continuation.resume(with:$0)}
+                web.callAsyncJavaScript((ProcessInfo.processInfo.environment["LUMO_CHAT_PREVIEW"] == "1" ? "window.previewConversation=true;" : "") + test,arguments:[:],in:nil,in:.page){continuation.resume(with:$0)}
             }
             guard let timings=passed as? [Double],timings.count==15 else {throw LibraryError.damage}
             print("Switch ms, including synchronous layout, books/review/exam",timings.map{Int($0.rounded())})
@@ -181,7 +251,7 @@ func verifyRelease(_ web: WKWebView, root: URL) {
                 }
             }
             try FileManager.default.removeItem(at:root)
-            print("PASS workspace switches, review filter, cancel, remove, restore, independent progress fields, save and reload, empty profile, onboarding, skip, reopen, import guide, artwork, class report, settings back navigation, 11 skill instructions")
+            print("PASS assistant, timer, memory, outfit, dance, rest, live agenda, workspace switches, review filter, cancel, remove, restore, independent progress fields, save and reload, empty profile, onboarding, skip, reopen, import guide, artwork, class report, settings back navigation, 11 skill instructions")
             exit(0)
         } catch {
             print("FAIL",error,(error as NSError).userInfo)

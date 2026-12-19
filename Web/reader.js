@@ -1011,6 +1011,7 @@ async function boot(){
   await Tutor.init().catch(()=>toast('未能读取服务设置，已切到本机学习'));
   MeetLuma.init(data);
   if(data.applicationLaunch&&!MeetLuma.active())CheckIn.prepare();
+  globalThis.Companion?.watch?.();
   Today.begin();render();
   if(MeetLuma.active())MeetLuma.show();
   if(CheckIn.active())save(true);

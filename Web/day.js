@@ -347,7 +347,7 @@ const Today=(()=>{
    const date=day(),route=st.route,current=st.current;
    const x=Planner.summary(books,st,date,now()),stamp=JSON.stringify(x.tasks);
    const original=st.plan;
-   if(original.exhausted||!x.tasks?.length)return;
+   if(original.exhausted||original.userOrder?.length||!x.tasks?.length)return;
    waiting=true;err='';refreshBanner();
    try{
      const result=await Tutor.ask('plan',x);
@@ -366,6 +366,12 @@ const Today=(()=>{
    }}
  }
  function cancelPending(){request++;waiting=false;err='';pendingMorning=null;}
+ function arrange(ids){
+   record();
+   const ok=ids?Planner.arrange(books,st,day(),ids,now()):st.plan?.day===day()&&st.plan?.changeReason==='按你说的顺序调整'&&Planner.undo(st,books,now());
+   if(!ok)return false;
+   cancelPending();st.earlyEnd=null;save(true);refreshBanner();return true;
+ }
  function replan(manual=true,online=true){
    cancelPending();Planner.replan(books,st,day(),now());
    if(manual)st.earlyEnd=null;
@@ -444,7 +450,7 @@ const Today=(()=>{
      ${err||waiting?'<small role="status">'+safe(err||statusLine())+'</small>':''}
      ${revealRisk?'<p class="dim">'+safe(risks[0])+'</p>':''}
      <details id="planDetail" ${selected?'open':''}><summary>查看安排和截止日期</summary>
-       <p class="dim">${safe(waiting?'排课中…':err||(p.source==='ai'?'AI 排课 · 已在本机核对':'本机排课'))}</p>
+       <p class="dim">${safe(waiting?'排课中…':err||(p.source==='user'?'按你的顺序':p.source==='ai'?'AI 排课 · 已在本机核对':'本机排课'))}</p>
        ${list.some(t=>!t.optional)?'<ol class="tasklist">'+taskList(false)+'</ol>':''}
        ${list.some(t=>t.optional)?'<h3>可选巩固</h3><ol class="tasklist">'+taskList(true)+'</ol>':''}
        <h3>考试时间</h3><ol class="tasklist">${timeline}</ol>
@@ -663,7 +669,7 @@ const Today=(()=>{
     case 'begin':launch();break;
     case 'rest':$('#breakHint')?.remove();rest();break;
     case 'later':continuous=1800;breakDue=false;$('#breakHint')?.remove();break;
-    case 'restDone':panel.close();resume();break;
+    case 'restDone':panel.close();resume();if(globalThis.CheckIn?.active())CheckIn.command('开始学习');break;
     case 'endDay':
       cancelPending();if(reader()){Drawing.end();snapshot();$$('[data-model]').forEach(m=>m.stop());}
       globalThis.CheckIn?.close();
@@ -687,5 +693,5 @@ const Today=(()=>{
    }
    return true;
  }
- return {currentAgenda:()=>({...agenda(),waiting,err}),prefs,paperSlot,clearRun,begin,record,blur,active,pause,resume,opening,dispatch,boundary,replan,sheet,brief,propose,cancelPending,ensure,morningIdle};
+ return {launch,arrange,currentAgenda:()=>({...agenda(),waiting,err}),prefs,paperSlot,clearRun,begin,record,blur,active,pause,resume,opening,dispatch,boundary,replan,sheet,brief,propose,cancelPending,ensure,morningIdle};
 })();

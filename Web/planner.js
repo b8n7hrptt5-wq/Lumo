@@ -635,9 +635,36 @@ const Planner=(()=>{
     if(deltas.length)return reason+'，'+deltas[0].brief+'。';
     return reason+'，剩余任务不变。';
   }
+  // Reorder only existing core slots. The user's day order wins over asynchronous suggestions.
+  function ordered(p,priority,opts){
+    const rank=new Map(priority.map((id,i)=>[id,i]));
+    const open=t=>!t.done&&!t.optional;
+    const todo=p.tasks.filter(open).sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
+    let i=0;
+    const tasks=p.tasks.map(t=>open(t)?todo[i++]:t);
+    const result={...p,tasks,userOrder:priority,source:'user'};
+    return fits(result,opts)?result:null;
+  }
+  function arrange(books,st,day,ids,opts={}){
+    const old=ensure(books,st,day,opts);
+    if(!ids.length||new Set(ids).size!==ids.length||!ids.every(id=>old.tasks.some(t=>t.id===id&&!t.done&&!t.optional)))return false;
+    const p=ordered(old,ids,opts);
+    if(!p)return false;
+    if(p.tasks.some((t,i)=>old.tasks[i].id!==t.id)){
+      st.previousPlan=old;
+      p.changeReason='按你说的顺序调整';p.change=describe(old,p,p.changeReason);
+    }
+    st.plan=sync(st,p,opts);
+    return true;
+  }
   function replan(books,st,day,opts={}){
     const old=compatible(st.plan,books,day,st)?sync(st,st.plan,opts):null;
-    const p=planFor(books,st,day,opts,old);
+    let p=planFor(books,st,day,opts,old);
+    if(old?.userOrder?.length){
+      const revised=ordered(p,old.userOrder,opts);
+      if(revised)p=revised;
+      else p.risks.push('考试时间临近，已优先安排考前任务。');
+    }
     if(old){
       st.previousPlan=old;
       const delay=Math.max(0,p.used-old.used-completedMinutes(old,false)-completedMinutes(old,true));
@@ -705,7 +732,7 @@ const Planner=(()=>{
   }
   function applyAI(books,st,result,opts={}){
     const p=st.plan;
-    if(!p||!compatible(p,books,p.day,st)||!sameSettings(p.settings,settings(st))||!result||Object.keys(result).some(k=>k!=='order'&&k!=='minutes'))return false;
+    if(!p||p.userOrder?.length||!compatible(p,books,p.day,st)||!sameSettings(p.settings,settings(st))||!result||Object.keys(result).some(k=>k!=='order'&&k!=='minutes'))return false;
     const {order,minutes={}}=result;
     if(!Array.isArray(order)||!minutes||typeof minutes!=='object'||Array.isArray(minutes))return false;
     const s=summary(books,st,p.day,opts);
@@ -741,6 +768,6 @@ const Planner=(()=>{
     st.plan=updated;
     return true;
   }
-  return {completed,readingEstimate,settings,subjectPlan,ensure,next,agenda,finish,warmup,summary,applyAI,replan,undo,needsReplan,changes};
+  return {completed,readingEstimate,settings,subjectPlan,histories,ensure,next,agenda,finish,warmup,summary,applyAI,arrange,replan,undo,needsReplan,changes};
 })();
 if(typeof module!=='undefined')module.exports=Planner;

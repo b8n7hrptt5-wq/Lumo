@@ -2,7 +2,7 @@ import AppKit
 import CoreAudio
 
 // No tap, samples, microphone, song metadata or playback controls. The web view
-// gets a Boolean only, and only polls while the break scene is on screen.
+// gets a Boolean only, and polls while the companion is visible and music reactions are enabled.
 enum MusicActivity {
     static func musicPlayer(_ id:String) -> Bool {
         let bundle = id.lowercased()

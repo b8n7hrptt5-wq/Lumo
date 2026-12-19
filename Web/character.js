@@ -59,7 +59,7 @@ function mascot(n=outfit()){return `<svg class="bear" viewBox="-175 -175 350 350
  <g class="happy" stroke-width="9"><path d="M-72-25q18-30 36 0M36-25q18-30 36 0"/><path d="M-23 23q23 36 46 0" stroke-width="7"/></g>
  <path class="wink" d="M-58-23l10-21M38-44l27 12-27 10M-19 26q23 25 43-4" stroke-width="9" stroke-linejoin="round"/>
 </g><g class="restFace"><path class="eyes" d="M-57 -23l10 -22M47 -23l10 -22" stroke-width="10"/>
-<path class="mouth" d="M-21 51C1 45 25 28 13 18C4 10 -9 31 -2 38C6 48 23 45 32 37" stroke-width="6"/><ellipse class="voiceMouth" cx="2" cy="31" rx="16" ry="12" fill="#101114"/></g><g class="expression" stroke-width="8" stroke-linejoin="round"></g>${n===2?costumes[n][2]:''}</g></g></g><g class="chatArt" fill="#f7fbff" stroke="#c5dcfa" stroke-width="3">
+<path class="mouth" d="M-21 51C1 45 25 28 13 18C4 10 -9 31 -2 38C6 48 23 45 32 37" stroke-width="6"/><ellipse class="voiceMouth" cx="2" cy="31" rx="16" ry="12" fill="#101114"/></g><g class="expression" stroke-width="8" stroke-linejoin="round"></g>${n===2?'<g class="wornGlasses">'+costumes[n][2]+'</g>':'' }</g></g></g><g class="chatArt" fill="#f7fbff" stroke="#c5dcfa" stroke-width="3">
  <ellipse class="pawLeft" cx="-125" cy="77" rx="25" ry="20"/>
  <ellipse class="pawRight" cx="125" cy="77" rx="25" ry="20"/>
 </g><g class="accessory">${n===2?'':costumes[n][2]}</g>

@@ -46,7 +46,7 @@ globalThis.MeetLuma=(()=>{
    if(pending||Exam.visible())return;
    if(panel.open)panel.close();
    if(!book)return ImportGuide.open();
-   if(CheckIn.active()){CheckIn.more(false);return;}
+   if(CheckIn.active())return;
    Today.record();
    if(reader()){snapshot();Drawing.end();$$('[data-model]').forEach(m=>m.stop());}
    Tutor.leave();Today.cancelPending();CheckIn.prepare();render();save(true);

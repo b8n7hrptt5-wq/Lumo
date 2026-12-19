@@ -6,12 +6,16 @@
 
 可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，片中的四个例子可以单独下载。
 
-[看 56 秒演示](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)　·　[所有下载与校验值](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v1.0.14)　·　[构建指南](Docs/Build.md)
+[看 56 秒演示](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Overview.mp4)　·　[Mac 新版与校验值](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v1.0.16)　·　[构建指南](Docs/Build.md)
+
+**Mac 1.0.16**　[查看新版对话面板](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.16/Lumo-Conversation.png)
+
+试着说「先复习物理，再学数学」，Lumo 会调整今天还没完成的必做任务。问完「有哪些错题」，接着说「第二道我忘了」，就能回到对应的讲义小节。也可以问「复习题从哪里来」，查看当前课程库的重练情况。
 
 | 下载 | 怎么用 |
 | --- | --- |
-| [Mac 1.0.14](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-1.0.14.dmg) | macOS 14 或以上，支持 Apple 芯片和 Intel。打开磁盘映像，把 Lumo 拖到「应用程序」。仅本地签名，未经 Apple 公证，系统可能阻止打开。可从源码构建。 |
-| [iPhone 工程与小组件](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.14.zip) | iOS 17 或以上。下载整个工程，用 Mac 上的 Xcode 构建并签名。[安装步骤](Docs/Build.md) |
+| [Mac 1.0.16](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.16/Lumo-1.0.16.dmg) | macOS 14 或以上，支持 Apple 芯片和 Intel。打开磁盘映像，把 Lumo 拖到「应用程序」。仅本地签名，未经 Apple 公证，系统可能阻止打开。可从源码构建。 |
+| [iPhone 工程与小组件](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/tags/v1.0.16.zip) | iOS 17 或以上。下载整个工程，用 Mac 上的 Xcode 构建并签名。[安装步骤](Docs/Build.md) |
 | [Lumo Pocket 0.6.2 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Pocket-0.6.2-unsigned.ipa) | 供会自行签名的用户使用。不能直接点开安装，主程序和小组件都需要签名。 |
 | [片中四节演示课](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.14/Lumo-Demo.zip) | 在 Mac 上解压，打开 Examples 中的「课程.lumopack」。先确认当前课程库，应用会把示例写入这个库。 |
 

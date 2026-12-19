@@ -35,20 +35,42 @@ globalThis.Keepsakes=(()=>{
    if(part!=='face')st.buddy=n;
    apply();
  }
- function apply(){
+ function apply(animate=false){
    const progressButton=document.querySelector('#scroll .streak');
    if(progressButton)progressButton.outerHTML=badge();
    for(const el of document.querySelectorAll('.railDrawing,#artist>span'))el.style.cssText=Drawing.portrait();
-   const svg=document.querySelector('#luma>.bear,#scroll .intro>.bear');
+   const svg=document.querySelector('#panel[open] .musicRest .bear')||document.querySelector('#luma>.bear,#scroll .intro>.bear');
    if(svg){
      const temp=document.createElement('div');temp.innerHTML=mascot();
      const look=temp.firstChild;
      // Keep the gaze node used by dragging, and preserve the reading animation.
      const target=svg.querySelector('.accessory');
+     const gaze=svg.querySelector('#gaze')||svg.querySelector('.look')?.parentElement;
+     const glasses=()=>gaze?.querySelector('.wornGlasses');
+     const live=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&target.animate;
+     const leaving=live?target.cloneNode(true):null;
+     if(live){
+       svg.querySelectorAll('.lastLook').forEach(el=>el.remove());
+       leaving.setAttribute('class','lastLook');
+       leaving.style.opacity=getComputedStyle(target).opacity;
+       leaving.style.transform=getComputedStyle(target).transform;
+       for(const el of gaze?.querySelectorAll('.wornGlasses')||[])leaving.append(el.cloneNode(true));
+       target.before(leaving);
+       for(const a of svg.getAnimations?.({subtree:true})||[])if(a.id==='lumoWear')a.cancel();
+     }
      target.innerHTML=look.querySelector('.accessory').innerHTML;
-     const gaze=svg.querySelector('#gaze');
      if(gaze)gaze.innerHTML=look.querySelector('#gaze').innerHTML;
-     LumaMotion.respond(svg);
+     if(live){
+       const play=(node,frames,duration=720)=>node?.animate(frames,{id:'lumoWear',duration,easing:'cubic-bezier(.24,.65,.29,1)'});
+       const a=play(leaving,[{opacity:leaving.style.opacity,transform:leaving.style.transform},{offset:.38,transform:'translate(0px,8px) rotate(-4deg)'},{opacity:0,transform:'translate(-45px,-46px) rotate(-17deg)'}],310);
+       a.onfinish=()=>leaving.remove();
+       const enter=[{opacity:0,transform:'translate(42px,-64px) rotate(14deg)'},{offset:.23,opacity:0,transform:'translate(42px,-64px) rotate(14deg)'},{offset:.65,opacity:1,transform:'translate(0px,6px) rotate(-2deg)'},{opacity:1,transform:'none'}];
+       play(target,enter);
+       if(glasses())for(const part of gaze.querySelectorAll('.wornGlasses'))play(part,enter);
+       play(gaze?.querySelector('.look'),[{transform:'none'},{offset:.32,transform:'translate(4px,17px) rotate(-5deg)'},{offset:.8,transform:'translate(0px,-4px) rotate(3deg)'},{transform:'none'}]);
+       for(const side of [-1,1])play(svg.querySelector(side<0?'.pawLeft':'.pawRight'),[{transform:'none'},{offset:.45,transform:'translate('+(-side*22)+'px,-55px)'},{transform:'none'}]);
+       play(svg.querySelector('.sparks'),[{opacity:0},{offset:.59,opacity:0},{opacity:1}]);
+     }else if(!animate)LumaMotion.respond(svg);
    }
    save(true);
  }

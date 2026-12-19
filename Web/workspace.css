@@ -99,7 +99,7 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 #scroll .intro.daily>small:first-of-type{font-size:14px;font-weight:400;color:var(--dim)}
 #scroll .intro.daily h1{font-size:clamp(23px,2.1vw,30px);line-height:1.5;font-weight:400;margin:15px 0 9px;letter-spacing:0;text-wrap:balance}
 #scroll .intro.daily>p{font-size:17px;font-weight:400;line-height:1.75;color:var(--answer-ink);max-width:34em}
-#scroll .intro.daily #dayStart .primary:where(:not(.arrivalAction), .showWords *){display:inline-flex;align-items:center;gap:12px;background:transparent;box-shadow:none;color:var(--blue);font-size:18px;font-weight:400;margin:21px auto 8px}
+#scroll .intro.daily #dayStart .primary:where(:not(.arrivalAction)){display:inline-flex;align-items:center;gap:12px;background:transparent;box-shadow:none;color:var(--blue);font-size:18px;font-weight:400;margin:21px auto 8px}
 #scroll .intro.daily #dayStart .primary:after{content:'→';font-size:1.2em;font-weight:350;transition:translate .15s}
 #scroll .intro.daily #dayStart .primary:hover:after{translate:3px 0}
 #scroll .intro.daily #morning{width:100%;max-width:680px}
@@ -195,13 +195,12 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 }
 
 /* Morning voice. Captions, writing and the microphone work independently. */
-#scroll .audioArrival:not(.showWords) :is(#arrivalPrompt,.recapTopics,.chatLog,#arrivalTime,h1,.arrivalAction span),
+#scroll .audioArrival .arrivalAction span,
 #scroll .audioArrival:not(.showWords,.hasRisk) #statusPlan,
 #scroll .audioArrival:not(.typing) #morning .talkBox,
-#scroll .audioArrival :is(#micInfo,.arrivalAction:after),
-#scroll .audioArrival.showWords .arrivalAction svg{display:none}
+#scroll .audioArrival :is(#micInfo,.arrivalAction:after){display:none}
 #scroll .intro.daily.audioArrival #dayStart .primary:after{content:none}
-#scroll .intro.daily.audioArrival:not(.showWords,.typing)>.bear{width:clamp(115px,24vh,186px);margin-bottom:2vh}
+#scroll .intro.daily.audioArrival>.bear{width:clamp(115px,24vh,186px);margin-bottom:2vh}
 #scroll .audioArrival .soundLines{height:32px;display:flex;align-items:center;justify-content:center;gap:4px;margin:8px auto 22px}
 .soundLines i{background:#7aaaff;width:3px;height:3px;border-radius:4px}
 .audioArrival:is(.preparing,.voicing,:has(#arrivalMic[aria-pressed=true])) i{height:var(--peak)}
@@ -213,14 +212,14 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 .arrivalDock{display:flex;align-items:center;gap:14px;padding:6px 12px;border-radius:40px;margin:0 auto;max-width:max-content;
  background:linear-gradient(145deg,#ffffff40,transparent),var(--glass);border:1px solid #98add738;
  box-shadow:inset 0 1px 1px #ffffff8c,0 5px 24px #37578015,0 1px 4px #3850700c;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
-#scroll .arrivalDock button,#scroll .audioArrival:not(.showWords) .arrivalAction{display:inline-grid;place-items:center;border-radius:50%;width:40px;height:40px;color:var(--dim);padding:0}
+#scroll .arrivalDock button,#scroll .audioArrival .arrivalAction{display:inline-grid;place-items:center;border-radius:50%;width:40px;height:40px;color:var(--dim);padding:0}
 .audioArrival :is(.arrivalDock,.arrivalAction) svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 #scroll .arrivalDock button:is(:hover,[aria-pressed=true]),#scroll .arrivalAction:hover{background:#7ca9ff21;color:var(--blue)}
 #scroll .arrivalDock #arrivalMic{width:50px;height:50px;color:white;background:linear-gradient(155deg,#76afff,#4075e9);box-shadow:0 3px 10px #477cf733,inset 0 1px 2px #ffffff85}
 #scroll .arrivalDock #arrivalMic[aria-pressed=true]{background:#255ebf;box-shadow:0 0 0 6px #6098ff2e}
 #scroll .arrivalDock #arrivalMic svg{width:24px;height:24px}
-#scroll .audioArrival:not(.showWords) :is(.dayLinks,#dayStart){display:inline-flex;align-items:center;vertical-align:middle;margin:0;gap:6px}
-#scroll .intro.daily.audioArrival:not(.showWords) #dayStart .primary{margin:0 6px 0 0;color:var(--blue)}
+#scroll .audioArrival :is(.dayLinks,#dayStart){display:inline-flex;align-items:center;vertical-align:middle;margin:0;gap:6px}
+#scroll .intro.daily.audioArrival #dayStart .primary{margin:0 6px 0 0;color:var(--blue)}
 #scroll .audioArrival:not(.typing,.showWords) #morning{margin:16px 0 0}
 #scroll .checkIn.hasRisk #statusPlan{color:var(--text);max-width:32em}
 .recapTopics{text-align:left;max-width:34em;margin:12px auto;color:var(--dim);font-size:14px;max-height:24vh;overflow:auto}
@@ -240,8 +239,8 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 
 #scroll .conversation #arrivalPrompt{white-space:pre-line;max-height:32vh;overflow:auto;overscroll-behavior:contain}
 
-#scroll .intro.daily.audioArrival:not(.showWords,.typing)>.bear{width:clamp(120px,23vh,172px)}
-#scroll .audioArrival:not(.showWords) .arrivalAction svg{justify-self:center;align-self:center;margin:0}
+#scroll .intro.daily.audioArrival>.bear{width:clamp(120px,23vh,172px)}
+#scroll .audioArrival .arrivalAction svg{justify-self:center;align-self:center;margin:0}
 
 #scroll .heading .demoPick{flex:none;display:grid;place-items:center;align-self:center;min-width:32px;min-height:32px}
 #scroll .heading .demoPick+.star{margin-left:0}

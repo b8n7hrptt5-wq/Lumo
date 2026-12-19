@@ -151,26 +151,7 @@ const Studio=(()=>{
  const rememberForm=form=>{
    if(st.styleMemory?.enabled!==false&&Object.hasOwn(forms,form)){st.styleMemory={...st.styleMemory,form};save();}
  };
- function memory(){
-   const data=st.styleMemory&&typeof st.styleMemory==='object'?st.styleMemory:{};
-   show('<div class="materialIntake"><h2>学习偏好与记忆</h2><label><input id="rememberPrefs" type="checkbox" '+(data.enabled===false?'':'checked')+'> 记住我的对话偏好</label>'+
-   '<p>每个课程库分开记。比如你说“以后讲慢一点”，下次就会分步解释。这里只记偏好，不另存对话。使用 AI 时只传相应的讲法。</p>'+
-   '<fieldset '+(data.enabled===false?'disabled':'')+'>'+
-   '<label>答疑与复盘　<select id="memTalk">'+choices({none:['跟随当前话题'],brief:['先说重点'],patient:['一步一步讲'],concrete:['先举例子']},data.talk)+'</select></label></fieldset>'+
-   '<div class="foot"><button class="link" id="forgetPrefs">清除记忆</button>'+act('settings:voice','完成','primary')+'</div></div>');
-   $('#rememberPrefs').onchange=e=>{st.styleMemory={...data,enabled:e.target.checked};save();memory();};
-   for(const [id,k] of [['memTalk','talk']])$('#'+id).onchange=e=>{data[k]=e.target.value;st.styleMemory=data;save();};
-   $('#forgetPrefs').onclick=()=>{st.styleMemory={enabled:data.enabled!==false};save();memory();toast('已清除对话偏好');};
- }
- globalThis.StyleMemory={learn(q){
-    const data=st.styleMemory&&typeof st.styleMemory==='object'?st.styleMemory:{};
-    if(data.enabled===false)return;
-    if(typeof q==='string'&&/^(?:请|你|麻烦你|我希望你|我希望|你能不能|我想让你|记住[，, ]*)*(以后|往后|下次|今后|记住)/.test(q)){
-      const next=/简短|说重点|简洁|短一点|简单点|别太长/.test(q)?'brief':/分步|慢一点|一步一步|慢点|详细/.test(q)?'patient':/举例|例子/.test(q)?'concrete':null;
-      if(next&&next!==data.talk&&!/别再|不要再|不用|不想|不要举|别举/.test(q)){data.talk=next;st.styleMemory=data;save();toast('已记住讲解偏好，可在设置中修改');}
-    }
-    return ['brief','patient','concrete'].includes(data.talk)?data.talk:undefined;
- }};
+ function memory(){StyleMemory.open();}
  function paste(){
    show('<div class="materialIntake"><h2>粘贴学习资料</h2><textarea id="localNotes" aria-label="学习资料" placeholder="把笔记或课本里的文字粘贴到这里，无需排版。" rows="10"></textarea><div class="foot">'+act('import','返回')+'<button class="primary" id="readNotes" disabled>下一步</button></div></div>');
    const input=$('#localNotes'),go=$('#readNotes');input.oninput=()=>go.disabled=!input.value.trim();input.focus();
