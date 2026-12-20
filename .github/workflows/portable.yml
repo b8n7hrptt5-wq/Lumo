@@ -19,8 +19,7 @@ jobs:
       - run: python Portable/build.py
       - run: dotnet publish Portable/Windows/Lumo.csproj -c Release -o .build/windows
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
-      - run: node Portable/test-windows.cjs
-        if: hashFiles('Portable/test-windows.cjs') != ''
+      - run: node Portable/test-native.cjs
       - name: Inspect the release executable without test flags
         shell: pwsh
         run: |
@@ -58,8 +57,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: bash Portable/Android/build.sh
-      - name: Test on Android Emulator
-        if: hashFiles('Portable/test-android.sh') != ''
-        run: bash Portable/test-android.sh
-
+      - name: Build and inspect the offline APK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          bash Portable/Android/build.sh
+          bash Portable/Android/build.sh --test
+          unzip -p .build/portable/Lumo-Android.apk assets/index.html | shasum -a 256
+          unzip -p .build/portable/Lumo-Android.apk classes.dex | shasum -a 256
+      - name: Run on an isolated Android 15 emulator
+        run: |
+          sudo chown "$(whoami)" /dev/kvm
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          echo no | avdmanager create avd -n LumoQA -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd LumoQA -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >.build/emu.log 2>&1 &
+          trap 'tail -30 .build/emu.log; adb emu kill || true' EXIT
+          timeout 200 adb wait-for-device
+          for n in {1..100}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb install .build/portable/Lumo-Android-test.apk
+          adb shell am start -W study.lumo.relay/.MainActivity
+          sleep 6
+          timeout 160 node Portable/test-native.cjs
+          adb shell am force-stop study.lumo.relay
+          adb install -r .build/portable/Lumo-Android.apk
+          adb shell am start -W study.lumo.relay/.MainActivity
+          sleep 5
+          adb shell uiautomator dump /sdcard/screen.xml
+          adb exec-out cat /sdcard/screen.xml | grep '接力' >/dev/null
+          echo 'PASS non-debug WebView startup'
