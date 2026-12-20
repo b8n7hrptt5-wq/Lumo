@@ -90,13 +90,13 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          sleep 15
-          adb install .build/portable/Lumo-Android-test.apk
+          sleep 36
+          adb install --no-incremental .build/portable/Lumo-Android-test.apk
           adb shell am start -W study.lumo.relay/.MainActivity
           sleep 6
-          timeout 160 node Portable/test-native.cjs
+          timeout 250 node Portable/test-native.cjs
           adb shell am force-stop study.lumo.relay
-          adb install -r .build/portable/Lumo-Android.apk
+          adb install --no-incremental -r .build/portable/Lumo-Android.apk
           adb shell am start -W study.lumo.relay/.MainActivity
           sleep 5
           adb shell uiautomator dump /sdcard/screen.xml

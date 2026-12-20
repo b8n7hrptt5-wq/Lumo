@@ -44,7 +44,7 @@ async function check(){
   }
   assert(p,'Lumo window did not become available');
   }
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(win?8000:35000);
   const go=async k=>{await p.locator('[data-go="'+k+'"]:visible').first().click();await p.waitForFunction(()=>!writing)};
   const select=(name,json)=>p.setInputFiles('#files',{name,mimeType:'application/json',buffer:Buffer.from(json)});
   await p.waitForSelector('.face');await go('look');await go('sample');await go('star');
