@@ -69,12 +69,19 @@ jobs:
           sudo chown "$(whoami)" /dev/kvm
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           npm install --no-save --ignore-scripts playwright@1.56.1
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n LumoQA -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
-          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n LumoQA -p "$ANDROID_AVD_HOME/LumoQA.avd" -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          test -s "$ANDROID_AVD_HOME/LumoQA.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/LumoQA.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/LumoQA.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
           export ANDROID_SERIAL=emulator-5554
           "$ANDROID_HOME/emulator/emulator" -avd LumoQA -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >.build/emu.log 2>&1 &
           trap 'tail -30 .build/emu.log; adb emu kill || true' EXIT
-          timeout 200 adb wait-for-device
+          pid=$!
+          sleep 6
+          kill -0 "$pid"
+          timeout 120 adb wait-for-device
           for n in {1..100}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 3
