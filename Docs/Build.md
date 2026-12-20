@@ -2,6 +2,22 @@
 
 [Windows](Windows.md) · [Android](Android.md) · [混合搭配与文件接力](Relay.md)
 
+<a id="packages"></a>
+
+## 下载安装包 · Downloads
+
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+
+**Mac**　打开 DMG，把 Lumo 拖进「应用程序」。此版本采用本地签名，未经 Apple 公证。首次打开如果提示无法验证开发者，请先确认下载来源和文件完整性。确认可信后，可在「系统设置 → 隐私与安全性」中选择「仍要打开」（如有）。如果提示含恶意软件、会损坏电脑或文件已损坏，请停止安装。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
+
+**iPhone**　把 IPA 存到「文件」，需要自行签名，不能直接点开安装。可在电脑上配置 [AltServer 和 AltStore Classic](https://faq.altstore.io/altstore-classic/altserver)，在手机 AltStore 的 My Apps 里导入 IPA。个人签名有时效，需要续签。第三方重签可能影响小组件和共享钥匙串，建议用 Xcode 同时签名主程序和小组件。更换签名团队前请先备份学习资料。
+
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+
+**Mac**　Open the DMG and drag Lumo into Applications. This build has a local signature and no Apple notarization. If macOS cannot verify the developer, check the source and file first. If you trust this copy, try opening it once, then use System Settings → Privacy & Security → Open Anyway, if available. Stop if macOS reports malware or damage. [Apple guidance](https://support.apple.com/en-us/102445)
+
+**iPhone**　Save the IPA to Files. It needs your own signature before installation. You can use [AltStore Classic with AltServer](https://faq.altstore.io/altstore-classic/altserver) on a computer and import the IPA in My Apps. Personal signatures expire and need refreshing. Re-signing may disable the widget or shared keychain. We recommend signing both targets in Xcode. Back up your library before changing the signing team.
+
 ## Apple 平台
 
 在 Mac 上安装 Xcode 和命令行工具，启动一次 Xcode 并完成组件安装。用带当前 macOS、iOS SDK 的完整 Xcode 打开工程。本文命令都从项目根目录执行。建议将源码解压到未开启云同步的本地目录。若严格签名检查提示 Finder information，同步服务可能给 .app 添加了元数据。请将源码移至本地目录后重新构建。

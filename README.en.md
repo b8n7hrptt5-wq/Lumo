@@ -2,6 +2,10 @@
 
 [简体中文](README.md)　·　[Build and verify](Docs/Build.md#verify)　·　[Discussions](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[Feedback](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+
+[Installation notes](Docs/Build.md#packages) · Mac is not notarized. Sign the iPhone app before installation.
+
 **Relay preview**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Windows-x64-0.1.0.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Android-0.1.0.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS)
 
 Walk six metres, turn around and walk back. How can you travel twelve metres and have zero displacement? Drag the blue dot in the physics lesson, then ask the little face in the margin to explain what changed.

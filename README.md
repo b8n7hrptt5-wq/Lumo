@@ -4,6 +4,10 @@
 
 [English](README.en.md)　·　[四端安装与验证](Docs/Build.md)　·　[提问和交流](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+
+[安装说明](Docs/Build.md#packages)　Mac 版未经 Apple 公证。iPhone 版需自行签名。
+
 **接力预览版**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Windows-x64-0.1.0.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Android-0.1.0.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS)
 
 在 Mac 上试试这个问题。你走了 12 米，怎么位移还是零？把小蓝点拖回出发的地方，看看路程和位移各是多少。想听听原因，就把页面边上的 Lumo 拖到手边，打开答疑，问一句「这两个数为什么不一样？」
