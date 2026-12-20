@@ -7,17 +7,23 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function attach(){
  for(let i=0;i<70;i++){
    try{const tabs=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());
-     if(tabs.some(t=>t.url.startsWith('https://lumo.invalid')))return await chromium.connectOverCDP('http://127.0.0.1:'+port);
-   }catch{}
+     if(i%10===0)console.log(tabs.map(t=>t.url));if(tabs.some(t=>t.type==='page'&&t.url!=='about:blank'))return await chromium.connectOverCDP('http://127.0.0.1:'+port);
+   }catch(e){if(i%20===0)console.log(e.message)}
    await sleep(600);
  }
- throw Error('No running Lumo webview');
+ if(win) console.log(execFileSync('powershell.exe',['-Command','Get-Process Lumo,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object ProcessName,MainWindowTitle | Out-String']).toString());throw Error('No running Lumo webview');
 }
 async function check(){
  let app,browser;
  const output=path.resolve('.build/portable/windows-export.json');
  try{
-  if(win)app=spawn(path.resolve('.build/windows/Lumo.exe'),[],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}});
+  if(win){
+   const pathWV='C:/Program Files (x86)/Microsoft/EdgeWebView/Application';
+   if(!fs.existsSync(pathWV))execFileSync('powershell.exe',['-NoProfile','-Command', "Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile wv.exe; Start-Process .\\wv.exe -ArgumentList '/silent /install' -Wait"]);
+   console.log('WebView2 versions',fs.readdirSync(pathWV));
+   app=spawn(path.resolve('.build/windows/Lumo.exe'),[],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}});
+  app.on('exit',code=>console.log('EXE exited',code));
+  }
   browser=await attach();
   const p=browser.contexts().flatMap(c=>c.pages()).find(t=>t.url().startsWith('https://lumo.invalid'));
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);
