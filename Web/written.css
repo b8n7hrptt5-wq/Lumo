@@ -31,6 +31,8 @@
 .answerSpeech button[data-dictate]{display:inline-flex;align-items:center;gap:.42em;font-size:.92em;min-height:32px;color:var(--blue);padding:.2em .65em;border-radius:1.2em;background:var(--tint)}
 .answerSpeech button[data-dictate]::before{content:"";width:.62em;height:.62em;border-radius:50%;background:currentColor}
 .answerSpeech button[aria-pressed=true]::before{background:#d74842;border-radius:2px}
+.writtenEntry:has(.onPaper:checked) textarea[hidden]+.answerSpeech{display:flex}
+.writtenEntry:has(.onPaper:checked) textarea[hidden]+.answerSpeech>:not([data-recognize="phone"],[role=status]){display:none}
 textarea[hidden]+.answerSpeech,.answerCheck:has(>span:only-child:empty){display:none}
 .answerCheck span{font-size:.94em;overflow-wrap:anywhere}
 .examCheck{margin:.65em 0 1em}

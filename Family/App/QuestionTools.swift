@@ -48,21 +48,24 @@ struct PhotoQuestion:UIViewControllerRepresentable {
     private var task:SFSpeechRecognitionTask?
     private var token=UUID()
     private var tapped=false
+    @Published private(set) var readingAloud=false
     private var synthesis:Task<Void,Never>?
     private var player:AVAudioPlayer?
     func speak(_ text:String,preview:Bool=false,reading:Bool=false){
         stop();notice=""
         let prefs=UserDefaults.standard
-        if preview || prefs.bool(forKey:"tts.active"){
+        let silicon=prefs.bool(forKey:"sf.speak") && !preview
+        if silicon || preview || prefs.bool(forKey:"tts.active"){
             let global=prefs.bool(forKey:"tts.global")
-            guard let key=SpeechKey.read(global) else{notice="请先在设置里保存这个站点的 MiniMax 密钥。";return}
+            guard let key=silicon ? Silicon.key():SpeechKey.read(global) else{notice="请在「模型与声音」保存所选服务的密钥。";return}
+            let sfModel=Silicon.Service.tts.current,sfVoice=Silicon.voice
             let id=token
             let voice=prefs.string(forKey:"tts.voice") ?? MiniMaxSpeech.voices[0].id
             let rate=reading ? (prefs.object(forKey:"tts.speed") as? Int ?? 100):100
             guard text.utf16.count<=12000 else{notice="本节过长，请分段朗读。";return}
-            notice="正在合成语音…"
+            readingAloud=reading;notice="正在合成语音…"
             synthesis=Task{[weak self] in
-                defer{if self?.token==id{try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}}
+                defer{if self?.token==id{self?.readingAloud=false;try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}}
                 do{
                     var rest=text[...]
                     while !rest.isEmpty{
@@ -71,8 +74,8 @@ struct PhotoQuestion:UIViewControllerRepresentable {
                         if end != rest.endIndex,let idx=rest[..<end].lastIndex(where:{"。！？\n".contains($0)}),rest.distance(from:rest.startIndex,to:idx)>400{end=rest.index(after:idx)}
                         let part=String(rest[..<end])
                         rest=rest[end...]
-                        let request=try MiniMaxSpeech.request(part,voice:voice,speed:rate,key:key,international:global)
-                        let audio=try await MiniMaxSpeech.fetch(request)
+                        let request=silicon ? try Silicon.audioRequest(part,key:key,model:sfModel,voice:sfVoice):try MiniMaxSpeech.request(part,voice:voice,speed:rate,key:key,international:global)
+                        let audio=silicon ? try await Silicon.fetch(request):try await MiniMaxSpeech.fetch(request)
                         guard self?.token==id,!Task.isCancelled else{return}
                         let session=AVAudioSession.sharedInstance()
                         try session.setCategory(.playback,mode:.spokenAudio);try session.setActive(true)
@@ -94,6 +97,15 @@ struct PhotoQuestion:UIViewControllerRepresentable {
         let phrase=AVSpeechUtterance(string:text)
         phrase.voice=voice;phrase.rate=AVSpeechUtteranceDefaultSpeechRate
         speech.speak(phrase)
+        if reading{
+            readingAloud=true
+            let id=token
+            synthesis=Task{[weak self] in
+                repeat{try? await Task.sleep(for:.milliseconds(180))}
+                while self?.token==id && self?.speech.isSpeaking==true && !Task.isCancelled
+                if self?.token==id{self?.readingAloud=false}
+            }
+        }
     }
     private func endCapture(){
         if tapped{
@@ -109,7 +121,7 @@ struct PhotoQuestion:UIViewControllerRepresentable {
     func stop(){
         token=UUID()
         turn=VoiceTurn();phase = .idle;delivery=nil
-        synthesis?.cancel();synthesis=nil
+        synthesis?.cancel();synthesis=nil;readingAloud=false
         if player != nil{player?.stop();player=nil;try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)}
         notice=""
         speech.stopSpeaking(at:.immediate)

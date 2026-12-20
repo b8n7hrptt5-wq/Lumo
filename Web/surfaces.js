@@ -155,6 +155,7 @@ globalThis.Surfaces=(()=>{
 // must block navigation (e.g. submission or removal) use the modal top layer.
 globalThis.Workspace=(()=>{
  const routes=[
+   ['calendar','#calendarDesk'],['deadlines','#deadlineDesk'],['cards','#cardDesk,#allQuery'],['graph','#graphDesk'],
    ['exam','.paperLoading'],['books','.catalogBody,.outlineSections'],['review','.mistakePage'],['history','.recordPage'],
    ['stars','#savedFind,.emptySaved'],['library','#sourceLibrary'],['vaults','#vaultForm'],
    ['settings','.preferences,#aiPrefs,#readingForm,#planPrefs,#studio,.looks,.collection'],

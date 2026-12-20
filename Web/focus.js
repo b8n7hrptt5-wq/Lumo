@@ -168,7 +168,7 @@ globalThis.ReaderFocus=(()=>{
     const slider=(id,title,min,max)=>`<div class="readerAdjust"><label for="${id}">${title}</label><input id="${id}" type="range" min="${min}" max="${max}" step="1"><output for="${id}"></output></div>`;
     show(`<form id="readingForm"><h2>阅读辅助</h2>
       <div class="readingSample"><span>把鼠标移到想读的那一行。</span><span class="inFocus">玻璃阅读尺会跟着你换行。</span><span>按住鼠标就能选字，松开后继续读。</span><i class="sampleLens" aria-hidden="true" hidden></i></div>
-      <label class="readingCheck"><input type="checkbox" id="trackLine">跟随鼠标聚焦当前行</label>
+      <label class="readingCheck"><input type="checkbox" id="showTips">显示讲义重点提示</label><label class="readingCheck"><input type="checkbox" id="trackLine">跟随鼠标聚焦当前行</label>
       ${slider('readerShade','遮罩',0,3)}
       ${slider('readerSpace','行距',-2,4)}
       ${slider('readerLetter','字距',0,5)}
@@ -191,7 +191,7 @@ globalThis.ReaderFocus=(()=>{
       describe(letters,p.gap?'+'+p.gap*2+'%':'默认');
     }
     function init(p){
-      follow.checked=p.follow;shade.value=p.shade;space.value=p.line;letters.value=p.gap;update();
+      $('#showTips').checked=ReadingTips.enabled;follow.checked=p.follow;shade.value=p.shade;space.value=p.line;letters.value=p.gap;update();
     }
     const sample=form.querySelector('.readingSample');
     const lens=sample.querySelector('.sampleLens');
@@ -218,7 +218,7 @@ globalThis.ReaderFocus=(()=>{
     init(prefs);
     form.oninput=update;
     form.onreset=e=>{e.preventDefault();init(parse());};
-    form.onsubmit=e=>{e.preventDefault();commit(draft());Panels.dismiss();};
+    form.onsubmit=e=>{e.preventDefault();ReadingTips.toggle($('#showTips').checked);commit(draft());Panels.dismiss();};
   }
-  return {position,render,anchorInk,open,hide,parse,leading,tracking};
+  return {position,render,anchorInk,open,hide,commit,parse,leading,tracking};
 })();

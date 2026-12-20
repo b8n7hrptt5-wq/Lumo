@@ -51,3 +51,46 @@ function measure(){
   window.webkit?.messageHandlers?.height?.postMessage(Math.ceil(root.getBoundingClientRect().height));
 }
 new ResizeObserver(measure).observe(root);
+
+async function readerLesson(t,size,prefs){
+  const id=t.id.split('/').pop(),edition=t.edition||'基础';
+  if(root.dataset.topic===t.id){
+    const anchor=ReadingLab.spot();
+    document.documentElement.style.fontSize=size+'px';ReadingLab.layout(anchor);ReadingLab.restoreSpot(anchor);return;
+  }
+  ReadingLab.clear();
+  root.dataset.topic=t.id;root.id='scroll';root.tabIndex=-1;document.body.classList.add('readerLesson');
+  lesson({...t,demo:null,model:null},size);
+  const rows=Array.from(root.querySelectorAll(':scope > p,:scope > h3'),(el,i)=>{
+    const after=i>=t.body.length,index=after?i-t.body.length:i;
+    const block=(after?'a-':'b-')+id+'-'+index;
+    el.dataset.block=block;el.classList.add('labText');
+    return {el,block,raw:(after?t.after:t.body)[index]};
+  });
+  const header=document.createElement('header');root.prepend(header);
+  part('small',header).textContent=t.unit;
+  part('h1',header).textContent=t.title;
+  if(t.pageOnly)part('p',header).textContent='原页图片请在 Mac 查看。';
+  if(t.interactive&&!t.model&&!t.demo&&!t.labs?.length)part('small',header).textContent='未收到模型。可在 Mac 的「我的学习」中更新同步。';
+  if(t.links?.some(l=>l.note)){
+    const hints=part('button',header);
+    const update=()=>{hints.textContent=ReadingTips.enabled?'隐藏提示':'显示提示'};
+    hints.onclick=()=>{ReadingTips.toggle(!ReadingTips.enabled);update()};update();
+  }
+  const items=(t.labs||[]).map((d,i)=>({id:d.modelID||'pocket-'+i,title:d.caption,section:id,index:i}));
+  const table=root.querySelector(':scope > .sheet');
+  const sheet=table?{el:table,raw:t.table.flat().join(' ')}:null;
+  const end={el:root.lastElementChild};
+  if(t.sketch&&rows.length){
+    const b=part('button',root);b.className='sketchMake';b.textContent='制作互动动画';b.onclick=()=>ReadingLab.compose(id);
+  }
+  const bridge=(op,args)=>window.webkit.messageHandlers.studyLab.postMessage({op,...args});
+  await ReadingLab.mount(root,[{id,subject:t.subject,edition,rows,title:t.title,inline:true,sheet,end,native:t.model,demo:t.demo}],{
+    doubt:t.doubts?(c,snap)=>bridge('doubt',{topic:t.id,snap}):null,
+    sketch:t.sketch?{load:()=>bridge('sceneRead',{topic:t.id}),save:raw=>bridge('sceneSave',{topic:t.id,raw}),generate:(passage,focus)=>bridge('sketch',{topic:t.id,passage,focus})}:null,
+    list:()=>({items,links:t.links||[]}),preferences:prefs,
+    remember:value=>bridge('remember',value),
+    load:(c,m,n)=>bridge('open',{index:m.index,n}),
+    stop:n=>bridge('stop',{n}),position:(r,n)=>bridge('position',{x:r.left,y:r.top,w:r.width,h:r.height,n})
+  });
+}

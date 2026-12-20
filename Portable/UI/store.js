@@ -7,11 +7,6 @@ const Relay = (() => {
     const book = Core.parse({id:'unit',ext:'json',raw:JSON.stringify(course)});
     if (book.advancedSections || book.originalSections) Editions.unpack(book);
     if (book.questions.length>2000 || book.volume!=null && typeof book.volume!=='string') fail('请检查单元信息和题量。');
-    for(const group of [book.sections,book.advancedSections,book.originalSections]) {
-      if (!group) continue;
-      if(group.some(s=>s.demo || (s.model && s.model!=='motion')))
-        fail('这节课含有接力版暂不支持的模型，请在 Mac 完整版中打开。');
-    }
     delete book.id; delete book.slot;
     return book;
   }
@@ -37,13 +32,47 @@ const Relay = (() => {
       notes[index]=note;
     }
     if(!valid(p.page??0,sections))fail('阅读位置无效。');
-    return {course,page:p.page??0,done:list(p.done),stars:list(p.stars),answers,notes};
+    const cards={},finished={},noteTimes={};
+    for(const [index,time] of Object.entries(p.noteTimes||{})){
+      if(notes[index]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())noteTimes[index]=time;
+    }
+    for(const [key,value] of Object.entries(p.cards||{})){
+      if(valid(Number(key),questions)&&String(+key)===key&&Number.isSafeInteger(value?.due)&&value.due>=0&&value.due<8640000000000000&&Number.isInteger(value.days)&&value.days>=0&&value.days<=180)cards[key]={days:value.days,due:value.due};
+    }
+    for(const [key,time] of Object.entries(p.finished||{})){
+      if(valid(+key,sections)&&String(+key)===key&&Number.isSafeInteger(time)&&time>0&&time<=Date.now()+86400000)finished[key]=time;
+    }
+    const history=(Array.isArray(p.history)?p.history:[]).filter(x=>{
+      if(!valid(x?.j,questions)||!Number.isSafeInteger(x.at)||x.at<1||x.at>8640000000000000)return false;
+      const q=questions[x.j];return q.kind==='written'?typeof x.answer==='string'&&x.answer.length<=5000:valid(x.answer,q.options);
+    }).map(({j,at,answer})=>({j,at,answer}));
+    const omitted=Array.isArray(p.omitted)?p.omitted.filter(n=>valid(n,questions)):[];
+    const readAt=Number.isSafeInteger(p.readAt)&&p.readAt>0&&p.readAt<=Date.now()+86400000?p.readAt:0;
+    return {noteTimes,history,omitted,readAt,removedCards:Array.isArray(p.removedCards)?p.removedCards.filter(n=>valid(n,questions)):[],course,page:p.page??0,done:list(p.done),stars:list(p.stars),answers,notes,cards,finished};
   }
-  function snapshot(obj) {
+  function snapshot(obj,local=false) {
     if(obj?.format!=='lumo-relay'||obj.version!==1||!Array.isArray(obj.books)||obj.books.length>500||
       !Number.isInteger(obj.current)||obj.current<0||obj.current>=Math.max(1,obj.books.length))
       fail('不支持这份接力文件，原有课程未改变。');
+    if(obj.practiceRoom!=null){
+      if(typeof obj.practiceRoom!=='string'||obj.practiceRoom.length>4000000)fail('专题记录格式或大小不符。');
+      if(!local)PracticeRoom.parse(obj.practiceRoom);
+    }
     return {format:'lumo-relay',version:1,current:obj.current,books:obj.books.map(row=>record(cleanCourse(row.course),row)),
+      summaryScope:local&&/^[0-9a-f-]{36}$/.test(obj.summaryScope)?obj.summaryScope:crypto.randomUUID(),
+      privatePreferences:local&&typeof obj.privatePreferences?.text==='string'?{text:obj.privatePreferences.text.slice(0,600),enabled:obj.privatePreferences.enabled===true}:null,
+      paperStudy:StudySchedule.paperState(obj.paperStudy),
+      fixedStudy:StudySchedule.fixedRows(obj.fixedStudy),
+      studyLimits:Object.fromEntries(Object.entries(obj.studyLimits||{}).filter(([d,m])=>StudySchedule.valid(d)&&Number.isInteger(m)&&m>=0&&m<=480)),
+      practiceRoom:typeof obj.practiceRoom==='string'&&obj.practiceRoom.length<=4000000?obj.practiceRoom:'',
+      calendarView:StudySchedule.views.includes(obj.calendarView)?obj.calendarView:'今天',
+      dailyMinutes:Number.isInteger(obj.dailyMinutes)&&obj.dailyMinutes>=1&&obj.dailyMinutes<=480?obj.dailyMinutes:60,
+      subjectDates:Object.fromEntries(Object.entries(obj.subjectDates||{}).filter(([name])=>obj.books.some(b=>b.course.subject===name)).map(([name,x])=>{
+        const valid=StudySchedule.valid,exam=String(x?.exam||'');
+        return [name,{learn:valid(x?.learn)?x.learn:'',review:valid(x?.review)?x.review:'',
+          exam:valid(exam)||valid(exam.slice(0,10))&&/^T([01]\d|2[0-3]):[0-5]\d$/.test(exam.slice(10))?exam:''}];
+      })),
+      exam:/^\d{4}-\d\d-\d\d$/.test(obj.exam)&&Number.isFinite(Date.parse(obj.exam))?obj.exam:'',
       look:Number.isInteger(obj.look)&&obj.look>=0&&obj.look<costumes.length?obj.look:3};
   }
   const empty=()=>snapshot({format:'lumo-relay',version:1,current:0,books:[]});
@@ -76,7 +105,24 @@ const Relay = (() => {
         const data=JSON.parse(raw);
         if(data?.format==='lumo-relay'){
           if(files.length!==1)fail('接力文件需要单独导入。');
-          return {restore:true,next:checkSize(snapshot(data))};
+          const incoming=snapshot(data);
+          if(data.chapterOnly===true&&incoming.books.length===1){
+            const row=incoming.books[0],b=row.course;
+            const same=state.books.findIndex(({course:c})=>c.subject===b.subject&&c.title===b.title&&(c.volume||'')===(b.volume||''));
+            const next={...state,books:state.books.slice()};
+            if(same<0){
+              if(next.books.length>=500)fail('最多可保存 500 个单元。');
+              next.current=next.books.push(row)-1;
+            }else{
+              const old=state.books[same];
+              const shape=c=>JSON.stringify(c.sections.map(s=>[s.id,s.title,s.body,s.table,s.after]));
+              if(shape(old.course)!==shape(b))fail('有不同内容的同名章节，本机讲义未更改。');
+              next.current=same;
+              next.books[same]={...old,page:row.page,stars:[...new Set([...old.stars,...row.stars])]};
+            }
+            return {restore:false,chapter:true,next:checkSize(next)};
+          }
+          return {restore:true,next:checkSize(incoming)};
         }
         units.push(data);
       }else if(ext==='md'||ext==='txt')units.push(Core.parse({name:file.name,id:'new',raw,ext}));
@@ -93,7 +139,9 @@ const Relay = (() => {
       req.onsuccess=()=>ok(req.result);
     });
     const saved=await get('current');
-    return saved?snapshot(saved):empty();
+    const current=saved?snapshot(saved,true):empty();
+    if(saved&&!saved.summaryScope)await save(current);
+    return current;
   }
   function get(key){
     return new Promise((ok,no)=>{
@@ -107,9 +155,17 @@ const Relay = (() => {
       const tx=db.transaction('library','readwrite');
       tx.oncomplete=()=>ok();tx.onabort=()=>no(tx.error||Error('保存失败'));
       const store=tx.objectStore('library');
-      if(previous)store.put(previous,'previous');
+      if(previous)store.put({...previous,privatePreferences:null},'previous');
       store.put(state,'current');
     });
   }
-  return {empty,open,get,save,snapshot,add,prepare};
+  // Separate local snapshots keep model responses out of course transfers and backups.
+  function saveReports(scope,reports){
+    return new Promise((ok,no)=>{
+      const tx=db.transaction('library','readwrite');
+      tx.oncomplete=()=>ok();tx.onabort=()=>no(Error('报告保存失败，请检查本机存储。'));
+      tx.objectStore('library').put(reports,'summaries/'+scope);
+    });
+  }
+  return {empty,open,get,save,saveReports,snapshot,add,prepare};
 })();

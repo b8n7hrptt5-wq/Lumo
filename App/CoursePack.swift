@@ -52,6 +52,14 @@ final class CoursePack {
                 try data.write(to:temp.appendingPathComponent("models.json"))
                 entries=try shelf.entries(temp)
                 var signature=CourseProof.digest(data)
+                let links=dir.appendingPathComponent("anchors.json")
+                if fm.fileExists(atPath:links.path){
+                    try count(links)
+                    let bytes=try DocumentImport.read(links,limitMB:1)
+                    try bytes.write(to:temp.appendingPathComponent("anchors.json"))
+                    _ = try shelf.links(in:temp)
+                    signature+=CourseProof.digest(bytes)
+                }
                 for name in Set(entries.compactMap(\.file)).sorted(){
                     let file=dir.appendingPathComponent(name)
                     try count(file)

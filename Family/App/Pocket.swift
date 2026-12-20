@@ -127,6 +127,17 @@ struct CloudGuide:View {
                         if !f.status.isEmpty{Text(f.status).foregroundStyle(.orange)}
                     }header:{Text("当前连接")}
                     Section{
+                        if let link=f.link,link.role == .student,!f.demo{
+                            NavigationLink{
+                                ScrollView{AnswerCamera(link:link,standalone:true).id(link.token).padding()}
+                                    .navigationTitle("拍答案给 Mac")
+                            }label:{Label("拍答案给 Mac",systemImage:"camera")}
+                        }else{
+                            Label("拍答案给 Mac",systemImage:"camera")
+                            Text("连接 Mac 的「我的学习」自用文件夹后，就可以拍照传答案。").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    Section{
                         Text(ui("在 Mac 打开「文件 → iCloud 同步 → 我的学习」。开启后，选择含 Study.json 的整个「Luma 自用 · 编号」文件夹。"))
                         Text("收到共享邀请时，选「Luma 家长」文件夹即可看学情。要读讲义，可在「讲义」页另加课程包。")
                         Button(f.link==nil ? "选择 iCloud 文件夹":"重新选择文件夹",systemImage:"folder"){picking=true}.disabled(f.syncing)

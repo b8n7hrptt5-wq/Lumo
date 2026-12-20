@@ -6,7 +6,7 @@ contents=app/'Contents'
 resources=contents/'Resources'
 info=plistlib.loads((contents/'Info.plist').read_bytes())
 assert info['CFBundleIdentifier']=='study.luma.mac'
-assert info['CFBundleShortVersionString']=='1.0.20' and info['CFBundleVersion']=='53'
+assert info['CFBundleShortVersionString']=='2.0.0' and info['CFBundleVersion']=='63'
 for key in ('NSMicrophoneUsageDescription','NSSpeechRecognitionUsageDescription'):
     assert info[key].strip(),key
 assert set(subprocess.check_output(['lipo','-archs',contents/'MacOS/Luma'],text=True).split())=={'arm64','x86_64'}
@@ -18,13 +18,8 @@ expected={'Info.plist','MacOS/Luma','_CodeSignature/CodeResources','Resources/Ic
 expected.update('Resources/Web/'+f for f in re.findall(r'(?:src|href)="([^"]+)"',(resources/'Web/index.html').read_text()))
 expected.update('Resources/Web/assets/'+n+'.svg' for n in 'cat chemist geometry headphones laptop pilot starreader telescope'.split()+['friend-'+str(i) for i in range(1,21)])
 expected.add('Resources/Web/assets/readers.png')
-expected.add('Resources/Relay.html')
-import tempfile
-with tempfile.TemporaryDirectory() as tmp:
-    relay=Path(tmp)/'Relay.html'
-    subprocess.run([sys.executable,'Portable/build.py',str(relay)],check=True)
-    assert relay.read_bytes()==(resources/'Relay.html').read_bytes()
-for skill,refs in [('luma-import','writing format'),('luma-study','ask explain morning plan review spoken-question variant verify-variant written paper-layout paper-answer class-report')]:
+assert not (resources/'Relay.html').exists()
+for skill,refs in [('luma-import','writing format'),('luma-study','coaching ask explain morning plan review spoken-question variant verify-variant written paper-layout paper-answer class-report')]:
     for part in ['SKILL']+['references/'+name for name in refs.split()]:
         rel='Skills/'+skill+'/'+part+'.md'
         expected.add('Resources/'+rel)

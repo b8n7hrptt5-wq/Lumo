@@ -64,6 +64,12 @@ const Navigation=(()=>{
 const Sidebar=(()=>{
   const wide=matchMedia('(min-width: 900px)');
   let sidebar;
+  function entries(){
+    return [['lumaHome','Lumo','lumaFace'],['calendar','日历','calendar'],['books','课程目录','book'],
+      ['deadlines','备考倒计时','clock'],['history','学习进度','history'],
+      ['graph','知识图谱','graph'],['exam','试卷中心','sheet'],['generatePaper','生成试卷','composePaper'],['review','复习与错题','review'],['cards','背诵与闪卡','cards']]
+      .map(([op,label,image])=>row(op,label,'',image)).join('');
+  }
   function sync(){
     if(!sidebar)return;
     const current=globalThis.Workspace?.current()||(reader()?'books':'lumaHome');
@@ -71,6 +77,8 @@ const Sidebar=(()=>{
       if(b.dataset.act===current)b.setAttribute('aria-current','page');
       else b.removeAttribute('aria-current');
     }
+    const note=sidebar.querySelector('[data-act=deadlines] small');
+    if(note&&globalThis.StudyDesk)note.textContent=StudyDesk.signal();
     sidebar.classList.toggle('hasTools',reader());
   }
   function key(e){
@@ -96,9 +104,7 @@ const Sidebar=(()=>{
       sidebar=document.createElement('nav');sidebar.id='sidebar';
       sidebar.setAttribute('aria-label','侧边栏');
       sidebar.innerHTML='<div class="railTop">'+
-        row('lumaHome','Lumo','','lumaFace')+row('books','课程目录','','book')+
-        row('review','复习与错题','','review')+row('exam','整卷模考','','sheet')+
-        row('history','学习记录','','history')+'<div id="draftTask" hidden></div></div>'+
+        entries()+'<div id="draftTask" hidden></div></div>'+
         '<div class="railBottom"><div class="friendRow"><button class="railDrawing" data-act="buddies" title="更换侧边栏小人" aria-label="更换侧边栏小人"></button><button class="friendLink" data-act="buddies">换小人</button></div>'+
         row('stars','我的收藏','','bookmark')+row('library','资料库','','library')+
         row('settings','设置','','settings')+'</div>';
@@ -113,10 +119,10 @@ const Sidebar=(()=>{
       if(keyboard)sidebar.querySelector('[aria-current]')?.focus({preventScroll:true});
     }
     document.body.classList.toggle('withRail',!!sidebar);
-    if(reading){restore();Drawing.paint();$('#luma')?.reset();progress();}
+    if(reading){globalThis.ReadingLab?.layout();restore();Drawing.paint();$('#luma')?.reset();progress();}
     globalThis.LumaMotion?.rail(!!sidebar);
     return true;
   }
   wide.addEventListener('change',()=>{if(sidebar&&!wide.matches)toggle();});
-  return {toggle,sync};
+  return {toggle,sync,entries};
 })();

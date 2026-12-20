@@ -12,7 +12,7 @@ struct ReadingPaper:View{
                 }
             }
             c.fill(dots,with:.color(Color(red:0.73,green:0.79,blue:0.88).opacity(0.47)))
-        }.background(.white).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }.background(Color(uiColor:.systemBackground)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 struct TodayHeader:View{

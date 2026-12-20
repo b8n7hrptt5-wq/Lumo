@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 enum Looks {
     static let basics=["日常","纸船船长","蓝莓画家","新芽"]
     static let rewards=["星星邮差","小熊饼干","月光水手","青蛙雨帽","橘子汽水","雪夜围巾","薄荷耳机","小狐狸","远山探险","草莓蛋糕","云朵飞行家","鲸鱼观察员","向日葵","星球漫游","蜂蜜罐","竹林熊猫","魔术时刻","珊瑚潜水","龙舟小将","极光王冠"]
@@ -14,6 +15,11 @@ struct Closet:View{
     @State private var choice=""
     @State private var all=true
     @State private var saved=false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var preview=CommandLine.arguments.contains("-pose-preview") && CommandLine.arguments.contains("-preview")
+    #else
+    @State private var preview=false
+    #endif
     var body:some View{
         let look=choice.isEmpty ? f.wearing:choice
         let unlocked=f.available.contains(look)
@@ -55,7 +61,59 @@ struct Closet:View{
                         .font(.headline).frame(maxWidth:.infinity,minHeight:44)
                 }.foregroundStyle(!unlocked || look==f.wearing ? Color.ink:Color.white).buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(!unlocked || look==f.wearing)
             }.padding(.horizontal,18).padding(.bottom,6).foregroundStyle(Color.ink)
-            .background{Sky()}.navigationTitle("Lumo 的衣橱").navigationBarTitleDisplayMode(.inline).toolbar{Button("完成"){dismiss()}}
+            .background{Sky()}.navigationTitle("Lumo 的衣橱").navigationBarTitleDisplayMode(.inline)
+            .toolbar{
+                ToolbarItem(placement:.topBarLeading){
+                    Button("动作与表情"){preview=true}
+                }
+                ToolbarItem(placement:.confirmationAction){Button("完成"){dismiss()}}
+            }
+            .navigationDestination(isPresented:$preview){
+                Group{
+                    if let page=Bundle.main.url(forResource:"Portraits",withExtension:"html"){
+                        PortraitPreview(page:page,look:look).id(look)
+                    }else{
+                        ContentUnavailableView("动作库未加载",systemImage:"person.crop.circle.badge.exclamationmark")
+                    }
+                }
+                .navigationTitle("动作与表情").navigationBarTitleDisplayMode(.inline)
+            }
         }.presentationDetents([.large])
+    }
+}
+
+private struct PortraitPreview:UIViewRepresentable {
+    let page:URL
+    let look:String
+    func makeUIView(context:Context) -> WKWebView {
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        // Keep the native wardrobe artwork, including trial outfits. It belongs
+        // to the moving SVG, so changing the expression never drops the hat.
+        if look != "日常" {
+            let renderer=ImageRenderer(content:Headwear(name:look).frame(width:180,height:152))
+            renderer.scale=3
+            if let image=renderer.uiImage?.pngData() {
+                let source="""
+                const accessory=document.querySelector('.portraitShow .bear .accessory');
+                if(accessory){
+                    const layer=document.createElementNS('http://www.w3.org/2000/svg','image');
+                    layer.setAttribute('href','data:image/png;base64,\(image.base64EncodedString())');
+                    layer.setAttribute('x','-248');layer.setAttribute('y','-202');
+                    layer.setAttribute('width','496');layer.setAttribute('height','458');
+                    layer.setAttribute('preserveAspectRatio','none');
+                    accessory.replaceChildren(layer);
+                }
+                """
+                config.userContentController.addUserScript(WKUserScript(source:source,injectionTime:.atDocumentEnd,forMainFrameOnly:true))
+            }
+        }
+        let view=WKWebView(frame:.zero,configuration:config)
+        view.loadFileURL(page,allowingReadAccessTo:page)
+        return view
+    }
+    func updateUIView(_ view:WKWebView,context:Context) {}
+    static func dismantleUIView(_ view:WKWebView,coordinator:Void) {
+        view.stopLoading()
     }
 }

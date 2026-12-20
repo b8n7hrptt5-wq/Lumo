@@ -1,15 +1,42 @@
 import AppKit
 import WebKit
+import PDFKit
 
 @MainActor
 func verifyRelease(_ web: WKWebView, root: URL) {
     Task { @MainActor in
         do {
+            try verifyDeletedRestore(root)
+            print("PASS local and external backups, deleted attempts, separate paused paper, local-only study data")
+            let service=AnswerImport(frame:.zero)
+            var photo=false,scan=false
+            service.receive={source in
+                switch source{case .photo(let d):photo=NSImage(data:d) != nil
+                case .scan(let doc):scan=doc.pageCount==1
+                default:break}
+            }
+            let board=NSPasteboard.withUniqueName()
+            defer{board.releaseGlobally()}
+            let image=NSImage(size:NSSize(width:72,height:72),flipped:false){r in NSColor.blue.setFill();r.fill();return true}
+            guard let tiff=image.tiffRepresentation,let scanPage=PDFPage(image:image),
+                  service.validRequestor(forSendType:nil,returnType:.tiff) as? AnswerImport === service,
+                  board.setData(tiff,forType:.tiff),service.readSelection(from:board),photo else{throw LibraryError.damage}
+            let pdf=PDFDocument();pdf.insert(scanPage,at:0);board.clearContents()
+            guard let data=pdf.dataRepresentation(),board.setData(data,forType:.pdf),service.readSelection(from:board),scan else{throw LibraryError.damage}
+            board.clearContents()
+            guard !service.readSelection(from:board) else{throw LibraryError.damage}
+            print("PASS camera service photo and scan pasteboard")
             for key in ["plan","morning","ask","spoken-question","explain","review","written","variant","verifyVariant","lesson","classReport"] {
                 _ = try StudySkills.instruction(key)
             }
             let guide = try StudySkills.handoff()
             guard ["目标和基础","排版模板","要不要做成互动课","未经同意不加互动","适合的都做","独立模型","models.json","待核对.md","advancedSections"].allSatisfy({guide.contains($0)}) else { throw LibraryError.damage }
+            let customGuide = try StudySkills.handoff(style:"custom")
+            let partGuide = try StudySkills.handoff(style:"parts")
+            let fullGuide = try StudySkills.handoff(style:"guided")
+            guard customGuide.hasPrefix("本次由我自定"), partGuide.hasPrefix("本次希望"), fullGuide.hasPrefix("本次已选"),
+                  [customGuide,partGuide,fullGuide].allSatisfy({$0.hasSuffix(guide)}),
+                  ["确认并生成","提问弹窗","暂不生成","没有得到明确确认前不生成","subtype","blank","short","experiment","不得捏造原题","讲义改编"].allSatisfy({guide.contains($0)}) else { throw LibraryError.damage }
             print("PASS optional interactive course prompt and original handoff")
             let privateRoot=root.appendingPathComponent("pocket-test")
             let files=privateRoot.appendingPathComponent("Models-"+String(repeating:"0",count:64))
@@ -18,6 +45,13 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             let experiment="<input type=range min=0 max=60 value=30>"
             try Data(manifest.utf8).write(to:files.appendingPathComponent("models.json"))
             try Data(experiment.utf8).write(to:files.appendingPathComponent("slope.html"))
+            let links=#"{"version":1,"links":[{"id":"incline","subject":"物理","volume":"必修一","unit":"力","section":"s05","edition":"基础","file":"slope.html","anchor":{"block":"b-s05-0","quote":"斜面","label":"改变角度"}}]}"#
+            try Data(links.utf8).write(to:files.appendingPathComponent("anchors.json"))
+            let shelf=ModelShelf(root:privateRoot)
+            var query:[String:Any]=["subject":"物理","volume":"必修一","unit":"力","edition":"基础"]
+            guard let read=try shelf.index(query)["links"] as? [[String:String]],read.first?["quote"]=="斜面" else{throw LibraryError.damage}
+            query["edition"]="详细读"
+            guard let other=try shelf.index(query)["links"] as? [[String:String]],other.isEmpty else{throw LibraryError.damage}
             let snapshot=#"{"student":{"topics":[{"id":"a/s05","subject":"物理","volume":"必修一","unit":"力"},{"id":"b/s05","subject":"物理","volume":"必修二","unit":"力"}]}}"#
             let output=try PocketAssets.pack(snapshot,root:privateRoot)
             let without=try PocketAssets.pack(snapshot,root:nil)
@@ -25,7 +59,14 @@ func verifyRelease(_ web: WKWebView, root: URL) {
                   let student=payload["student"] as? [String:Any],let topics=student["topics"] as? [[String:Any]],
                   topics.count==2,let labs=topics[0]["labs"] as? [[String:String]],labs.count==1,
                   labs[0]["data"]==Data(experiment.utf8).base64EncodedString(),labs[0]["format"]=="html",
-                  topics[1]["labs"]==nil,!without.json.contains("labs"),output.omitted==0 else{throw LibraryError.damage}
+                  (topics[0]["links"] as? [[String:String]])?.first?["model"]==labs[0]["modelID"],topics[1]["labs"]==nil,!without.json.contains("labs"),output.omitted==0 else{throw LibraryError.damage}
+            query["edition"]="基础"
+            query["edits"]=[["id":"local-tip","section":"s05","edition":"基础","quote":"受力","note":"分别比较方向。","kind":"key"]]
+            try shelf.saveLinks(query)
+            let scoped=snapshot.replacingOccurrences(of:"\"subject\":",with:"\"edition\":\"基础\",\"subject\":")
+            let shared=try PocketAssets.pack(scoped,root:privateRoot,includeEdits:true)
+            let noEdit=try PocketAssets.pack(scoped,root:privateRoot)
+            guard shared.json.contains("local-tip"),!noEdit.json.contains("local-tip") else{throw LibraryError.damage}
             print("PASS opt-in lab sync, exact volume match and attachment contents")
             let assistantRequest=try TeacherRequest(type:"morning",content:#"{"brief":"测试","question":"我想看图","history":[],"preferences":["先画示意图"],"learnPreferences":true,"topics":["图解"]}"#)
             let modelTurn=try assistantRequest.answer(["choices":[["finish_reason":"stop","message":["content":#"{"reply":"好。","intent":"agenda","preference":{"topic":"图解","quote":"我想看图","text":"用图表示"}}"#]]]])
@@ -74,13 +115,36 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             }
             panel.close();
             await new Promise(r=>setTimeout(r,380));
+            await StudyDesk.command('添加实体书计划，科目是书法，任务是临帖，每周两天，每次15分钟');
+            const paperEl=s=>document.querySelector('.paperSession '+s);
+            check(paperEl('[name=subject]')?.value==='书法'&&paperEl('[name=title]')?.value==='临帖','custom paper command');
+            paperEl('.paperForm [type=submit]').click();
+            await wait(()=>paperEl('[data-ps^="study:"]'));
+            check(!books.length&&(await host('load')).state.paperStudy.plans[0].minutes===15,'standalone paper saved');
+            const pressPaper=async key=>{
+              paperEl('[data-ps^="'+key+'"]').click();
+              await wait(()=>!document.querySelector('.paperSession[aria-busy]'));
+            };
+            await pressPaper('study:');await pressPaper('tick');await pressPaper('tick');
+            check(!st.paperStudy.active.since,'paused standalone timer');
+            await pressPaper('exit');
+            await action('calendar');
+            check(!panel.querySelector('[data-paper=home],[data-act=deadlines]'),'calendar excludes management');
+            await action('books');
+            check(panel.querySelector('[data-act=paperPlans]'),'paper plans in catalog');
+            panel.querySelector('[data-act=paperPlans]').click();
+            await pressPaper('erase:');await pressPaper('drop:');await pressPaper('exit');
+            check(!books.length&&!(await host('load')).state.paperStudy.plans.length&&!st.paperStudy.active,'standalone paper delete');
+            panel.close();
+            await new Promise(r=>setTimeout(r,380));
             Records.open([],st,day());
+            Array.from(panel.querySelectorAll('.recordTabs button')).find(b=>b.textContent==='课后小结').click();
             check(!!panel.querySelector('.classLetter .bear')&&!panel.querySelector('[data-generate]'),'blank report');
             panel.querySelector('[data-period=月报]').click();
             check(panel.querySelector('.classTools [aria-pressed=true]').textContent==='月报','month');
             const tap=s=>{const el=panel.querySelector(s);check(el,s);el.click()};
             const x=()=>tap(':scope > .close');
-            for(const [tab,child] of [['look','readingPrefs'],['look','looks'],['look','wardrobe'],['voice','memory'],['voice','aiSettings'],['voice','studySkills'],['study','planPrefs'],['study','studio'],['files','vaults'],['files','backups']]){
+            for(const [tab,child] of [['look','readingPrefs'],['look','looks'],['look','wardrobe'],['memory','memory'],['voice','aiSettings'],['memory','studySkills'],['study','planPrefs'],['files','studio'],['files','vaults'],['files','backups']]){
               Panels.settings(tab);
               const btn='[data-pane='+tab+'] [data-act='+child+']';
               tap(btn);
@@ -93,6 +157,7 @@ func verifyRelease(_ web: WKWebView, root: URL) {
               x();check(!panel.open,'close settings');
             }
             ReaderFocus.open();x();check(!panel.open,'direct access');
+            await save(true); // Flush the UI debounce before replacing the synthetic profile.
             const sample=Core.fresh();
             Core.unit(sample,'test');
             await host('save',{json:JSON.stringify(sample)});
@@ -107,7 +172,14 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             check(reopened.units.test.answers.q.done&&reopened.units.test.positions.book.y===42&&!reopened.units.test.models.q,'reopen');
             const fixture={id:'lesson',title:'数据与信息',subject:'信息技术',sections:[{id:'s',title:'信息的表达',body:['测试']}],
                questions:['把十进制数 13 转换成二进制数，结果是多少？','要了解不同地区高中生的睡眠情况，怎样收集数据更合适？','二维码放大后，哪些因素会影响识别？'].map((stem,i)=>({id:'q'+i,key:1,section:'s',stem,options:['甲','乙'],source:'界面测试'}))};
+            fixture.source='本机测试';
             const rec=Core.unit(st,fixture.id);
+            books=[fixture];
+            CourseTransfer.open();
+            check(panel.querySelector('.chapterTransfer select')?.value==='lesson'&&!panel.querySelector('iframe'),'transfer chapter picker');
+            check(CourseTransfer.decode(CourseTransfer.pack(fixture,rec)).rows[0].b.title===fixture.title,'chapter roundtrip');
+            panel.close();
+            await new Promise(r=>setTimeout(r,45));
             for(const [i,q] of fixture.questions.entries())rec.answers[q.id]={done:true,first:{pick:0},firstDay:i===1?day():day(-2)};
             const timings=[];
             books=Array.from({length:90},(_,i)=>({...fixture,id:'unit'+i,subject:'Test'+(i%7),sections:Array.from({length:6},(_,j)=>({id:'s'+j,title:'Test '+j,body:['Test']}))}));
@@ -261,6 +333,17 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             speak('还不想开始学习');check(CheckIn.active(),'false positive');
             speak('今天学什么');const offered=Today.currentAgenda().next||Today.currentAgenda().extra;
             speak('好的');await wait(()=>book.id===offered.bookId&&st.route==='book');
+            const beforeRead=ReaderFocus.parse(st.readingPrefs);
+            const program=LumoAssistant.program([
+              {name:'select',source:'lesson',subject:book.subject},
+              {name:'reading',follow:true,when:'found'},
+              {name:'timer',seconds:1200,when:'found'},
+              {name:'read',index:1,when:'found'},
+              {name:'open',page:'settings',when:'empty'}
+            ],'读第一节、打开阅读尺，计时二十分钟');
+            check(program.handled&&st.route==='book'&&st.readingPrefs.follow&&$('.lumoClock time')?.textContent==='20:00','program live navigation');
+            LumoAssistant.cancel();ReaderFocus.commit(beforeRead);
+            if(book.id!==offered.bookId)switchTo(offered.bookId,'book');
             Tutor.open(book.sections[0].id);
             const askInput=$('#tutor form input');askInput.value='今天学什么';askInput.form.requestSubmit();
             await wait(()=>$('#tutor .chatLog').textContent.includes('分钟'));
@@ -302,10 +385,42 @@ func verifyRelease(_ web: WKWebView, root: URL) {
               if($('#toast'))$('#toast').style.visibility='hidden';
               await settle();
             }
+            if(window.labPreview){
+              book={...fixture,subject:'物理',title:'匀变速直线运动的研究',sections:[{id:'s',title:'匀变速直线运动的位移',body:[
+                '小车以 4 m/s 的初速度出发，每秒加快 2 m/s。3 秒后，小车走了多远？',
+                '假如小车一直保持初速度，3 秒就能走 12 m。在速度图上，这段位移对应底为 3 s、高为 4 m/s 的矩形。',
+                '增加的速度从零均匀变到 6 m/s。速度图下方有一块宽 t、高 v₀ 的长方形，上面的三角形给出多走的距离。',
+                '两块面积相加，得到 x = v₀t + ½at²。这里的 ½ 来自三角形面积公式。',
+                '把加速度调到零再看。速度不再增加，三角形消失，初速度对应的矩形还在。'
+              ]}]};render();await settle();
+              await wait(()=>$('.labLink'));
+              const testInk={id:'b-s-1',points:[[.1,.25],[.14,.18],[.21,.2],[.1,.25]],w:2,o:1,c:'#367bd5'};
+              const para=$('[data-block="b-s-1"]');
+              Drawing.mount([testInk],()=>{});
+              const initialWidth=para.offsetWidth,initialHeight=para.offsetHeight;
+              $('.labLink').click();await settle();
+              $('.labHandle').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));await settle();
+              check(para.querySelector('.ink polyline')&&Math.abs(initialWidth-para.offsetWidth)<2&&Math.abs(initialHeight-para.offsetHeight)<3,'freehand block reflow');
+              $('.labClose').click();await settle();
+              check(Math.abs(initialWidth-para.offsetWidth)<2&&Math.abs(initialHeight-para.offsetHeight)<3,'freehand close');
+              Drawing.mount([],()=>{});
+              $('.labLink').click();await settle();
+              check($('.labStage output').innerText.includes('21 m'),'area result');
+              if(!$('#sidebar'))Sidebar.toggle();
+              await new Promise(r=>setTimeout(r,480));
+              if($('#sidebar')){
+                const pen=$('#artist').getBoundingClientRect(),bottom=$('#sidebar .railBottom .row').getBoundingClientRect();
+                check(pen.bottom<=bottom.top,'sidebar overlap');
+              }
+              if($('#toast'))$('#toast').style.visibility='hidden';
+            }
+            if(window.transferPreview){
+              CourseTransfer.open();await new Promise(r=>setTimeout(r,520));
+            }
             return timings;
             """
             let passed: Any? = try await withCheckedThrowingContinuation { continuation in
-                web.callAsyncJavaScript((ProcessInfo.processInfo.environment["LUMO_CHAT_PREVIEW"] == "1" ? "window.previewConversation=true;" : "") + test,arguments:[:],in:nil,in:.page){continuation.resume(with:$0)}
+                web.callAsyncJavaScript((ProcessInfo.processInfo.environment["LUMO_LAB_PREVIEW"] == "1" ? "window.labPreview=true;" : "") + (ProcessInfo.processInfo.environment["LUMO_CHAT_PREVIEW"] == "1" ? "window.previewConversation=true;" : "") + (ProcessInfo.processInfo.environment["LUMO_TRANSFER_PREVIEW"] == "1" ? "window.transferPreview=true;" : "") + test,arguments:[:],in:nil,in:.page){continuation.resume(with:$0)}
             }
             guard let timings=passed as? [Double],timings.count==15 else {throw LibraryError.damage}
             print("Switch ms, including synchronous layout, books/review/exam",timings.map{Int($0.rounded())})
@@ -316,11 +431,49 @@ func verifyRelease(_ web: WKWebView, root: URL) {
                 }
             }
             try FileManager.default.removeItem(at:root)
-            print("PASS assistant, timer, memory, outfit, dance, rest, live agenda, workspace switches, review filter, cancel, remove, restore, independent progress fields, save and reload, empty profile, onboarding, skip, reopen, import guide, artwork, class report, settings back navigation, 11 skill instructions")
+            print("PASS standalone paper command and timer, assistant, timer, memory, outfit, dance, rest, live agenda, workspace switches, review filter, cancel, remove, restore, independent progress fields, save and reload, empty profile, onboarding, skip, reopen, import guide, artwork, class report, settings back navigation, 11 skill instructions")
             exit(0)
         } catch {
             print("FAIL",error,(error as NSError).userInfo)
             exit(1)
         }
+    }
+}
+private func verifyDeletedRestore(_ root:URL)throws{
+    typealias Row=[String:Any]
+    let base=root.appendingPathComponent("erase-test")
+    let files=root.appendingPathComponent("erase-exports")
+    try FileManager.default.createDirectory(at:files,withIntermediateDirectories:true)
+    let library=try Library(at:base,resources:nil)
+    _=try library.load()
+    let store=SnapshotStore(root:base,resources:nil)
+    let id=String(repeating:"a",count:32)
+    let kept=String(repeating:"b",count:32)
+    func text(_ d:Row)throws->String{String(decoding:try JSONSerialization.data(withJSONObject:d),as:UTF8.self)}
+    let record=base.appendingPathComponent("progress-v1.json")
+    let room:Row=["attempts":[["id":id],["id":kept]],"links":[],"doubts":[],"sheets":[]]
+    var old:Row=["version":1,"route":"start","units":[:],"days":[:],"practiceRoom":try text(room),"fixedStudy":[["title":"条目"]]]
+    let one:Row=["paper":"paper1","started":600,"deadline":1000,"ended":800,"status":"submitted","answers":[:],"assessed":[:],"flags":[:]]
+    var two=one;two["ended"]=900
+    var paused=one;paused["status"]="paused"
+    old["exams"]=["attempts":[one,two,paused],"later":[]] as Row
+    try library.write(text(old))
+    try store.choose(files)
+    let remote=try store.backup()
+    try store.restore(remote,local:false)
+    let dir=base.appendingPathComponent("RestorePoints")
+    guard let name=try FileManager.default.contentsOfDirectory(atPath:dir.path).first(where:{$0.hasSuffix(".lumabak")}) else{throw LibraryError.damage}
+    var newer=old
+    newer["practiceRoom"]=try text(["attempts":[["id":kept]],"links":[],"doubts":[],"sheets":[],"erased":[id]])
+    newer["exams"]=["attempts":[one,paused],"later":[],"erased":["paper1:600:900"]] as Row
+    try Data(text(newer).utf8).write(to:record,options:.atomic)
+    for (key,local) in [(remote,false),(name,true)] {
+        try store.restore(key,local:local)
+        guard let saved=try JSONSerialization.jsonObject(with:Data(contentsOf:record)) as? Row,
+              let raw=saved["practiceRoom"] as? String,let obj=try JSONSerialization.jsonObject(with:Data(raw.utf8)) as? Row,
+              let attempts=obj["attempts"] as? [Row],attempts.count==1,attempts.first?["id"] as? String==kept,
+              let exams=saved["exams"] as? Row,let rows=exams["attempts"] as? [Row],rows.count==2,
+              rows.last?["status"] as? String=="paused",rows.first?["ended"] as? Int==800,
+              saved["fixedStudy"] != nil else{throw LibraryError.damage}
     }
 }

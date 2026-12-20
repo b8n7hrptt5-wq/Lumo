@@ -33,9 +33,10 @@ const Subjects=(()=>{
      const x=Object.hasOwn(stored,name)?stored[name]:{};
      return '<fieldset data-course="'+i+'"><div class="subjectLine">'+
        '<label><input type="checkbox" name="on'+i+'" '+(x.enabled===false?'':'checked')+'>'+safe(name)+'</label>'+
-       '<input type="datetime-local" name="time'+i+'" aria-label="'+safe(name)+'考试时间" min="1900-01-01T00:00" max="9999-12-31T23:59" value="'+safe(x.exam||'')+'">'+
+       '<label>考试日期<input type="date" name="time'+i+'" aria-label="'+safe(name)+'考试日期" min="1900-01-01" max="9999-12-31" value="'+safe(x.exam?.slice(0,10))+'"></label>'+
+       '<label>开考时间<input type="time" name="clock'+i+'" aria-label="'+safe(name)+'开考时间" value="'+safe(x.exam?.slice(11))+'"></label>'+
        '<button type="button" class="link" data-clear="'+i+'" aria-label="清空'+safe(name)+'的考试及学习时间">清空</button></div>'+
-       '<details><summary>学习节奏　<span></span></summary><div class="subjectTargets">'+
+       '<details open><summary>学完与复习目标　<span></span></summary><div class="subjectTargets">'+
        '<label>在此日期前学完新课<input name="learn'+i+'" type="date" value="'+safe(x.learn||'')+'"></label>'+
        '<label>完成复习<input name="review'+i+'" type="date" value="'+safe(x.review||'')+'"></label>'+
        '<button type="button" class="link" data-auto="'+i+'" aria-label="按'+safe(name)+'的考试时间倒排">自动倒排</button></div>'+
@@ -49,11 +50,11 @@ const Subjects=(()=>{
    panel.classList.add('subjectPanel');
    const f=$('#planPrefs'),el=k=>f.elements.namedItem(k);
    function read(i){
-     return {enabled:el('on'+i).checked,exam:el('time'+i).value,learn:el('learn'+i).value,review:el('review'+i).value};
+     return {enabled:el('on'+i).checked,exam:el('time'+i).value+(el('clock'+i).value?'T'+el('clock'+i).value:''),learn:el('learn'+i).value,review:el('review'+i).value};
    }
    function update(){
      for(const [i,name] of subjects.entries()){
-       const x=read(i);
+       const x=read(i);if(x.exam.startsWith('T'))x.exam='';
        const v=Planner.subjectPlan({subjects:{[name]:x},finished:el('passed'+i).checked?[name]:[]},name,day(),{nowMinutes:new Date().getHours()*60+new Date().getMinutes()});
        const label=!v.enabled?'不参与排课':v.finished?'已结束':(v.learn?'新课至 '+v.learn:'')+(v.review?'　复习至 '+v.review:'');
        const box=f.querySelector('[data-course="'+i+'"]');
@@ -63,15 +64,20 @@ const Subjects=(()=>{
        box.querySelector('[data-auto]').disabled=!x.exam;
      }
    }
-   f.oninput=e=>{
-     const m=/^time(\d+)$/.exec(e.target.name);
-     if(m){el('learn'+m[1]).value='';el('review'+m[1]).value='';}
-     update();
-   };
-   f.onclick=e=>{
+   f.oninput=update;
+   function confirmDates(n,target){
+     const box=document.createElement('dialog');
+     box.className='deskConfirm';box.innerHTML='<h3>'+safe(n)+' · 自动倒排</h3><p>将替换手填目标，学完新课 '+safe(target.learn)+'，完成复习 '+safe(target.review)+'。</p><form method="dialog"><button value="no">取消</button><button value="yes" class="primary">应用</button></form>';
+     document.body.append(box);box.showModal();
+     return new Promise(resolve=>box.onclose=()=>{box.remove();resolve(box.returnValue==='yes')});
+   }
+   f.onclick=async e=>{
      const {clear,auto}=e.target.dataset;
-     if(clear!=null){el('time'+clear).value='';el('learn'+clear).value=el('review'+clear).value='';update();}
-     if(auto!=null){el('learn'+auto).value=el('review'+auto).value='';update();}
+     if(clear!=null){el('time'+clear).value=el('clock'+clear).value='';el('learn'+clear).value=el('review'+clear).value='';update();}
+     if(auto!=null&&read(auto).exam&&!read(auto).exam.startsWith('T')){
+       const n=subjects[auto],target=Planner.subjectPlan({subjects:{[n]:{exam:read(auto).exam}}},n,day());
+       if(!await confirmDates(n,target))return;
+       el('learn'+auto).value=target.learn;el('review'+auto).value=target.review;update();}
    };
    f.onsubmit=e=>{
      e.preventDefault();
@@ -81,6 +87,7 @@ const Subjects=(()=>{
      for(const [i,name] of subjects.entries()){
        const x=read(i),exam=x.exam.slice(0,10);
        const cap=x.review||exam;
+       if(x.exam.startsWith('T')){error.textContent=name+'还需要填写考试日期。';return;}
        if((cap&&x.learn>cap)||(exam&&x.review>exam)){
          const box=f.querySelector('[data-course="'+i+'"]');
          box.querySelector('details').open=true;box.scrollIntoView({block:'center'});

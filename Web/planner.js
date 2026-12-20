@@ -43,14 +43,14 @@ const Planner=(()=>{
   const custom=s=>s&&Object.hasOwn(s,'subjects');
   const minute=opts=>bounded(Math.floor(number(opts?.nowMinutes)),0,1440);
   const localTime=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d$/.test(d)&&valid(d.slice(0,10));
-  const examMinute=d=>Number(d.slice(11,13))*60+Number(d.slice(14,16));
+  const examMinute=d=>valid(d)?0:Number(d.slice(11,13))*60+Number(d.slice(14,16));
   const shift=(d,n)=>{
     const value=new Date((index(d)+n)*86400000).toISOString().slice(0,10);
     return valid(value)?value:d;
   };
   const byDate=(a,b)=>a===b?0:!a?1:!b?-1:a<b?-1:1;
   function fields(v){
-    return {enabled:v?.enabled!==false,exam:localTime(v?.exam)?v.exam:'',
+    return {enabled:v?.enabled!==false,exam:(localTime(v?.exam)||valid(v?.exam))?v.exam:'',
       learn:valid(v?.learn)?v.learn:'',review:valid(v?.review)?v.review:''};
   }
   function settings(st){
@@ -85,7 +85,7 @@ const Planner=(()=>{
     if(date&&end>date)end=date;
     let start=learn||(end?shift(end,-3):'');
     if(end&&start>end)start=end;
-    const over=!!(date&&(date<day||date===day&&minute(opts)>=examMinute(exam)));
+    const over=!!(date&&(date<day||date===day&&exam.length>10&&minute(opts)>=examMinute(exam)));
     return {enabled,exam,learn:start,review:end,finished:manual||over};
   }
   function available(s,name,day,opts){
@@ -166,8 +166,12 @@ const Planner=(()=>{
       available=Math.min(available,Math.floor(left*.85));
     }
     if(Number.isFinite(opts.remainingMinutes))available=Math.min(available,Math.floor(opts.remainingMinutes));
-    const core=Math.max(0,Math.min(available,s.core-used));
-    const extra=Math.max(0,Math.min(available-core,s.extra,s.core+s.extra-used-core));
+    const paper=st.paperStudy&&typeof StudySchedule!=='undefined'?StudySchedule.paperDays(st.paperStudy,day,s.core,st.studyLimits||{},StudySchedule.fixedRows(st.fixedStudy),used,1).days[day]||[]:[];
+    const reserved=paper.reduce((n,p)=>n+p.minutes,0)+(Array.isArray(st.fixedStudy)?st.fixedStudy:[]).reduce((n,x)=>n+(x?.day===day&&Number.isInteger(x.minutes)&&x.minutes>0&&x.minutes<=480?x.minutes:0),0);
+    const manual=reserved?Math.max(0,(st.studyLimits?.[day]??s.core)-reserved):st.studyLimits?.[day];
+    if(Number.isInteger(manual))available=Math.min(available,Math.max(0,manual-used));
+    const core=Math.max(0,Math.min(available,(Number.isInteger(manual)?manual:s.core)-used));
+    const extra=Math.max(0,Math.min(available-core,s.extra,s.core+s.extra-used-core-reserved));
     return {used,core,extra};
   }
   function histories(b,u,day){
@@ -768,6 +772,6 @@ const Planner=(()=>{
     st.plan=updated;
     return true;
   }
-  return {completed,readingEstimate,settings,subjectPlan,histories,ensure,next,agenda,finish,warmup,summary,applyAI,arrange,replan,undo,needsReplan,changes};
+  return {remaining,calibration,completed,readingEstimate,settings,subjectPlan,histories,ensure,next,agenda,finish,warmup,summary,applyAI,arrange,replan,undo,needsReplan,changes};
 })();
 if(typeof module!=='undefined')module.exports=Planner;

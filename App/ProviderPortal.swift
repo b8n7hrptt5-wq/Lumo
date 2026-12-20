@@ -2,9 +2,10 @@ import AppKit
 
 // WebKit supplies a provider ID only. No arbitrary navigation, key or query.
 enum ProviderPortal:String,CaseIterable {
-    case deepseek,minimaxCN,minimaxGlobal
+    case deepseek,minimaxCN,minimaxGlobal,siliconflow
     var url:URL {
         switch self {
+        case .siliconflow:return URL(string:"https://cloud.siliconflow.cn/expensebill")!
         case .deepseek:return URL(string:"https://platform.deepseek.com/top_up")!
         case .minimaxCN:return URL(string:"https://platform.minimax.cn/user-center/payment/balance")!
         case .minimaxGlobal:return URL(string:"https://platform.minimax.io/user-center/payment/balance")!

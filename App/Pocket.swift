@@ -88,6 +88,31 @@ enum PocketFile {
         publish()
     }
     private func key(_ parent:Bool,_ vault:String)->String{"pocket.v1."+vault+(parent ? ".parent":".student")}
+    func answerToken(for vault:String)->String?{
+        guard !vault.isEmpty else{return nil}
+        return defaults.string(forKey:key(false,vault))
+    }
+    // A second course library can borrow a self-only mailbox for a single photo.
+    // Never change the bound library, its publishing preferences or its content.
+    func photoMailbox(in window:NSWindow,vault:String,entries:[[String:String]]) async throws -> (vault:String,token:String)?{
+        if let token=answerToken(for:vault){return (vault,token)}
+        let choices=entries.compactMap{item -> (String,String,String)? in
+            guard let id=item["id"],id != vault,let token=answerToken(for:id),
+                  let folder=try? PocketFile.folder(token,false) else{return nil}
+            return (id,token,folder.lastPathComponent)
+        }
+        guard !choices.isEmpty else{throw RecognitionRequest.Failure("请先在「文件 → iCloud 同步 → 我的学习」开启自用同步，再让 iPhone 连接同一文件夹。")}
+        let alert=NSAlert(),picker=NSPopUpButton(frame:NSRect(x:0,y:0,width:285,height:28))
+        alert.messageText="用已连接的 iPhone 拍答案？"
+        alert.informativeText="当前课程库没有开启同步。可以借用下方自用文件夹传一次照片。只写入拍照请求和照片，不同步这套课程或题目。"
+        picker.addItems(withTitles:choices.map{$0.2})
+        picker.setAccessibilityLabel("自用文件夹")
+        alert.accessoryView=picker
+        alert.addButton(withTitle:"发起拍照");alert.addButton(withTitle:"取消")
+        guard await alert.beginSheetModal(for:window) == .alertFirstButtonReturn,choices.indices.contains(picker.indexOfSelectedItem) else{return nil}
+        let choice=choices[picker.indexOfSelectedItem]
+        return (choice.0,choice.1)
+    }
     func forget(_ vault:String){
         for p in [true,false]{defaults.removeObject(forKey:key(p,vault))}
         if current==vault{current=""}
@@ -95,7 +120,7 @@ enum PocketFile {
     func configure(_ parent:Bool,vault:String,name:String){
         let k=key(parent,vault)
         let panel=NSAlert()
-        let excerpts=NSButton(checkboxWithTitle:parent ? "共享划读原句、划线和手绘所在段落节选":"同步课堂依据（划读、标注段落、题目及选项节选）",target:nil,action:nil)
+        let excerpts=NSButton(checkboxWithTitle:parent ? "共享划读原句、划线和手绘所在段落节选":"同步课堂依据（含划读、标注段落、题目与选项节选）",target:nil,action:nil)
         excerpts.sizeToFit()
         let labs=NSButton(checkboxWithTitle:"同步配套的外部模型与离线实验（最多 8 MiB）",target:nil,action:nil)
         labs.sizeToFit()
@@ -134,7 +159,7 @@ enum PocketFile {
             }
             return
         }
-        let info=parent ? "另建家长目录，只放近七天的学习统计、小节名、交卷标题和累计考点。创建后可自行邀请家长只读查看。":"另建私人目录，包含讲义文字、表格、内嵌演示、计划、收藏、可重练的错题与答案、进度及学情。手机可写回续读位置和练习统计。请勿共享这个目录。"
+        let info=parent ? "另建家长目录，只放近七天的学习统计、小节名、交卷标题和累计考点。创建后可自行邀请家长只读查看。":"同时选中课堂依据和外部模型时，也同步自己写的阅读提示和原句关联。另建私人目录，包含讲义文字、表格、内嵌演示、计划、收藏、可重练的错题与答案、进度及学情。手机可写回续读位置和练习统计。请勿共享这个目录。"
         panel.informativeText=info+"\n\n在这台 Mac 打开此库期间自动更新。文件为明文，不含密钥、聊天或录音。请确认允许将这些内容存入自己的 iCloud 云盘。"
         if parent {panel.accessoryView=excerpts}
         else {
@@ -193,7 +218,7 @@ enum PocketFile {
                     do{
                         let omitted=try await Task.detached(priority:.utility){
                             guard UserDefaults.standard.string(forKey:k)==token,UserDefaults.standard.bool(forKey:"classroom."+token)==include else{throw PocketFile.Issue.moved}
-                            let result=try PocketAssets.pack(json,root:labRoot)
+                            let result=try PocketAssets.pack(json,root:labRoot,includeEdits:include)
                             guard UserDefaults.standard.string(forKey:k)==token,
                                 parent || UserDefaults.standard.bool(forKey:"labs."+token)==(labRoot != nil) else {throw PocketFile.Issue.moved}
                             try PocketFile.publish(result.json,token:token,parent:parent,revision:rev)

@@ -175,3 +175,47 @@ test('锁定装扮、额外参数、未知操作、考试期间回包均不能�
  s.Exam.visible=()=>true;
  assert.equal(a.tool({name:'outfit',look:'random'},''),null);assert.equal(s.st.outfit,undefined);
 });
+test('同一个程序按实时到期错题分支，收藏并打开原文，空集合继续阅读',()=>{
+ const {state:s,assistant:a}=app(),b=s.books[0],section=b.sections[0];
+ s.Core=require('../Web/core.js');s.st.units={};s.book=b;s.switchTo=(...p)=>{s.jump=p;};
+ let due=true;
+ s.Mistakes.collect=()=>[{b,q:{id:'q',stem:'物体'},target:{unit:b,section},status:due?'due':'later'}];
+ const steps=[{name:'select',source:'due',subject:'物理'},{name:'bookmark',when:'found'},{name:'read',when:'found'},{name:'open',page:'resume',when:'empty'}];
+ assert.ok(a.program(steps,'').handled);assert.deepEqual(s.jump,['a','book','s-s']);
+ assert.deepEqual(s.st.units.a.stars,['s']);
+ due=false;assert.ok(a.program(steps,'').handled);assert.deepEqual(s.jump,['a','book']);
+});
+test('预检拒绝越权、无效参数、冲突跳转和模考期间操作',()=>{
+ const {state:s,assistant:a}=app(),wear={name:'outfit',look:'random'};
+ for(const last of [{name:'confirm'},{name:'open',page:'deleteCourse'},{name:'open',page:'settings',extra:''},{name:'timer',seconds:true},{name:'study',when:'found'},{name:'read'},{name:'__proto__'}]){
+   a.program([wear,last],'');assert.equal(s.st.outfit,undefined);
+ }
+ a.program([wear,{name:'study'},{name:'open',page:'settings'}],'');assert.equal(s.st.outfit,undefined);
+ s.Exam.visible=()=>true;a.program([wear],'');assert.equal(s.st.outfit,undefined);
+});
+test('主界面及课堂均运行模型编写的程序，丢弃过期请求',async()=>{
+ const {state:s,assistant:a}=app();
+ s.Quick={hide(){}};s.document={addEventListener(){}};s.host=async op=>op==='aiStatus'?{enabled:true,chat:1000}:{program:[{name:'select',source:'today',subject:'物理'},{name:'outfit',look:'random',when:'found'},{name:'open',page:'modelHub',when:'found'}]};
+ vm.runInNewContext(fs.readFileSync('Web/tutor.js','utf8')+';globalThis.driver=Tutor;',s);
+ await s.driver.init();a.run=()=>assert.fail('没有固定口令');
+ for(const type of ['ask','morning']){
+   s.st.outfit=undefined;s.moved=null;
+   await s.driver.modelTurn(type,{question:'没在指令表里的一句话'},null,()=>false);
+   assert.equal(s.st.outfit,undefined);assert.equal(s.moved,null);
+   const hit=await s.driver.modelTurn(type,{question:'任意表述'},null,()=>true);
+   assert.ok(hit.handled);assert.equal(s.st.outfit,1);assert.equal(s.moved,'modelHub');
+ }
+});
+test('运行时变量取收藏与错题交集，调整阅读后重练，不能操作任意设置',()=>{
+ const {state:s,assistant:a}=app(),b=s.books[0],section=b.sections[0];
+ s.st.units={a:{stars:['s']}};s.st.readingPrefs={gap:2,line:1,follow:false,shade:1};
+ s.ReaderFocus={parse:x=>x,commit:x=>{s.st.readingPrefs=x;}};
+ s.Today.dispatch=(...x)=>{s.retry=x;};
+ s.Mistakes.collect=()=>[{b,q:{id:'qq'},target:{unit:b,section},status:'due'}];
+ const code=[{name:'select',source:'saved',as:'stars'},{name:'select',source:'mistakes',within:'stars'},{name:'reading',line:3,follow:true,when:'found'},{name:'retry',index:1,when:'found'},{name:'open',page:'books',when:'empty'}];
+ assert.ok(a.program(code,'').handled);assert.deepEqual(s.retry,['retry','a','qq']);
+ assert.equal(s.st.readingPrefs.line,3);assert.equal(s.st.readingPrefs.gap,2);
+ s.retry=null;s.st.units.a.stars=[];
+ assert.ok(a.program(code,'').handled);assert.equal(s.retry,null);assert.equal(s.moved,'books');
+ a.program([{name:'reading',line:-1,token:'a'}],'');assert.equal(s.st.readingPrefs.line,3);
+});

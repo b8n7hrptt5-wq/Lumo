@@ -1,0 +1,180 @@
+.schedule,#deadlineDesk,#cardDesk,#graphDesk{--ink:var(--text,#222);--hint:var(--dim,#676973);--edge:var(--rule,#dce1ea);--tint:var(--blue,#3867de);margin:0 auto;max-width:1080px;text-align:left;line-height:1.55;color:var(--ink)}
+.schedule button,#dayLimit button,.studyButton{cursor:pointer;padding:.45em .8em;min-height:34px;border:0;border-radius:9px;font:inherit;color:var(--tint);background:transparent}
+.schedule button:hover,.dueLine:hover,.studyButton:hover,.schedule .current,.schedule button[aria-pressed=true]{background:color-mix(in srgb,var(--tint) 9%,transparent)}
+.schedule button[aria-pressed=true]{font-weight:650;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tint) 35%,transparent)}
+.scheduleTools,#dayLimit,.reportActions,.dueLine,.deckLine,.savedEntry,.studyTools{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.scheduleTools{margin:0 0 12px}
+.scheduleTools strong{font-size:1.2em;font-variant-numeric:tabular-nums}
+.viewModes{display:flex;gap:2px;flex-wrap:wrap}
+.schedule .viewModes button{color:var(--ink)}
+.schedule small,.dueLine small,.unitMeter small,#deadlineDesk details,.deckLine small{color:var(--hint);display:block;font-size:.88em}
+.schedule .months,.schedule .dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.schedule .months{grid-template-columns:repeat(auto-fit,minmax(min(180px,45%),1fr))}
+.schedule .months button,.dates button{color:var(--ink);padding:6px 2px;display:flex;flex-direction:column;align-items:center;min-width:0}
+.schedule .months button{padding:20px 6px;gap:6px;background:color-mix(in srgb,var(--hint) 5%,transparent)}
+.schedule .dates small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+.dates.week button{min-height:108px}
+.dates.month button{min-height:66px}
+.dates b{font-weight:500}
+.dates .current b{color:var(--tint);font-weight:750}
+.dates.strip .hasItems:after{content:"";width:4px;height:4px;background:var(--tint);border-radius:50%}
+.schedule .scheduleItem{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:14px 8px;border-top:1px solid var(--edge);gap:12px;border-radius:0;overflow-wrap:anywhere}
+.scheduleItem small{flex-shrink:0}
+.schedule h3,#cardDesk h3{margin:24px 0 12px}
+#dayLimit{font-size:.9em;color:var(--hint);justify-content:flex-start;border-top:1px solid var(--edge);padding:18px 0}
+#dayLimit input{width:5em}
+.reportActions,.savedEntry,.deckLine{flex-wrap:nowrap;gap:12px;border-bottom:1px solid var(--rule)}
+.reportActions .row,.savedEntry .row,.deckLine .row{flex:1;min-width:0;overflow-wrap:anywhere}
+.dangerLink{color:light-dark(#b53029,#ff9387)!important;white-space:nowrap}
+.dueLine{justify-content:flex-start;flex-wrap:nowrap;text-align:left;color:var(--text);padding:10px;border-radius:12px;background:none;border:0;font:inherit;width:100%}
+.dueLine .mood,.scheduleTools .mood{width:38px;height:38px;vertical-align:middle;flex-shrink:0;margin-right:8px}
+#deadlineDesk section{padding:14px 0;border-top:1px solid var(--rule)}
+#deadlineDesk details{padding:0 8px 0 65px}
+#deadlineDesk summary{cursor:pointer}
+#sidebar .row[data-act=deadlines]:has(small:not(:empty)){height:auto;min-height:54px}
+#sidebar .row[data-act=deadlines] small{display:block;font-size:12px;color:var(--dim)}
+.unitMeter{display:grid;grid-template-columns:minmax(5em,auto) minmax(55px,1fr) 4em auto;gap:8px 18px;align-items:center;padding:16px 6px 0}
+.unitMeter small{grid-column:1/-1;color:var(--dim)}
+.unitMeter progress{width:100%;height:10px;accent-color:var(--blue)}
+#planPrefs .subjectLine label{gap:8px;flex:0 1 auto;min-width:max-content}
+#planPrefs .subjectLine label:first-child{flex:1}
+#planPrefs input[type=date],#planPrefs input[type=time]{font:inherit;max-width:100%}
+#planPrefs fieldset{padding-block:17px}
+#planPrefs dialog{margin:auto;padding:24px;border:none;border-radius:16px;color:var(--text);background:var(--paper)}
+#planPrefs dialog::backdrop{background:#20283830}
+.deskConfirm button{margin-right:12px}
+@media(max-width:600px){
+ .schedule{font-size:14px}
+ .schedule .dates small{font-size:11px}
+ .scheduleTools{gap:2px}
+ .schedule .viewModes button{padding:6px 11px}
+ .dates.week button{min-height:70px}
+ .schedule .month button{min-height:42px}
+ .schedule .month button small,.schedule .week button small{display:none}
+ .schedule .dates .hasItems:after{content:"";width:5px;height:5px;background:var(--tint);border-radius:50%}
+ .schedule .scheduleItem{flex-wrap:wrap}
+}
+
+#allQuery,#graphDesk input[type=search]{min-width:0;border:1px solid var(--rule);background:var(--paper);padding:10px 14px;border-radius:10px;color:var(--text);font:inherit}
+#allQuery{width:100%;margin-bottom:16px}
+#graphDesk input[type=search]{flex:1}
+#dayLimit input{border:1px solid var(--rule);padding:6px;border-radius:7px;background:var(--paper);color:var(--text);font:inherit}
+#matches,.lessonTools{display:flex;gap:8px;overflow:auto;padding:10px 0}
+.lessonTools{gap:18px;font-size:.8em}
+#matches button{flex:none}
+#graphDesk button,#cardDesk button,#graphDesk select,#cardDesk select{max-width:100%;font:inherit;padding:7px;border-radius:8px}
+#matches button,.orbit button{border:1px solid var(--rule);background:var(--paper);color:var(--blue)}
+.graphViewport{height:310px;overflow:auto;overscroll-behavior:contain;cursor:grab;user-select:none;margin:14px 0;border-radius:16px}
+.graphViewport:active{cursor:grabbing}
+.orbit{position:relative;height:310px;overflow:hidden;background:color-mix(in srgb,var(--blue) 4%,transparent);border-radius:16px}
+.orbit svg{position:absolute;width:100%;height:100%;stroke:var(--blue);stroke-width:.35;opacity:.5}
+.orbit button,.orbit b{display:block;position:absolute;transform:translate(-50%,-50%);max-height:30%;overflow:auto;width:29%;padding:8px;line-height:1.4;text-align:center}
+.orbit b{background:var(--blue);color:white;left:50%;top:50%;border-radius:12px}
+#cardDesk details,#cardDesk form,#graphDesk form{border-top:1px solid var(--rule);padding:16px 0;margin-top:8px}
+#cardDesk small{color:var(--dim);display:block}
+#cardDesk summary{cursor:pointer}
+#graphDesk form,#cardDesk form{display:flex;gap:12px;flex-wrap:wrap}
+#graphDesk select,#cardDesk select{min-width:0;flex:1}
+.deskConfirm{background:var(--paper);border:1px solid var(--rule);max-width:min(90vw,420px);color:var(--text);padding:25px;border-radius:20px}
+.deskConfirm::backdrop{background:#24374b44}
+.savedEntry .row>span{white-space:normal;overflow-wrap:anywhere}
+#savedList .savedEntry .row{height:auto;min-height:55px;padding-block:13px}
+#savedList .savedEntry[hidden]{display:none}
+#settingFind{width:100%;min-width:105px;max-width:190px;font:inherit;border:1px solid transparent;border-radius:9px;background:var(--soft);color:var(--text);padding:9px 10px;margin:0 0 10px}
+.preferences nav button[hidden],.prefContent[hidden]{display:none!important}
+.prefContent section>.swatches+.swatches{border-top:0}
+.prefContent .swatches{min-width:0;padding-top:13px}
+.prefContent .swatches legend{padding-top:12px}
+.typePreview{padding:16px 10px}
+.typePreview small,#relations>small{display:block;color:var(--dim)}
+.typePreview p{font-family:var(--book-font,system-ui);font-size:17px;line-height:1.85;margin:4px 0 2px}
+.prefContent kbd{background:var(--soft);border:1px solid var(--rule);border-bottom-width:2px;border-radius:6px;padding:3px 8px;white-space:nowrap}
+@media(max-width:820px){#settingFind{margin:0 8px 0 0;flex:none;width:122px}}
+.atlasViewport{max-height:58vh;overflow:auto;background:color-mix(in srgb,var(--blue) 4%,var(--paper));border-radius:14px}
+.atlasViewport svg{display:block;min-width:680px;max-width:none;fill:var(--text);font:13px system-ui}
+.atlasViewport path{fill:none;stroke:var(--blue);opacity:.23;stroke-width:1.5}
+.atlasViewport .userEdge{opacity:.88;stroke-width:2}
+.atlasViewport g{cursor:pointer}
+.atlasViewport circle{fill:var(--blue);stroke:var(--paper);stroke-width:2}
+.atlasViewport g:is(:hover,:focus-visible){fill:var(--blue);font-weight:bold}
+.atlasViewport g:is(:hover,:focus-visible) circle{stroke:var(--blue);fill:var(--paper)}
+#graphHint,#atlas small{color:var(--dim)}
+.pinEdit{box-sizing:border-box;width:min(92vw,400px);border:none;border-radius:21px;background:Canvas;color:CanvasText;padding:24px;box-shadow:0 16px 52px #0e23462b;max-height:90dvh;overflow:auto}
+.pinEdit::backdrop{background:#1b25403b}.pinEdit label,.pinEdit input{display:block;width:100%;box-sizing:border-box;margin:6px 0 14px}.pinEdit input{font:inherit;min-height:42px;border:1px solid #8886;border-radius:8px;padding:6px 10px}.pinEdit footer{display:flex;justify-content:space-between;gap:12px}.pinEdit footer button{min-height:44px;padding:8px 14px}.pinEdit [type=submit]{background:#285dcd;color:white;border-radius:12px}.pinEdit [role=alert],.schedule [data-unpin]{color:#b13b38}.schedule [data-unpin]{min-width:46px;min-height:40px}
+.schedule .months{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.schedule .viewModes{background:color-mix(in srgb,var(--hint) 8%,transparent);padding:3px;border-radius:12px;flex-wrap:nowrap}
+.schedule .viewModes button[aria-pressed=true]{background:var(--paper,#fff);box-shadow:0 1px 5px #1232;color:var(--tint)}
+.schedule .dates button{justify-content:center;min-height:46px;gap:2px;line-height:1.25}
+.schedule .dates.week button{min-height:78px}
+.schedule .dates .adjacent{color:var(--hint)}
+.schedule .dates .examDay small{color:light-dark(#b34713,#ff9966);font-weight:600}
+.schedule .dates button[aria-pressed=true]{background:var(--tint);box-shadow:none}
+.schedule .dates button[aria-pressed=true] :is(small,b){color:white}
+.schedule .scheduleItem{color:var(--ink);padding:12px 4px}
+.schedule h3 small{display:inline;font-size:14px;font-weight:400;margin-left:8px}
+@media(max-width:650px){.schedule .months{grid-template-columns:repeat(3,minmax(0,1fr))}.schedule .dates{gap:1px}.schedule .dates small{font-size:11px}.schedule .scheduleItem{align-items:start;flex-wrap:wrap;gap:4px}.schedule .scheduleItem span{flex:1 1 165px}.schedule .viewModes{width:100%}.schedule .viewModes button{flex:1;min-height:44px;padding:4px}}
+
+/* Mac workspace pages */
+#deadlineDesk.examDates .scheduleTools{margin:0 0 18px;color:var(--hint);font-size:15px}
+.examDates .nextDue,.deckHeading,.examDates .dueTitle,.examDates .dueClock,.examDates .dueMarks{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.examDates .nextDue{padding:20px 24px;border-radius:21px;margin-bottom:18px;background:color-mix(in srgb,var(--tint) 8%,transparent)}
+.examDates .nextDue b,.examDates .nextDue small{display:block}.examDates .nextDue button{flex-shrink:0}
+.examDates .nextDue small{color:var(--tint);margin-bottom:4px}
+.examDates .dueTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(264px,100%),1fr));gap:16px}
+#deadlineDesk.examDates .dueTile,#cardDesk form{padding:19px 20px;border:0;background:color-mix(in srgb,var(--hint) 6%,transparent);border-radius:21px}
+#deadlineDesk.examDates .urgent{background:color-mix(in srgb,#f5a344 10%,transparent)}
+.examDates .dueTile:focus-within,.examDates .dueTile:hover{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tint) 34%,transparent)}
+#deadlineDesk.examDates .dueLine{display:grid;width:100%;gap:12px;grid-template-columns:100%;padding:0;color:inherit;background:none;font-size:15px;line-height:1.45}
+.examDates .dueLine .mood{width:32px;height:32px;margin:0}
+.examDates .dueTitle b{font-size:17px;margin-right:auto}
+.examDates .dueTitle small{font-size:13px}
+.examDates .dueMarks{text-align:left;font-variant-numeric:tabular-nums}
+.examDates .dueClock{justify-content:start}
+.examDates .dueClock strong{font-size:22px;font-weight:560;letter-spacing:-.03em}
+.examDates .dueClock>span{font-size:22px;color:var(--hint);margin-left:auto}
+#deadlineDesk.examDates details{padding:5px 0 0;margin:0;color:var(--hint)}
+#deadlineDesk.examDates details button{text-align:left;display:block;width:100%;padding:7px 0}
+#deadlineDesk.examDates .dueNote{margin-top:18px}
+#cardDesk form{align-items:center;margin:12px 0 20px}
+#cardDesk form .deckHeading{width:100%;flex-wrap:wrap;margin-bottom:6px}
+#cardDesk .deckHeading h3{font-size:20px;margin:4px 0}
+#cardDesk .deckHeading label{font-size:14px;color:var(--hint)}
+#cardDesk form select,#cardDesk form button{padding:10px 15px;border-radius:12px;min-height:44px;font-size:15px}
+#cardDesk form select{border:1px solid var(--edge);color:inherit;background:var(--paper);flex:1 1 200px}
+#cardDesk #deckSubject{flex:0 1 145px}
+#cardDesk .primary{background:var(--tint);color:#fff}
+.records .recordPage:has(.recordSubject){height:auto;overflow:visible;scrollbar-gutter:auto;padding-right:0}
+
+.records .progressTiles:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(264px,100%),1fr));gap:16px;align-items:start;margin:20px 0 24px}
+.records .progressTile{background:color-mix(in srgb,var(--dim) 6%,transparent);padding:19px 21px;border-radius:21px;min-width:0;line-height:1.5}
+.records .progressTop{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.records .progressTop span{color:var(--dim);font-weight:500;font-size:14px}
+.records .progressCount{display:flex;align-items:baseline;gap:.45em;margin-top:9px;font-size:14px;color:var(--dim)}
+.records .progressCount strong{color:var(--text);font-size:25px;font-weight:580;line-height:1.3}
+.records .progressTile .progressChapter{font-size:14px;color:var(--dim);line-height:1.55;min-height:3.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:7px 0}
+.records .progressLinks{position:relative}
+.records .progressLinks>button{position:absolute;right:0;top:0;padding:6px 0;font-size:14px;line-height:22px}
+.records .progressTile .recordSubject{border:0;padding:0}
+.records .progressTile .recordSubject>summary{display:block;min-height:34px;width:fit-content;box-sizing:border-box;padding:6px 0;line-height:22px;color:var(--dim);font-size:14px}
+.records .progressTile .recordSubject>summary:hover{color:var(--blue)}
+.records .progressTile .evidence,.records .progressTile .recordUnits{margin:10px 0}
+.records .progressTile .row{white-space:normal;align-items:start;flex-wrap:wrap;margin:0}
+.records .progressTile .recordUnits .row span{white-space:normal;overflow-wrap:anywhere}
+#scroll .arrivalStage .checkIn>.bear[role=button]{cursor:pointer;outline:none;border-radius:0;overflow:visible;filter:none;transform-origin:50% 80%;width:clamp(106px,26cqh,210px);margin-bottom:0}
+#scroll .arrivalStage .checkIn>.bear>circle,.portraitShow>.bear>circle{fill:transparent;stroke:none}
+#scroll .arrivalStage .checkIn>.bear:focus-visible .sparks{stroke-width:15;stroke:var(--blue);filter:drop-shadow(0 0 4px #5284ff88)}
+#scroll .arrivalStage .checkIn>.bear:focus-visible~.soundLines{border-bottom:2px solid var(--blue)}
+:is(.arrivalStage,.portraitShow) .bear .chatArt>path{display:none}
+:is(.arrivalStage,.portraitShow) .bear{--ink:light-dark(#24242a99,#ececef99);--skin:light-dark(#fffefd,#2d2e33)}
+:is(.arrivalStage,.portraitShow) .bear .portraitInk{display:inline;fill:var(--skin);stroke:var(--ink);stroke-width:4.3;stroke-linecap:round}
+:is(.arrivalStage,.portraitShow) .bear .look{stroke:light-dark(#101114,#fafaff)}
+:is(.arrivalStage,.portraitShow) .bear .voiceMouth{fill:light-dark(#101114,#fafaff)}
+:is(.arrivalStage,.portraitShow) .bear :is(.pawLeft,.pawRight){fill:var(--skin);stroke:var(--ink);stroke-width:4}
+.arrivalStage .bear #gaze{transition:transform .18s ease-out}
+#memoryLines>div{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#memoryLines textarea{flex:1;width:100%;min-width:0;resize:vertical;border-radius:13px;font:inherit;line-height:1.6;background:color-mix(in srgb,var(--dim) 6%,transparent);color:inherit;border:1px solid var(--rule);padding:10px 12px}
+#memoryLines button{color:var(--dim);flex-shrink:0}
+#memoryLines button:hover{color:#bb3838}
+
+@media(prefers-reduced-motion:reduce){.arrivalStage .bear #gaze{transition:none}}
+@media(max-height:520px){#scroll .arrivalStage .checkIn>.bear[role=button]{width:85px}}

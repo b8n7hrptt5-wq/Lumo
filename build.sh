@@ -33,7 +33,6 @@ if [[ "$mode" == release-test ]]; then
   plutil -replace CFBundleIdentifier -string "study.luma.releasecheck.$(uuidgen)" "$dst/Info.plist"
 fi
 cp -R Web Skills "$dst/Resources/"
-/usr/bin/python3 Portable/build.py "$dst/Resources/Relay.html"
 if [[ ! -f .build/Icon.icns || App/Icon.png -nt .build/Icon.icns ]]; then
   mkdir -p "$tmp/Icon.iconset"
   for size in 16 32 128 256 512; do

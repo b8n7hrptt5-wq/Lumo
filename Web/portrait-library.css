@@ -1,0 +1,18 @@
+.portraitShow{max-width:580px;margin-inline:auto;text-align:center;color-scheme:light dark}
+.portraitShow select{box-sizing:border-box;font:inherit;font-size:15px;padding:7px 12px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;background:transparent;color:inherit;min-height:40px;max-width:100%}
+.portraitShow>.bear{display:block;overflow:visible;margin:8px auto;width:clamp(114px,24vh,208px);height:auto;max-width:65%;filter:none;--skin:light-dark(#fffefd,#2d2e33);--ink-line:light-dark(#24242a99,#ececef99)}
+.portraitShow>.bear>circle,.portraitShow .bear :is(.plannerArt,.chatArt,.restFace,.voiceMouth){display:none!important}
+.portraitShow>.bear>g.chatArt{display:inline!important}
+.portraitShow .bear .portraitInk,.portraitShow .bear :is(.pawLeft,.pawRight){display:inline;fill:var(--skin);stroke:var(--ink-line);stroke-width:4.3;stroke-linecap:round}
+.bear.portraitPose .look{stroke:light-dark(#101114,#fafaff)}
+.bear.portraitPose .expression{opacity:1!important;display:inline!important}
+.bear.portraitPose :is(.restFace,.chatArt .happy,.chatArt .wink,.chatArt .consider,.chatArt .curious),.bear.poseMark .sparks{display:none!important}
+.bear.portraitPose>g.chatArt{display:inline!important}
+.bear.portraitPose :is(.pawLeft,.pawRight){transform-origin:center;transform-box:fill-box;transition:none!important}
+.portraitShow .poseGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:clamp(135px,36vh,276px);overflow:auto;overscroll-behavior:contain;padding:3px;margin-bottom:12px}
+.portraitShow .poseGrid button[data-pose]{display:block;font:inherit;font-size:14px;min-width:0;min-height:44px;line-height:1.35;padding:6px 2px;border-radius:12px;cursor:pointer;border:0;background:color-mix(in srgb,currentColor 5%,transparent);color:inherit;margin:0}
+.portraitShow .poseGrid button[data-pose][aria-pressed=true]{color:light-dark(#2255ba,#a8cdff);background:color-mix(in srgb,currentColor 12%,transparent);font-weight:600}
+.portraitShow .poseGrid button:focus-visible{outline:2px solid currentColor}
+@media(max-width:540px){.portraitShow .poseGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:44vh}}
+@media(max-width:340px){.portraitShow .poseGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:450px) and (min-width:500px){.portraitShow .poseGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:45vh}.portraitShow>.bear{float:left;width:27%;margin:12px 8px 0 0}}

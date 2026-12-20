@@ -2,15 +2,15 @@
 
 [简体中文](README.md)　·　[Build and verify](Docs/Build.md#verify)　·　[Discussions](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[Feedback](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
-[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Mac-2.0.0.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Pocket-2.0.0-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/SHA256SUMS)
 
 [Installation notes](Docs/Build.md#packages) · Mac is not notarized. Sign the iPhone app before installation.
 
-**Relay preview**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Windows-x64-0.1.0.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Android-0.1.0.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS)
+**Relay preview**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Windows-x64-0.2.0-preview.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Android-0.2.0-test.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/SHA256SUMS)
 
 Walk six metres, turn around and walk back. How can you travel twelve metres and have zero displacement? Drag the blue dot in the physics lesson, then ask the little face in the margin to explain what changed.
 
-[![A physics lesson on Mac and a study plan on iPhone](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)
+[![Lumo 2.0 on Mac and iPhone · Mandarin walkthrough](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-2.0-zh.mp4)
 
 On Mac, Lumo can check today's plan, move a subject up the list and set a timer. Drag your companion out of the way as you read. Tap the little artist for a highlighter, save a sentence, then find it in your collection. When you take a break, try a different outfit or ask Lumo to dance.
 
@@ -24,13 +24,15 @@ Local reading needs no key. Optional cloud recognition on Mac asks before sendin
 
 ## In this release
 
-**Mac 1.0.20** asks about depth and layout in the course preparation prompt. Choose a regular handout, pick a few interactions, or let your agent build them wherever they help. For example, try changing a slope’s angle to see how the force components change. Your agent supplies the experiment as a separate lesson resource.
+On Mac, mix multiple-choice, fill-in, written and experiment questions. When a type runs short, stick to local items or opt in to AI drafting or online research. Compare attempts after submission. Explore links across subjects and attach interactive examples to a paragraph.
 
-**iPhone 0.6.10** lets you select multiple sections. After you confirm the API cost, DeepSeek writes a recall sheet and checks for gaps. Return to a saved draft if interrupted. Finished sheets work offline, with key word masking and A4 printing. Practice pages are optional. [How it works](Docs/PocketRecitation.md)
+On iPhone, take a chapter with you, recall it using flashcards and revisit the original lesson from a progress report. [Recall sheets and printing](Docs/PocketRecitation.md)
+
+Android uses a test signature. Export your data before changing signing keys. Windows x64 requires WebView2 and ships without Authenticode signing. Both builds are previews without full on-device validation.
 
 ## Pick your device
 
-[Download all four source trees](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/heads/main.zip). The v1.0.18 tag and both films cover the Apple apps. [See what we tested](Docs/Validation.md).
+[Download all four source trees](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/heads/main.zip). The 2.0 walkthrough shows the Mac and iPhone apps in Mandarin. [See what we tested](Docs/Validation.md).
 
 | Device | Build from source | What you get |
 | --- | --- | --- |
@@ -39,13 +41,13 @@ Local reading needs no key. Optional cloud recognition on Mac asks before sendin
 | [Windows](Portable/Windows) | [Windows x64](Docs/Windows.md) · Build a standalone EXE | Offline Relay preview |
 | [Android](Portable/Android) | [Android 9+](Docs/Android.md) · Build a locally signed APK | Offline Relay preview |
 
-Mac and iPhone can use iCloud. For mixed pairs, open [Relay on both devices](Docs/Relay.md), export on one and import on the other. Relay has its own library. Transfers are manual and replace the destination after confirmation. The Chinese-language preview includes lessons, an interactive motion demo, notes, bookmarks, practice, retries and outfits. AI chat, voice, scheduling and full exam papers are outside this preview.
+Mac and iPhone can use iCloud. To switch platforms, [transfer a chapter](Docs/Relay.md) with its text, tables, reading position and bookmarks. Windows and Android can also transfer a full library manually. The Windows and Android 0.2.0 preview includes inline experiments, flashcards, progress reports and optional [DeepSeek chat](Docs/Models.md#coaching). It does not include voice, automatic scheduling or full exams.
 
 ## What's new on Mac
 
 Preview a paper without starting the clock. Switch papers mid-test and return to your answers, flags and remaining time. With chat enabled, ask Lumo to pick an outfit or reorder today's tasks. Schedule changes wait for your confirmation. You can also choose the little artist separately in the reading settings.
 
-[Build the current version](Docs/Build.md) · [中文宣传片](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4) · [Watch in English · 1:24](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)
+[Build the current version](Docs/Build.md) · [中文宣传片](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-2.0-zh.mp4) · [1.x English video · 1:24](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)
 
 ## Try a lesson
 

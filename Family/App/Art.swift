@@ -1,21 +1,66 @@
 import SwiftUI
 struct Sky:View{
     var body:some View{
-        LinearGradient(colors:[Color(red:0.88,green:0.93,blue:1),Color.paper,Color.paper],startPoint:.topLeading,endPoint:.bottomTrailing).ignoresSafeArea()
+        Color(uiColor:.systemGroupedBackground).ignoresSafeArea()
     }
 }
+struct QuickLink:View{
+    let title:LocalizedStringKey
+    let symbol:String
+    var primary=false
+    var body:some View{
+        HStack(spacing:8){
+            Image(systemName:symbol).foregroundStyle(primary ? .white:Color.luma)
+            Text(title).multilineTextAlignment(.leading)
+        }.font(.subheadline.weight(.medium)).foregroundStyle(primary ? .white:Color.ink)
+            .padding(.horizontal,8).padding(.vertical,6).frame(maxWidth:.infinity,minHeight:54)
+            .background(primary ? Color.luma:.white,in:RoundedRectangle(cornerRadius:20,style:.continuous))
+            .contentShape(Rectangle())
+    }
+}
+
 struct Buddy:View{
     @EnvironmentObject private var family:Family
     @Environment(\.accessibilityReduceMotion) var reduced
     var reading=true
     var report=false
+    @Environment(\.scenePhase) private var phase
     @State private var nod=false
+    @State private var tilt=0.0
+    @State private var lift=0.0
+    @State private var reaction=0
     var tryOn:String?
+    var listening=false
+    var composing=false
+    private var cue:String{"\(phase == .active)-\(reduced)-\(reaction)-\(listening)-\(family.waiting)-\(composing)"}
     var body:some View{
-        let outfit=tryOn ?? family.wearing
-        CompanionDrawing(outfit:outfit,reading:reading,report:report,nod:nod).contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded{
-            if !reduced{nod=true;DispatchQueue.main.asyncAfter(deadline:.now()+0.35){nod=false}}
-        }).accessibilityLabel(report ? "拿着课后小结的 Lumo":reading ? "正在读书的 Lumo":"戴着耳机的 Lumo")
+        CompanionDrawing(outfit:tryOn ?? family.wearing,reading:reading,report:report,nod:nod,
+                         gaze:tilt * 0.83,attention:listening ? 1:(composing ? -1:-lift/8),microphone:listening)
+            .rotationEffect(.degrees(tilt),anchor:.bottom).offset(y:lift)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded{
+                LumoTouch.emit(.select)
+                reaction += 1
+            })
+            .task(id:cue){
+                tilt=0;lift=0;nod=false
+                guard !reduced, phase == .active, tryOn == nil else{return}
+                let poses:[(Double,Double,Bool,Int)]
+                if listening {poses=[(-7,-3,false,330),(-5,0,true,150),(-6,-1,false,690)]}
+                else if composing {poses=[(3,2,false,200),(2,3,true,130),(2,3,false,200)]}
+                else if family.waiting {poses=[(5,1,false,400),(5,0,true,190),(-3,-2,false,500)]}
+                else if reaction==0 {poses=[(-4,-3,false,330),(2,2,true,155),(0,0,false,260)]}
+                else if reaction%3==1 {poses=[(-6,2,true,190),(5,-5,false,240),(0,1,true,160)]}
+                else if reaction%3==2 {poses=[(7,-1,false,260),(-7,-1,false,310),(0,0,true,125)]}
+                else {poses=[(0,3,true,140),(0,-8,false,205),(0,2,true,155),(0,-3,false,175)]}
+                for pose in poses {
+                    withAnimation(.easeInOut(duration:Double(pose.3)/1000)){tilt=pose.0;lift=pose.1;nod=pose.2}
+                    do{try await Task.sleep(for:.milliseconds(pose.3))}catch{return}
+                }
+                withAnimation(.smooth(duration:0.24)){tilt=listening ? -4:composing ? 2:0;lift=composing ? 3:0;nod=false}
+            }
+            .accessibilityLabel(report ? "拿着课后小结的 Lumo":reading ? "正在读书的 Lumo":listening ? "正在听你说话的 Lumo":"Lumo")
+            .accessibilityAction(named:Text("打招呼")){reaction+=1}
     }
 }
 

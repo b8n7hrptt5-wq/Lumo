@@ -1,14 +1,14 @@
-[![Lumo 在 Mac 上演示路程与位移，iPhone 展示今天的计划](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4)
+[![Lumo 2.0 · 跟我上一节物理课吧](Docs/cover.png)](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-2.0-zh.mp4)
 
-# Lumo，你的学习搭子
+# Lumo 2.0，你的学习搭子
 
 [English](README.en.md)　·　[四端安装与验证](Docs/Build.md)　·　[提问和交流](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
-[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Mac-1.0.20.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Pocket-0.6.10-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS-Apple.txt)
+[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Mac-2.0.0.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Pocket-2.0.0-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/SHA256SUMS)
 
 [安装说明](Docs/Build.md#packages)　Mac 版未经 Apple 公证。iPhone 版需自行签名。
 
-**接力预览版**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Windows-x64-0.1.0.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Android-0.1.0.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS)
+**接力预览版**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Windows-x64-0.2.0-preview.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Android-0.2.0-test.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/SHA256SUMS)
 
 在 Mac 上试试这个问题。你走了 12 米，怎么位移还是零？把小蓝点拖回出发的地方，看看路程和位移各是多少。想听听原因，就把页面边上的 Lumo 拖到手边，打开答疑，问一句「这两个数为什么不一样？」
 
@@ -16,7 +16,7 @@
 
 可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，源码里附了四节演示课。
 
-[English video](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)　·　[中文宣传片 · 1 分 24 秒](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4)　·　[四端源码 ZIP](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/heads/main.zip)　·　[构建指南](Docs/Build.md)
+[1.x English video](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)　·　[2.0 中文演示 · 2 分 51 秒](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-2.0-zh.mp4)　·　[四端源码 ZIP](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/heads/main.zip)　·　[构建指南](Docs/Build.md)
 
 ## 我为什么做 Lumo
 
@@ -28,8 +28,10 @@
 
 ## 这次更新
 
-- **Mac 1.0.20**　在「课程目录 → 用 AI 智能体制作课程」复制指令。先选讲义的深度和排版，再决定要不要把难点做成互动课。比如学斜面受力时，可以让智能体做一张拖动角度就能对照力和公式的图。需要智能体实际制作并随课打包。
-- **iPhone 0.6.10**　在「讲义 → 背诵讲义」多选小节。确认后，DeepSeek 按学科重写，再查漏补写。断网会保留草稿，成品能离线遮词和打印。需要默写时，在右上角「…」勾选附加练习。[生成和打印规则](Docs/PocketRecitation.md)
+- **Mac**　生成试卷时搭配选择、填空、问答和实验题。缺题可只用本机题，也可确认后让 AI 编题或联网查资料。交卷后可以对照上次的作答重练。
+- **讲义和图谱**　制课前先确定深度、讲法和互动方式。读到卡住的地方，可以记下疑问，给段落加演示，或打开跨学科图谱看关联。
+- **iPhone**　在日历看任务，回到讲义读原文，用闪卡自测。从学情报告回看课堂记录，也可开启课后分析。[背诵讲义和打印](Docs/PocketRecitation.md)
+- **安装提醒**　Android 为测试签名，覆盖安装前请导出资料。Windows x64 需要 WebView2，未做 Authenticode 签名。两个预览包都未完成真机验收。
 
 ## 选一台设备开始
 
@@ -40,9 +42,9 @@
 | [Windows](Portable/Windows) | [Windows x64 · 安装步骤](Docs/Windows.md) | 接力预览版，生成独立 EXE |
 | [Android](Portable/Android) | [安卓 9+ · 安装步骤](Docs/Android.md) | 接力预览版，生成本机测试签名的 APK |
 
-**电脑和手机可以混搭。** Mac 和 iPhone 可继续用 iCloud。其他组合可以在两台设备上打开[跨设备接力](Docs/Relay.md)，把讲义、笔记、收藏和练习记录打包带走。接力库独立保存，需要手动导入，无法自动合并两边的修改。只有 Windows 和 iPhone 的用户可以先看[没有 Mac 怎么用](Docs/Relay.md#safari)。
+**电脑和手机可以混搭。** Mac 和 iPhone 可用 iCloud 自动同步。换系统时，通过[传送讲义与阅读进度](Docs/Relay.md)带走一章正文、表格、阅读位置和收藏。Windows 和 Android 之间还可以手动迁移整库。只有 Windows 和 iPhone 的用户可以先看[没有 Mac 怎么用](Docs/Relay.md#safari)。
 
-Windows 和安卓目前提供中文离线阅读、路程实验、练习、错题重练和换装。整卷模考、AI 对话、语音和自动排课仍在 Apple 版范围内。[四端验证记录](Docs/Validation.md)列出了测过的操作和还需自行确认的环境。旧标签 v1.0.18 只包含 Apple 版。
+Windows 和 Android 0.2.0 预览包支持随文实验、复习闪卡、学情与可选的 [DeepSeek 文字答疑](Docs/Models.md#coaching)。尚不支持语音、整卷模考和自动排课。[四端验证记录](Docs/Validation.md)列出了测过的操作和还需自行确认的环境。旧标签 v1.0.18 只包含 Apple 版。
 
 ## 在 Mac 上试试这些
 

@@ -27,6 +27,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                   WKScriptMessageHandlerWithReply, NSToolbarDelegate {
     var window: NSWindow!
     private let offlineLab=OfflineLab()
+    private let labPane=LabPane()
     var web: WKWebView!
     private var library: Library!
     private var vaults:CourseVaults!
@@ -39,6 +40,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         return teacher.providerID=="deepseek" && (vaults.active=="main" || UserDefaults.standard.bool(forKey:"teacher."+vaults.active))
     }
     private let teacher = PrivateTeacher()
+    private var lastTouch = -1.0
     private let sourceCatalog = SourceCatalog()
     private let quickGlass=QuickGlass()
     private let navGlass=NavGlass()
@@ -55,7 +57,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         let site=SpeechSite(rawValue:mode)
         let active=site.map{voiceConfig.speechReady(vaults.active,site:$0)} ?? false
         let on=active || (mode=="cloud" && configured)
-        for choice in [SpeechSite.mainland,.global,.index] {
+        for choice in [SpeechSite.mainland,.global,.index,.silicon] {
             result[choice.rawValue+"Enabled"]=voiceConfig.speechReady(vaults.active,site:choice)
         }
         result["cloudEnabled"]=configured
@@ -64,6 +66,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         if let site,active {
             let prefs=voiceConfig.speechPrefs(vaults.active,site:site)
             result["teacher"]=site.title;result["reader"]=site.title
+            if site == .silicon{result["voiceName"]=Silicon.voice}
             if site.mini,let voice=MiniMaxSpeech.voices.first(where:{$0.id==prefs["voice"] as? String}){
                 result["voiceName"]=voice.name
             }
@@ -316,7 +319,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             add(file,"import","打开资料…","o")
             add(file,"pdf","导入 PDF 原页…","")
             file.addItem(.separator())
-            file.addItem(withTitle:"跨设备接力…",action:#selector(openRelay),keyEquivalent:"").target=self
+            file.addItem(withTitle:"传送讲义与阅读进度…",action:#selector(openRelay),keyEquivalent:"").target=self
             let cloud=NSMenu(title:"Lumo Pocket")
             file.addItem(withTitle:"iCloud 同步",action:nil,keyEquivalent:"").submenu=cloud
             for (title,action) in [("我的学习…",#selector(studentSync)),("家长只读摘要…",#selector(parentSync)),("接着手机读…",#selector(phoneResume))]{
@@ -366,14 +369,8 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     @objc private func parentSync(){pocket.configure(true,vault:vaults.active,name:vaults.title)}
     @objc private func phoneResume(){pocket.handoff(vaults.active)}
     @objc private func openRelay() {
-        guard let page = Bundle.main.url(forResource:"Relay",withExtension:"html"),
-              let browser = NSWorkspace.shared.urlForApplication(toOpen:URL(string:"https://lumo.invalid/")!) else {
-            NSSound.beep()
-            return
-        }
-        NSWorkspace.shared.open([page],withApplicationAt:browser,configuration:.init()) { _,error in
-            if let error = error { DispatchQueue.main.async { NSApp.presentError(error) } }
-        }
+        guard !quitting,window.attachedSheet==nil else{return}
+        web.evaluateJavaScript("CourseTransfer.open()")
     }
     @objc private func exportFamily() {
         guard !choosing,!quitting,window.attachedSheet==nil,let web else{return}
@@ -422,6 +419,19 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                 reply(nil,"Lumo 正在退出。");return
             }
             switch op {
+            case "feedbackSetting":
+                if let enabled=request["enabled"] as? Bool {
+                    UserDefaults.standard.set(!enabled,forKey:"lumo.disableTouch")
+                }
+                reply(!UserDefaults.standard.bool(forKey:"lumo.disableTouch"),nil);return
+            case "feedback":
+                if UserDefaults.standard.bool(forKey:"lumo.disableTouch"){reply(false,nil);return}
+                let now=ProcessInfo.processInfo.systemUptime
+                if now-lastTouch>0.12,web.window?.isKeyWindow==true,let kind=request["kind"] as? String {
+                    lastTouch=now
+                    NSHapticFeedbackManager.defaultPerformer.perform(kind=="select" ? .alignment : kind=="success" ? .levelChange : .generic,performanceTime:.now)
+                }
+                reply(true,nil);return
             case "penShow":
                 let shown=penGlass.show(request,over:web) { [weak self] key,op in
                     self?.send("penAction",["token":key,"op":op])
@@ -487,14 +497,14 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     }catch{reply(nil,error.localizedDescription)}
                 };return
             case "skillCopy":
-                let guide=try StudySkills.handoff()
+                let guide=try StudySkills.handoff(style:request["style"] as? String)
                 let board=NSPasteboard.general
                 board.clearContents()
                 reply(board.setString(guide,forType:.string),nil);return
             case "interfaceLanguage":
                 if let code=request["code"] as? String{setLanguage(code)}
                 reply(InterfaceLanguage.code,nil);return
-            case "skillGuide":reply(try StudySkills.handoff(),nil);return
+            case "skillGuide":reply(try StudySkills.handoff(style:request["style"] as? String),nil);return
             case "vaultName":
                 guard let name=request["name"] as? String else{throw LibraryError.unknown}
                 let id=try vaults.name(name,for:request["id"] as? String)
@@ -583,9 +593,27 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             #if CHECK
             case "offlineScenario": teacher.offlineScenario();reply(true,nil);return
             #endif
+            case "siliconPanel":
+                guard !quitting,window.attachedSheet==nil else{throw LibraryError.unknown}
+                let model=Silicon.Service.chat.current
+                voice.resetLibrary()
+                ModelWindow.show(in:window){[weak self] in
+                    guard let self else{return}
+                    if self.teacher.providerID=="silicon" && (model != Silicon.Service.chat.current || !UserDefaults.standard.bool(forKey:"teacher.configured.silicon")){
+                        try? self.teacher.disable(remove:false)
+                    }
+                    reply(true,nil)
+                }
+                return
             case "voiceMode":
                 guard let mode=request["mode"] as? String,["off","cloud"].contains(mode) || SpeechSite(rawValue:mode) != nil else{throw LibraryError.unknown}
                 if let site=SpeechSite(rawValue:mode),!voiceConfig.speechReady(vaults.active,site:site){reply(nil,"请先配置"+site.title);return}
+                if mode=="silicon"{
+                    let alert=NSAlert();alert.messageText="使用硅基流动朗读？"
+                    alert.informativeText="朗读的文字将发送给硅基流动，按平台价格计费。本库每月最多预扣 10 万字符，讲题使用正常语速。"
+                    alert.addButton(withTitle:"开启");alert.addButton(withTitle:"取消")
+                    guard alert.runModal() == .alertFirstButtonReturn else{reply(speechStatus(),nil);return}
+                }
                 if mode=="cloud" && voiceConfig.status(vaults.active)["enabled"] as? Bool != true{reply(nil,"请先配置云语音。");return}
                 voice.resetLibrary()
                 UserDefaults.standard.set(mode,forKey:speechChoiceKey)
@@ -607,7 +635,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                 reply(nil,"验证版不配置语音密钥。")
                 #else
                 voice.resetLibrary()
-                guard let raw=request["site"] as? String,let site=SpeechSite(rawValue:raw) else{throw LibraryError.unknown}
+                guard let raw=request["site"] as? String,let site=SpeechSite(rawValue:raw),site != .silicon else{throw LibraryError.unknown}
                 voiceConfig.configureSpeech(window,vault:vaults.active,site:site,done:reply)
                 #endif
                 return
@@ -642,6 +670,28 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             case "lessonEstimate":
                 guard let input=request["content"] as? String else{throw LibraryError.unknown}
                 reply(try teacher.estimateLesson(input),nil);return
+            case "paperLookup":
+                guard permitsTeacher,let term=request["term"] as? String,(1...420).contains(term.count) else{throw LibraryError.unknown}
+                let owner=vaultSession
+                Task { @MainActor in
+                    do {
+                        var parts=URLComponents(string:"https://zh.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exchars=2200&origin=*")!
+                        parts.queryItems?.append(URLQueryItem(name:"gsrsearch",value:term))
+                        guard let url=parts.url else{throw LibraryError.unknown}
+                        var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+                        req.setValue("Lumo/1.0 (educational desktop reader)",forHTTPHeaderField:"User-Agent")
+                        let (data,response)=try await URLSession.shared.data(for:req)
+                        guard owner==vaultSession,permitsTeacher,(response as? HTTPURLResponse)?.statusCode==200,
+                              data.count<500000,let root=try JSONSerialization.jsonObject(with:data) as? [String:Any],
+                              let query=root["query"] as? [String:Any],let pages=query["pages"] as? [String:[String:Any]],
+                              let page=pages.values.first,let id=page["pageid"] as? Int,
+                              let excerpt=page["extract"] as? String,excerpt.count>30 else{
+                            reply(nil,"没有找到可引用的资料，请换一个具体知识点。");return
+                        }
+                        reply(["excerpt":String(excerpt.prefix(2200)),"url":"https://zh.wikipedia.org/?curid=\(id)"],nil)
+                    } catch { reply(nil,"联网检索失败。请检查网络或选择其他出题方式。") }
+                }
+                return
             case "aiCall":
                 guard permitsTeacher else{throw TeacherError.message("请先在当前课程库开启答疑。")}
                 guard let mode=request["type"] as? String,let input=request["content"] as? String else{throw LibraryError.unknown}
@@ -651,6 +701,26 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     guard !quitting,requestedSession==vaultSession,permitsTeacher else{reply(nil,"课程库已切换。");return}
                     do {reply(try await teacher.ask(mode,content:input),nil)}
                     catch {reply(nil,error.localizedDescription)}
+                }
+                return
+            case "transferOut","transferIn":
+                guard !quitting,window.attachedSheet==nil,!choosing else{throw LibraryError.unknown}
+                let session=vaultSession
+                if op=="transferOut"{
+                    guard let text=request["raw"] as? String,text.utf8.count<=8388608 else{reply(nil,"单章文件超过 8 MiB。");return}
+                    let picker=NSSavePanel();picker.allowedContentTypes=[.json];picker.nameFieldStringValue=request["study"] as? Bool == true ? "Lumo-study.json":"Lumo.json"
+                    picker.beginSheetModal(for:window){[weak self] response in
+                        guard response == .OK,let url=picker.url,self?.vaultSession==session else{reply(false,nil);return}
+                        do{try Data(text.utf8).write(to:url,options:.atomic);reply(true,nil)}
+                        catch{reply(nil,"文件未能保存。")}
+                    }
+                }else{
+                    let picker=NSOpenPanel();picker.allowedContentTypes=[.json]
+                    picker.beginSheetModal(for:window){[weak self] response in
+                        guard response == .OK,let url=picker.url,self?.vaultSession==session else{reply("",nil);return}
+                        guard let bytes=try? DocumentImport.read(url,limitMB:10),let text=String(data:bytes,encoding:.utf8) else{reply(nil,"无法打开，请选择不超过 10 MiB 的传课文件。");return}
+                        reply(text,nil)
+                    }
                 }
                 return
             case "backup": backup.handle(request,window:window,reply:reply);return
@@ -668,7 +738,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                 incoming=nil
                 quickGlass.hide();navGlass.hide()
                 var result=try library.load()
-                result["applicationLaunch"]=firstLoad;firstLoad=false
+                result["quietLaunch"]=CommandLine.arguments.contains("--resume-after-update");result["applicationLaunch"]=firstLoad && !CommandLine.arguments.contains("--resume-after-update");firstLoad=false
                 #if CHECK
                 result["metLuma"]=true
                 #else
@@ -715,6 +785,19 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     }catch{reply(nil,error.localizedDescription)}
                 }
                 return
+            case "sceneRead","sceneSave":
+                let url=try ModelShelf(root:library.root).editURL(request).appendingPathExtension("animations")
+                if op=="sceneRead"{
+                    if !FileManager.default.fileExists(atPath:url.path){reply("[]",nil);return}
+                    let data=try DocumentImport.read(url,limitMB:3)
+                    reply(String(decoding:data,as:UTF8.self),nil);return
+                }
+                guard let raw=request["raw"] as? String,raw.utf8.count<=3145728,try JSONSerialization.jsonObject(with:Data(raw.utf8)) is [Any] else{reply(nil,"动画文件无效或超过 3 MiB。");return}
+                try Data(raw.utf8).write(to:url,options:.atomic);reply(true,nil);return
+            case "labIndex":reply(try ModelShelf(root:library.root).index(request),nil);return
+            case "labSave":try ModelShelf(root:library.root).saveLinks(request);pocket.changed();reply(true,nil);return
+            case "labPosition":labPane.position(request);reply(true,nil);return
+            case "labStop":labPane.stop(request["n"] as? Int);reply(true,nil);return
             case "modelList","modelOpen":
                 let shelf=ModelShelf(root:library.root)
                 let folders=try shelf.sources()
@@ -729,7 +812,16 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                 }
                 guard let index=request["index"] as? Int,items.indices.contains(index),items[index].title==request["title"] as? String else{throw ModelShelf.Issue.changed}
                 let item=items[index],folder=origins[index]
+                let serial=request["lab"] as? Int
+                if serial != nil && request["identity"] as? String != item.identity{throw ModelShelf.Issue.changed}
                 if let link=item.url,let address=ModelShelf.Entry.trusted(link){
+                    if let serial {
+                        Task { @MainActor in
+                            do{try await labPane.open(serial,over:web,official:address);reply(["format":"phet"],nil)}
+                            catch{reply(nil,error.localizedDescription)}
+                        }
+                        return
+                    }
                     guard NSWorkspace.shared.open(address) else{throw ModelShelf.Issue.site}
                     reply(false,nil);return
                 }
@@ -740,6 +832,11 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                         if ["html","htm"].contains(url.pathExtension.lowercased()){
                             let data=try DocumentImport.read(url,limitMB:4)
                             guard let source=String(data:data,encoding:.utf8) else{throw ModelShelf.Issue.invalid}
+                            if let serial {
+                                guard session==vaultSession else{throw LibraryError.changed}
+                                try await labPane.open(serial,over:web,html:source)
+                                reply(["format":"html"],nil);return
+                            }
                             try await offlineLab.show(source,title:item.title)
                             reply(false,nil)
                         }else{
@@ -820,8 +917,28 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     guard current==vaultSession,!quitting,!dictation.active else{reply(nil,"请先结束当前麦克风输入。");return}
                     if mode=="speech"{voice.stop()}
                     do{
-                        let text=try await recognition.handle(mode,in:window,valid:{[weak self] in
-                            self?.vaultSession==current && self?.quitting==false
+                        let active=vaults.active
+                        var mailbox=active,token:String?
+                        var source:AnswerImport.Source?
+                        var mode=mode
+                        if mode=="phone"{
+                            guard window.attachedSheet==nil else{throw RecognitionRequest.Failure("请先关闭当前弹窗。")}
+                            guard let selected=await AnswerImport.choose(in:window),current==vaultSession,!quitting else{reply("",nil);return}
+                            switch selected{
+                            case .sync:break
+                            case .file:mode="scan"
+                            default:source=selected;mode="device"
+                            }
+                        }
+                        if mode=="phone"{
+                            guard window.attachedSheet==nil else{throw RecognitionRequest.Failure("请先关闭当前弹窗。")}
+                            let entries=vaults.summary["entries"] as? [[String:String]] ?? []
+                            guard let choice=try await pocket.photoMailbox(in:window,vault:active,entries:entries) else{reply("",nil);return}
+                            mailbox=choice.vault;token=choice.token
+                            guard current==vaultSession,!quitting,pocket.answerToken(for:mailbox)==token else{throw LibraryError.changed}
+                        }
+                        let text=try await recognition.handle(mode,in:window,source:source,token:token,label:mailbox==active ? request["label"] as? String:"书面题",valid:{[weak self] in
+                            self?.vaultSession==current && self?.quitting==false && (mode != "phone" || self?.pocket.answerToken(for:mailbox)==token)
                         })
                         reply(text,nil)
                     }catch{reply(nil,error.localizedDescription)}
@@ -873,6 +990,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                     reply(true,nil)
                 }
                 return
+            case "studentSync": studentSync()
             case "library": NSWorkspace.shared.open(library.root)
             default: throw LibraryError.unknown
             }
@@ -882,7 +1000,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping (WKNavigationActionPolicy)->Void) {
         decisionHandler(action.request.url?.standardizedFileURL == entry.standardizedFileURL ? .allow : .cancel)
     }
-    func webView(_ webView:WKWebView,didStartProvisionalNavigation navigation:WKNavigation!) {quickGlass.hide();navGlass.hide();penGlass.hide()}
+    func webView(_ webView:WKWebView,didStartProvisionalNavigation navigation:WKNavigation!) {labPane.stop();quickGlass.hide();navGlass.hide();penGlass.hide()}
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
         if let vaults {pocket.sessionID=vaultSession;pocket.bind(webView,vault:vaults.active,root:library.root)}
         #if CHECK
@@ -892,7 +1010,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         #endif
     }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
-        quickGlass.hide();navGlass.hide();penGlass.hide()
+        labPane.stop();quickGlass.hide();navGlass.hide();penGlass.hide()
         dictation.stop()
         voice.resetLibrary()
         packReady=false;incoming=nil

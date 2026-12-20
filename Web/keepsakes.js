@@ -125,7 +125,7 @@ globalThis.Keepsakes=(()=>{
        '<p>每连续完成 3 天核心任务，就能解锁下一套。可选任务不影响进度。</p>')+'</div></div>'+
      '<div class="shelf">'+names.slice(0,total+1).map((name,i)=>'<button data-set="'+(i+1)+'" aria-pressed="'+(i+1===n)+'" '+(i>total?'disabled':'')+'>'+
        (i<=total?piece(i+1):'<span class="sealed">'+(i+1)+'</span>')+'<span>'+(i>total?'未解锁':name)+'</span></button>').join('')+'</div>'+
-     '<div class="foot">'+act('looks','基础配饰','link')+act('buddies','选择小人','link')+'<button data-default-friend>小人每天轮换</button></div></div>');
+     '<div class="foot">'+act('portrait','动作与表情','link')+act('looks','基础配饰','link')+act('buddies','选择小人','link')+'<button data-default-friend>小人每天轮换</button></div></div>');
    const root=panel.querySelector('.collection');
    root.onclick=e=>{
      const b=e.target.closest('button');if(!b)return;

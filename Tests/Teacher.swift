@@ -26,6 +26,12 @@ struct TeacherTest {
             let raw=try JSONSerialization.jsonObject(with:packet(json)) as! [String:Any]
             return try ask.answer(raw)
         }
+        let program=try reply(#"{"program":[{"name":"select","source":"due"},{"name":"read","when":"found","index":1}],"reply":"不应显示"}"#)
+        precondition((program["program"] as? [[String:Any]])?.count==2 && program["reply"] as? String != "不应显示")
+        for malformed in [#"{"program":[{"name":"open"}],"tool":{"name":"confirm"}}"#,#"{"program":[]}"#,#"{"program":[{"name":"read","index":{}}]}"#]{
+            let result=try reply(malformed)
+            precondition(result["program"]==nil && result["tool"]==nil)
+        }
         let wear=try reply(#"{"reply":"made up","tool":{"name":"outfit","look":"random"},"preference":{"topic":"a","text":"b","quote":"c"}}"#)
         precondition((wear["tool"] as? [String:String])?["name"]=="outfit" && wear["preference"]==nil && wear["reply"] as? String != "made up")
         for json in [#"{"tool":{"name":"delete"}}"#,#"{"tool":{"name":"confirm","yes":true}}"#,
@@ -164,6 +170,11 @@ struct TeacherTest {
                 precondition(PrivateTeacher.permits(to,from:from,locked:true)==(to==from))
             }
         }
+        let guide=try StudySkills.instruction("ask")
+        let morning=try StudySkills.instruction("morning")
+        let planGuide=try StudySkills.instruction("plan")
+        precondition([guide,morning].allSatisfy{$0.contains("不列选项") && $0.contains("改变一个变量") && $0.contains("停止追问")})
+        precondition(!planGuide.contains("不列选项") && planGuide.contains("分布练习"))
         let original=try JSONSerialization.jsonObject(with:ask.json) as! [String:Any]
         precondition(original["model"] as? String=="deepseek-flash" && original["max_tokens"] as? Int==ask.output)
         precondition(original["max_completion_tokens"]==nil && original["reasoning_effort"]==nil)

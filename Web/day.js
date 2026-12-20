@@ -375,8 +375,9 @@ const Today=(()=>{
  function replan(manual=true,online=true){
    cancelPending();Planner.replan(books,st,day(),now());
    if(manual)st.earlyEnd=null;
-   save(true);if(online)void propose();
+   const saved=save(true);if(online)void propose();
    if(!waiting&&$('#morning')&&!run)refreshBanner();
+   return saved;
  }
  function boundary(){
    record();
@@ -462,10 +463,13 @@ const Today=(()=>{
    if(keepPosition)panel.scrollTop=keepPosition;
  }
  function prefs(highlight=[]){
-   Subjects.edit(settings=>{
-     st.planSettings=settings;
-     if(books.length){replan();refreshOpening();if(!Panels.returnToPrefs())sheet();}
-     else{save(true);Panels.dismiss();}
+   const previous=$('#deadlineDesk')?'deadlines':$('#calendarDesk')?'calendar':'';
+   Subjects.edit(async settings=>{
+     const form=$('#planPrefs');
+     if(!await StudyDesk.persist('planSettings',settings))return toast('设置未保存，请重试');
+     if(!form?.isConnected)return;
+     if(books.length){refreshOpening();if(previous)StudyDesk.open(previous);else if(!Panels.returnToPrefs())sheet();}
+     else Panels.dismiss();
    },highlight);
  }
  function practice(t,standalone=false){
@@ -556,7 +560,7 @@ const Today=(()=>{
        if(!a.done)Written.submit(q,a,!!a.skip);
        const entry=el.querySelector('.writtenEntry');
        if(entry)entry.outerHTML=Written.entry(a,i,true);
-       out.innerHTML='<small class="writtenStatus" role="status">'+(a.skipped?'不会，先看参考答案':Written.summary(q,a))+'</small>'+Written.tools(q,a)+Written.reference(q,a);
+       out.innerHTML='<small class="writtenStatus" role="status">'+(a.skipped?'不会，先看参考答案':Written.summary(q,a))+'</small>'+Written.changeSummary(rec.answers[q.id]?.first,a.first)+Written.tools(q,a)+Written.reference(q,a);
        out.hidden=false;
        const commitWritten=()=>{
          if(run!==session||!panel.open||a.selfCheck==='pending')return;
@@ -586,6 +590,9 @@ const Today=(()=>{
      }
      const correct=drafts[q.id]===q.key,guess=!!drafts['@guess:'+q.id]&&drafts[q.id]!==-1;
      out.innerHTML=`<strong>${correct?(guess?'蒙对了，还需再练':'答对了'):'参考答案　'+letter(q.key)}</strong><p>${rich(q.reason)}</p><p>${rich(q.detail)}</p>${q.evidence?'<details class="retryOrigin"><summary>出处</summary><small>'+safe(q.evidence)+'</small></details>':''}${!correct||guess?Recall.recap(find(run.t.bookId),q,true):''}`;
+     const first=rec.answers[q.id]?.first?.pick;
+     const choice=n=>Number.isInteger(n)&&n>=0&&n<q.options.length?letter(n):'未选';
+     out.insertAdjacentHTML('afterbegin','<small>首答 '+choice(first)+' → 本次 '+choice(drafts[q.id])+' · 仅对照选项</small>');
      if(!correct||guess)ImportGuide.review(out,q,drafts[q.id],guess);
      out.hidden=false;el.querySelectorAll('input').forEach(x=>x.disabled=true);
      if(commit){

@@ -1,0 +1,24 @@
+.paperSession[open]{width:min(94vw,660px);height:min(88dvh,810px)}
+.paperSession .roomBody{padding:18px clamp(18px,5vw,38px) 38px}
+.paperSession .paperFocus{text-align:center;padding:10px 0 18px}
+.paperFocus .bear{position:static;display:block;width:clamp(110px,20vh,168px);height:auto;margin:auto;filter:drop-shadow(0 6px 9px #16294e16);transform:none}
+.paperFocus .bear :is(.chatArt,.plannerArt,.pawLeft,.pawRight,.voiceMouth){display:none!important}
+.paperFocus .bear .restFace,.paperFocus .bear .eyes,.paperFocus .bear .mouth{opacity:1!important;display:block!important}
+.paperSession .paperClock{display:block;margin:12px auto 0;font:500 clamp(50px,8vh,76px)/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.paperSession .paperFocus progress{width:min(240px,75%);height:6px;accent-color:var(--r-link)}
+.paperSession .roomBody .paperFocus nav{justify-content:center;margin:8px auto}
+.paperSession .paperFocus button{min-width:110px;border-radius:26px}
+.paperSession .paperForm label{display:block;margin-top:14px}
+.paperSession .paperForm textarea{min-height:110px}
+.paperSession .paperForm .roomFields{margin:0}
+.paperSession .paperAsk{display:flex;gap:8px;align-items:center;position:sticky;bottom:0;background:var(--r-bg);padding:6px 0}
+.paperSession .paperAsk button{flex:none}
+.paperSession .paperPreview{color:var(--r-sub);font-size:14px}
+.paperSession .paperChat p{white-space:pre-wrap}
+.paperSession button:disabled{opacity:.45}
+.paperSession .paperForm [hidden]{display:none}
+.paperEntry{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0}
+.paperEntry button{min-height:42px;border-radius:12px;font:inherit;padding:8px 12px;background:#446de610;color:var(--accent,#3665cf)}
+@media(max-width:600px){.paperSession[open]{width:100vw;height:100dvh}.paperSession .paperAsk input{font-size:16px}}
+
+#paperToday:empty{display:none}.paperDue{max-width:100%;min-height:44px;padding:10px 16px;border-radius:14px;background:#edf3ff;color:#285cc4;overflow-wrap:anywhere;white-space:normal}

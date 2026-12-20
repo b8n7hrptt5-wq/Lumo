@@ -265,3 +265,7 @@ body.withRail #scroll.quiz-page{bottom:var(--edge);border-radius:0 0 23px 23px}
 #sidebar .friendLink{font-size:13px;color:var(--dim);padding:6px 10px;border-radius:14px}
 #sidebar .friendLink:is(:hover,:focus-visible){color:var(--blue);background:var(--tint)}
 body:has(#scroll .conversation) .friendRow{display:none}
+#scroll .heading .lessonMedia{flex:none;display:grid;place-items:center;align-self:center;min-width:32px;min-height:32px}
+#scroll .heading .lessonMedia+.demoPick{margin-left:0}
+#scroll .heading .lessonMedia:hover{background:var(--tint);color:var(--blue)}
+@media print{.lessonMedia{display:none!important}}

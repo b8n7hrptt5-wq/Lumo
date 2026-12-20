@@ -7,6 +7,7 @@ struct ChatComposer: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
     @State private var input = ""
+    @State private var cloudScan=false
     @State private var camera = false
     @State private var voiceMode = false
     @State private var discard = false
@@ -56,7 +57,7 @@ struct ChatComposer: View {
     }
     private var field: some View {
         ZStack {
-            TextField("输入问题，或长按说话",text:$input,axis:.vertical)
+            TextField("和 Lumo 聊聊",text:$input,axis:.vertical)
                 .focused($focused).lineLimit(1...4)
                 .frame(maxWidth:.infinity,minHeight:46,maxHeight:voiceMode ? 46:nil)
                 .opacity(voiceMode ? 0:1).allowsHitTesting(!voiceMode).accessibilityHidden(voiceMode)
@@ -90,38 +91,49 @@ struct ChatComposer: View {
                 Text(ui(voice.notice)).font(.footnote).foregroundStyle(Color.muted)
             }
             HStack(spacing:5){
+                Menu{
+                    if !f.discussing{Button("拍题识别文字",systemImage:"camera"){voice.stop();focused=false;camera=true}}
+                    Button("识图与听写",systemImage:"text.viewfinder"){voice.stop();focused=false;cloudScan=true}
+                    Button("模型与声音",systemImage:"waveform"){focused=false;f.assistantSheet = .models}
+                }label:{CircleIcon(name:"plus")}.disabled(busy).accessibilityLabel("更多工具")
+                field
                 Button{
                     voice.stop()
                     voiceMode.toggle()
                     focused = !voiceMode
                     if voiceMode { voice.prepareVoice() }
                 } label:{
-                    CircleIcon(name:voiceMode ? "keyboard":"waveform.circle")
+                    CircleIcon(name:voiceMode ? "keyboard":"waveform")
                 }.disabled(busy).accessibilityLabel(LocalizedStringKey(voiceMode ? "切换打字":"切换到按住说话"))
-                field
-                if !voiceMode && !input.isEmpty {
+                if f.waiting{
+                    Button{f.stopReply();LumoTouch.emit(.select)}label:{
+                        Image(systemName:"stop.fill").frame(width:44,height:44).foregroundStyle(.white).background(Color.luma,in:Circle())
+                    }.accessibilityLabel("停止回答")
+                }else if !voiceMode && !input.isEmpty {
                     Button{voice.stop();f.send(input);input=""}label:{
                         Image(systemName:"arrow.up").font(.headline).foregroundStyle(.white)
                             .frame(width:44,height:44).background(Color.luma,in:Circle())
                     }.disabled(!canSend).opacity(canSend ? 1:0.45).accessibilityLabel("发送")
-                } else if !f.discussing {
-                    Button{voice.stop();focused=false;camera=true}label:{CircleIcon(name:"camera")}
-                        .accessibilityLabel("拍题识别文字").disabled(busy)
                 }
             }
-            .padding(7).background(.regularMaterial,in:RoundedRectangle(cornerRadius:30))
-            .overlay(RoundedRectangle(cornerRadius:30).stroke(.white).allowsHitTesting(false))
+            .padding(5).background(.regularMaterial,in:RoundedRectangle(cornerRadius:28))
+            .overlay(RoundedRectangle(cornerRadius:28).stroke(.secondary.opacity(0.16)).allowsHitTesting(false))
             .animation(reduced ? nil:.easeOut(duration:0.15),value:voiceMode)
             .animation(reduced ? nil:.easeOut(duration:0.12),value:discard)
-            .sensoryFeedback(.impact(weight:.light),trigger:voice.phase == .listening)
-            .sensoryFeedback(.selection,trigger:discard)
+            .onChange(of:voice.phase == .listening){if voice.phase == .listening{LumoTouch.emit(.send)}}
+            .onChange(of:discard){LumoTouch.emit(.select)}
         }
-        .padding(.horizontal,13).buttonStyle(.plain).foregroundStyle(Color.ink)
+        .padding(.horizontal,13).buttonStyle(.plain).foregroundStyle(.primary)
         .simultaneousGesture(DragGesture(minimumDistance:12,coordinateSpace:.global).onChanged{v in
             if focused && v.translation.height > 16 && v.translation.height > abs(v.translation.width){focused=false}
         },including:focused ? .all:.subviews)
         .onDisappear{voice.stop();focused=false}
         .onChange(of:phase){_,v in if v != .active{voice.stop()}}
+        .sheet(isPresented:$cloudScan){
+            NavigationStack{SiliconInput{result in
+                input += (input.isEmpty ? "":"\n")+result;voiceMode=false;cloudScan=false
+            }}
+        }
         .fullScreenCover(isPresented:$camera){
             PhotoQuestion{result in
                 guard !f.discussing else{return}

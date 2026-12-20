@@ -33,9 +33,13 @@ struct StudyBook:View {
                 if let n=list.searchMisses,n>0{
                     Text("有 \(n) 节未取得检索摘要，已按讲义编写。").font(.footnote).foregroundStyle(.secondary)
                 }
+                let missing=chapters.flatMap{$0.recitation ?? []}.flatMap{$0.missing ?? []}
+                if !missing.isEmpty {
+                    Text("本次可能遗漏 "+missing.prefix(6).joined(separator:"、")).font(.footnote).foregroundStyle(.secondary)
+                }
                 let skipped=chapters.flatMap{$0.recitation ?? []}.compactMap(\.skipped).reduce(0,+)
                 if skipped>0{
-                    Text("有 \(skipped) 条要点未通过核对，已略过。")
+                    Text("有 \(skipped) 条内容无法读取，已略过。")
                         .font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
                 }
                 BookScroll(chapters:chapters,title:list.title,size:pointSize*size/19,lab:$lab,error:$webError)

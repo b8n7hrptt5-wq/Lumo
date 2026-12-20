@@ -82,12 +82,34 @@ const Drawing = (() => {
     }
     return count;
   }
+  // An outline drawn across several lines must keep the original line breaks.
+  // Straight marks use InkAnchor instead, so their text is free to reflow.
+  const originalWidths=new WeakMap();
+  function fitInk(root){
+    if(!root?.querySelectorAll)return;
+    const locked=new Set();
+    for(const s of strokes||[]){
+      if(s.span)continue;
+      const b=blockFor(s.id);
+      if(!b?.matches?.('.prose')||locked.has(b)||!b.offsetWidth)continue;
+      locked.add(b);
+      const w=originalWidths.get(b)||(s.column>=120&&s.column<=2000?s.column:b.offsetWidth);
+      originalWidths.set(b,w);
+      const space=b.parentElement.clientWidth;
+      b.dataset.inkWidth='';b.style.width=w+'px';
+      b.style.zoom=String(Math.min(1,space/w)||1);
+    }
+    for(const b of root.querySelectorAll('[data-ink-width]'))if(!locked.has(b)){
+      delete b.dataset.inkWidth;b.style.removeProperty('width');b.style.removeProperty('zoom');originalWidths.delete(b);
+    }
+  }
   function paint(){
     if(repaint!=null){cancelAnimationFrame(repaint);repaint=null;}
     observer?.disconnect();measured.clear();
     globalThis.ReaderFocus?.anchorInk?.(strokes||[]);
     nib();
     const root=surface();
+    fitInk(root);
     (root?.querySelectorAll?root:document).querySelectorAll('.ink').forEach(n=>n.remove());
     for(const s of [...(strokes||[]),...lasers.keys()]){
       const b=blockFor(s.id);
@@ -304,6 +326,7 @@ const Drawing = (() => {
       const [x0,y0]=a.s.points[0], rect=a.b.getBoundingClientRect();
       const distance=Math.hypot((a.tip[0]-x0)*rect.width,(a.tip[1]-y0)*rect.height);
       if(distance<Stroke.minLength && a.travel>Stroke.jitter)return;
+      if(distance>=Stroke.minLength&&!Stroke.lineLike(a.s.points,rect.width,rect.height))return;
       a.straight=true;
       if(distance>=Stroke.minLength)snap(a);
     }
@@ -355,6 +378,7 @@ const Drawing = (() => {
       },prefs.seconds*1000);
     } else if(kind!=='erase'){
       if(active.straight&&(kind==='mark'||kind==='pencil'))globalThis.InkAnchor?.capture(active.b,s);
+      if(!s.span&&active.b.matches?.('.prose'))s.column=active.b.offsetWidth;
       checkpoint();strokes.push(s);saved();
     } else if(changed)saved();
     active=null;updateHistory();

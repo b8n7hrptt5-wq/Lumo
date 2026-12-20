@@ -21,6 +21,20 @@ const Stroke = (() => {
             rg:integer(first?first.rg:Number(layout?.readGap),0,5)};
   }
   function point(p){return Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);}
+  // A pause should only lock an already straight stroke. Reject corners and backtracking.
+  function lineLike(points,w,h){
+    if(points.length<2)return false;
+    const [x,y]=points[0],end=points.at(-1),dx=(end[0]-x)*w,dy=(end[1]-y)*h;
+    const len=Math.hypot(dx,dy);
+    if(len<minLength)return false;
+    let prev=0;
+    for(const [a,b] of points){
+      const px=(a-x)*w,py=(b-y)*h,t=(px*dx+py*dy)/len;
+      if(Math.abs(px*dy-py*dx)>len*Math.min(6,Math.max(2.5,len*.045))||t<prev-jitter)return false;
+      prev=Math.max(t,prev);
+    }
+    return true;
+  }
   function straighten(points,w,h) {
     if(!Array.isArray(points)||!point(points[0])||!point(points.at(-1)))return [];
     if(!(w>0&&h>0&&Number.isFinite(w)&&Number.isFinite(h)))return points;
@@ -46,6 +60,6 @@ const Stroke = (() => {
     }
     return false;
   }
-  return {holdMs,jitter,minLength,straighten,hit,preferences,ranges,rhythm};
+  return {holdMs,jitter,minLength,lineLike,straighten,hit,preferences,ranges,rhythm};
 })();
 if(typeof module!=='undefined')module.exports=Stroke;

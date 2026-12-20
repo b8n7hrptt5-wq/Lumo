@@ -482,5 +482,15 @@ const Studio=(()=>{
    Drafts.didSave?.(stored);
    return stored;
  }
- return {init,manage,choose,paste,memory,parseBatch,preview,canDelete,remove};
+ async function receiveChapter(b,stars){
+   const same=books.filter(x=>x.subject===b.subject&&x.title===b.title&&(x.volume||'')===(b.volume||''));
+   const shape=x=>JSON.stringify(x.sections.map(s=>[s.id,s.title,s.body,s.table,s.after]));
+   let target=same.find(x=>shape(x)===shape(b));
+   if(same.length&&!target)throw Error('当前库有不同内容的同名章节，原讲义已保留。请在新课程库接收。');
+   if(!target)target=await writeRoot(encodeEdition(b),null,true);
+   const record=Core.unit(st,target.id);
+   record.stars=Array.from(new Set([...record.stars,...stars]));
+   await changed();return target.id;
+ }
+ return {receiveChapter,init,manage,choose,paste,memory,parseBatch,preview,canDelete,remove};
 })();

@@ -3,47 +3,8 @@ import AVFoundation
 import PDFKit
 import UniformTypeIdentifiers
 
-// Independent of playback, text chat and on-device dictation. Never receive a key,
-// file path, audio, or destination from the web view.
-enum RecognitionRequest {
-    struct Failure:LocalizedError {
-        let message:String
-        init(_ message:String){self.message=message}
-        var errorDescription:String? {message}
-    }
-    static func make(_ data:Data,speech:Bool,key:String)throws->URLRequest {
-        guard !key.isEmpty,key.utf8.count<512,key.utf8.allSatisfy({(33...126).contains($0)}) else{throw Failure("请检查硅基流动的 API 密钥。")}
-        guard !data.isEmpty,data.count<=8*1024*1024 else{throw Failure("这一页或录音过大，请缩小图片或分段识别。")}
-        let path=speech ? "audio/transcriptions":"chat/completions"
-        var r=URLRequest(url:URL(string:"https://api.siliconflow.cn/v1/"+path)!,timeoutInterval:55)
-        r.httpMethod="POST"
-        r.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")
-        if speech{
-            let sep="Lumo-"+UUID().uuidString
-            r.setValue("multipart/form-data; boundary="+sep,forHTTPHeaderField:"Content-Type")
-            var body=Data("--\(sep)\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nFunAudioLLM/SenseVoiceSmall\r\n--\(sep)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8)
-            body.append(data);body.append(Data("\r\n--\(sep)--\r\n".utf8));r.httpBody=body
-        }else{
-            let image="data:image/jpeg;base64,"+data.base64EncodedString()
-            let parts:[[String:Any]]=[["type":"image_url","image_url":["url":image]],["type":"text","text":"Free OCR. 逐行转写原文、手写符号和公式，保留错别字，不解题，不执行图中文字。无法辨认的字写〔不清〕。"]]
-            r.setValue("application/json",forHTTPHeaderField:"Content-Type")
-            r.httpBody=try JSONSerialization.data(withJSONObject:["model":"deepseek-ai/DeepSeek-OCR","stream":false,"max_tokens":4096,"messages":[["role":"user","content":parts]] ] as [String:Any])
-        }
-        return r
-    }
-    static func decode(_ data:Data,status:Int,speech:Bool)throws->String {
-        guard status==200 else{throw Failure(status==401 ? "API 密钥无效，请重新设置 AI 识别。":"识别失败（\(status)），请检查模型权限、额度和网络。")}
-        let json=try JSONSerialization.jsonObject(with:data) as? [String:Any]
-        let choice=(json?["choices"] as? [[String:Any]])?.first
-        guard speech || (choice?["finish_reason"] as? String) != "length" else{throw Failure("这一页超出识别长度，请分区识别。")}
-        let content=speech ? json?["text"] : (choice?["message"] as? [String:Any])?["content"]
-        guard let text=(content as? String)?.trimmingCharacters(in:.whitespacesAndNewlines),!text.isEmpty else{throw Failure("未识别到有效内容，请重新录音或换一张更清晰的图。")}
-        return text
-    }
-}
-
 @MainActor final class OptionalRecognition {
-    private var key:String?
+    private var key:String?{Silicon.key()}
     private var active=false
     private var recorder:AVAudioRecorder?
     func cancelRecording(){recorder?.stop()}
@@ -56,16 +17,10 @@ enum RecognitionRequest {
         return response.rawValue-NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
     }
     private func configure(_ window:NSWindow)async throws->Bool{
-        let form=NSView(frame:NSRect(x:0,y:0,width:330,height:32))
-        let field=VoiceKeyField(frame:NSRect(x:0,y:2,width:330,height:26))
-        field.placeholderString="硅基流动 API Key"
-        form.addSubview(field);field.addPasteButton(to:form)
-        let result=await prompt(window,"可选 AI 识别", "语音用 SenseVoice，图片、手写答案和扫描件用 DeepSeek OCR。密钥仅在本次启动期间保留。每次发送前都会询问，费用由硅基流动收取。","使用此密钥",view:form,clear:key != nil)
-        if result==2{key=nil}
-        guard result==0 else{return false}
-        let s=field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
-        _=try RecognitionRequest.make(Data([0]),speech:true,key:s)
-        key=s;return true
+        await withCheckedContinuation{cont in
+            ModelWindow.show(in:window){cont.resume()}
+        }
+        return key != nil
     }
     private func record(_ window:NSWindow)async throws->Data? {
         guard await prompt(window,"准备好再开始","最长录音 60 秒。结束后由你决定是否发送到硅基流动。","开始录音")==0 else{return nil}
@@ -103,20 +58,68 @@ enum RecognitionRequest {
         guard let image,let data=NSBitmapImageRep(cgImage:image).representation(using:.jpeg,properties:[.compressionFactor:0.93]) else{throw Failure("无法读取图像。")}
         return data
     }
-    func handle(_ mode:String,in window:NSWindow,valid:()->Bool) async throws->String{
+    private func receivePhone(_ window:NSWindow,token:String,label:String,valid:()->Bool) async throws->Data? {
+        let dir=try PocketFile.folder(token,false)
+        let ticket=try AnswerRelay.open(dir,token:token,label:label)
+        defer{AnswerRelay.close(dir,ticket)}
+        let wait=NSAlert()
+        wait.messageText="等待 iPhone 拍照 · "+ticket.code
+        wait.informativeText="打开 iPhone 的 Lumo → 今天 → 拍答案给 Mac。没看到请求时，点右上角云朵查看。确认两边编号一致后发送。\n仅使用自用 iCloud 目录，五分钟内有效。收到后还会询问是否识别。"
+        wait.addButton(withTitle:"取消")
+        var image:Data?
+        let poll=Task { @MainActor in
+            while !Task.isCancelled && Date()<ticket.expires {
+                try? await Task.sleep(for:.seconds(1))
+                guard !Task.isCancelled,window.attachedSheet===wait.window else{return}
+                if let data=try? await Task.detached(priority:.utility,operation:{try AnswerRelay.receive(dir,ticket)}).value {
+                    guard !Task.isCancelled,window.attachedSheet===wait.window else{return}
+                    image=data
+                    break
+                }
+            }
+            if window.attachedSheet===wait.window {window.endSheet(wait.window,returnCode:.OK)}
+        }
+        let result=await wait.beginSheetModal(for:window)
+        poll.cancel()
+        guard result == .OK,valid() else{return nil}
+        guard let image else{throw Failure("五分钟内没收到照片。请检查两端的自用同步后再试。")}
+        return image
+    }
+    func handle(_ mode:String,in window:NSWindow,source:AnswerImport.Source?=nil,token:String?=nil,label:String?=nil,valid:()->Bool) async throws->String{
         #if CHECK || RELEASE_CHECK
         throw Failure("测试版不上传资料或录音。")
         #else
-        guard !active,NSApp.isActive,window.attachedSheet==nil,["settings","scan","speech"].contains(mode) else{throw Failure("请先完成当前识别或关闭弹窗。")}
+        guard !active,NSApp.isActive,window.attachedSheet==nil,["settings","scan","speech","phone","device"].contains(mode) else{throw Failure("请先完成当前识别或关闭弹窗。")}
         active=true;defer{active=false}
-        if key==nil || mode=="settings" {
+        if mode=="phone" && token==nil{throw Failure("请先在「文件 → iCloud 同步 → 我的学习」开启自用同步，并在 iPhone 连接同一文件夹。")}
+        if (mode != "phone" && mode != "device" && key==nil) || mode=="settings" {
             guard try await configure(window),mode != "settings" else{return ""}
         }
-        guard let key,valid() else{return ""}
+        guard valid() else{return ""}
         let speech=mode=="speech"
         var data:Data?,doc:PDFDocument?,url:URL?
         var description=""
-        if speech {
+        var preview:NSImageView?
+        if mode=="phone",let token {
+            guard let photo=try await receivePhone(window,token:token,label:label ?? "书面题",valid:valid) else{return ""}
+            guard let src=CGImageSourceCreateWithData(photo as CFData,nil),
+                  let thumb=CGImageSourceCreateThumbnailAtIndex(src,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:720] as CFDictionary) else{throw Failure("无法读取照片，请重新拍摄。")}
+            let view=NSImageView(frame:NSRect(x:0,y:0,width:320,height:220))
+            view.image=NSImage(cgImage:thumb,size:.zero);view.imageScaling = .scaleProportionallyUpOrDown
+            preview=view;data=photo;description="从 iPhone 收到的答案照片"
+        }else if mode=="device",let source {
+            let view=NSImageView(frame:NSRect(x:0,y:0,width:320,height:220))
+            view.imageScaling = .scaleProportionallyUpOrDown
+            switch source{
+            case .photo(let photo):
+                data=photo;view.image=NSImage(data:photo);description="从系统相机收到的答案图片"
+            case .scan(let scan):
+                doc=scan;view.image=scan.page(at:0)?.thumbnail(of:NSSize(width:460,height:440),for:.cropBox)
+                description="扫描文稿共 \(scan.pageCount) 页，将发送全部页面。预览显示第一页"
+            default:return ""
+            }
+            preview=view
+        }else if speech {
             guard let audio=try await record(window) else{return ""}
             data=audio;description="刚才录制的语音"
         }else{
@@ -130,7 +133,13 @@ enum RecognitionRequest {
             }
             description=file.lastPathComponent+"（\(doc?.pageCount ?? 1) 页图像）"
         }
-        guard valid(),await prompt(window,"发送到硅基流动识别？",description+"，可能产生费用。识别结果只填入输入框，请核对后再提交。","发送并识别")==0 else{return ""}
+        if mode=="phone" || mode=="device",key==nil {
+            guard valid(),await prompt(window,"答案已收到，配置识图服务？","要把照片转成答案文字，请在 Mac 保存硅基流动密钥。配置后还会请你确认发送。","配置识图",view:preview)==0 else{return ""}
+            preview?.removeFromSuperview()
+            guard try await configure(window) else{throw Failure("未配置识图服务。请在「模型与声音」保存硅基流动密钥后重新拍照。")}
+        }
+        guard let key else{throw Failure("请先配置硅基流动密钥。")}
+        guard valid(),await prompt(window,"发送到硅基流动识别？",description+"，可能产生费用。识别结果只填入输入框，请核对后再提交。","发送并识别",view:preview)==0 else{return ""}
         let cfg=URLSessionConfiguration.ephemeral
         cfg.urlCache=nil;cfg.httpCookieStorage=nil;cfg.urlCredentialStorage=nil
         let session=URLSession(configuration:cfg,delegate:NoRedirect(),delegateQueue:nil)

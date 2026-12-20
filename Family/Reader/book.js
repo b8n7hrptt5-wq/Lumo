@@ -29,6 +29,11 @@ function recallRow(row,n,mode){
     const lead=part('b',block);lead.className='lead';
     lead.innerHTML=recallText(title);
   }
+  if(!test && row.evidence?.startsWith('网络资料 · ')){
+    const cite=part('small',block);cite.className='webCitation';
+    cite.textContent='补充参考 · 中文维基百科 '+row.evidence.slice(7);
+    cite.style.cssText='display:block;font-size:.74em;font-weight:400;color:#526179;margin:.1em 0 .32em';
+  }
   const i=row.statement.indexOf(row.keyword);
   const before=row.statement.slice(0,i),after=row.statement.slice(i+row.keyword.length);
   const response=part('span',block);response.className='response';

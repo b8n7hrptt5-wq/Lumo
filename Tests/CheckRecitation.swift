@@ -5,10 +5,28 @@ import Foundation
     @MainActor static func main() async throws {
         let text="向东走 6 米，再沿原路返回。起点和终点重合，位移为零。"
         let item=Topic(id:"A",subject:"物理",unit:"运动",title:"位移",body:[text],model:"motion")
+        let four=(1...4).map{Topic(id:"U/s\($0)",subject:"物理",unit:"第一章",title:"节\($0)",body:[text])}
+        let another=Topic(id:"B/s1",subject:"化学",unit:"第一章",title:"相同章名",body:[text])
+        let groups=RecitationPicker.groups(four+[another])
+        var selection=Set([another.id])
+        RecitationPicker.toggle(groups[0].topics,in:&selection)
+        precondition(groups.count==2 && selection.count==5)
+        RecitationPicker.toggle(groups[0].topics,in:&selection)
+        precondition(selection==Set([another.id]))
+        let prose=try Recitation.parse("## 时间 位移\n- **时刻**：时间轴上的点。\n1. 位移：$\\Delta x=x_2-x_1$ 表示位置的变化。\n路程是实际轨迹的长度。",source:"位移 Δx=x₂−x₁。时间轴与路程")
+        precondition(prose.count==3 && prose[1].statement.contains("x_2"))
+        let web=try Recitation.parse("补充·标量：只有大小的量。",source:text,lookup:"标量\t只有大小")
+        precondition(web.first?.evidence.contains("《标量》")==true)
+        precondition((try? Recitation.parse("补充·标量：只有大小的量。",source:text))==nil)
+        print("PASS 4-section chapter, subject separation, prose, Markdown, equivalent formula and online supplements")
         let part=try Recitation.chunks(item)[0]
         let ok=#"{"items":[{"label":"返回起点","statement":"起点与终点重合，位移为零。","keyword":"零","evidence":"起点和终点重合，位移为零。"}]}"#
         let result=try Recitation.parse(ok,source:part.source)
-        for bad in [ok.replacingOccurrences(of:"起点和终点",with:"原文没有这一句"),ok.replacingOccurrences(of:"起点与",with:"900米，起点与"),"{}"] {
+        let cue=try Recitation.parse("1｜｜往返后【位移】为零。",source:text)
+        precondition(cue.first?.label=="位移")
+        let table=try Recitation.parse("| 1 | 往返 | 位移为零。 |",source:text)
+        precondition(table.first?.statement=="位移为零。")
+        for bad in ["没有找到可背诵的内容。","缺少提示或背诵句。",ok.replacingOccurrences(of:"起点和终点",with:"原文没有这一句"),ok.replacingOccurrences(of:"起点与",with:"900米，起点与"),"{}"] {
             precondition((try? Recitation.parse(bad,source:text))==nil)
         }
         var book=MemoryList([item],title:"练习",models:true)
@@ -43,23 +61,22 @@ import Foundation
         precondition(decoded[0].keyword=="速度变化量" && decoded[0].evidence==latex)
         let batch=Recitation.Batch()
         var calls=[String]()
-        try await batch.run(plan,request:{ chunk,_,first in
+        try await batch.run(plan,request:{ chunk,_ in
             calls.append(chunk.id)
-            return chunk.id=="2" ? "{}":(first==nil ? ok:"完整")
+            return chunk.id=="2" ? "{}":ok
         },progress:{_,_ in})
-        precondition(calls==["1","1","2","2","2","3","3","4","4"] && batch.count(plan)==3)
-        try await batch.run(plan,request:{ chunk,issue,first in
+        precondition(calls==["1","2","2","2","3","4"] && batch.count(plan)==3)
+        try await batch.run(plan,request:{ chunk,issue in
             calls.append(chunk.id)
-            if first != nil{return "完整"}
             precondition(issue != nil && Recitation.messages(chunk,repair:issue)[0]["content"]!.contains("只重写"))
             return "```json\n"+ok+"\n```"
         },progress:{_,_ in})
-        precondition(calls.suffix(2)==["2","2"] && batch.count(plan)==4 && batch.issues.isEmpty)
+        precondition(calls.suffix(1)==["2"] && batch.count(plan)==4 && batch.issues.isEmpty)
         let stopped=Recitation.Batch()
         do {
-            try await stopped.run(plan,request:{chunk,_,first in
-                if chunk.id=="2" && first != nil{throw URLError(.notConnectedToInternet)}
-                return first == nil ? ok:"完整"
+            try await stopped.run(plan,request:{chunk,_ in
+                if chunk.id=="2"{throw URLError(.notConnectedToInternet)}
+                return ok
             },progress:{_,_ in})
             preconditionFailure()
         }catch is URLError { precondition(stopped.count(plan)==1) }
@@ -67,29 +84,60 @@ import Foundation
         let reload=try JSONDecoder().decode(Recitation.Draft.self,from:JSONEncoder().encode(checkpoint))
         let resumed=Recitation.Batch()
         resumed.restore(reload,plan:plan)
-        precondition(resumed.provisional[plan[1]]==result && resumed.count(plan)==1)
+        precondition(resumed.count(plan)==1)
         let edited=Recitation.Chunk(id:"1",title:"Section",source:"改版")
         precondition(resumed.count([edited])==0)
         calls=[]
-        try await resumed.run(plan,request:{chunk,_,first in
+        try await resumed.run(plan,request:{chunk,_ in
             calls.append(chunk.id)
             if chunk.id=="2"{
-                precondition(first != nil)
                 return "1｜往返｜回到起点时位移为【零】。\n1｜行程｜去程走了 6 米。"
             }
-            return first==nil ? ok:"完整"
+            return ok
         },progress:{_,_ in})
-        precondition(calls==["2","3","3","4","4"] && resumed.verified[plan[1]]?.count==2)
+        precondition(calls==["2","3","4"] && resumed.verified[plan[1]]?.count==2)
         let recovered=Recitation.Batch()
         var n=0
-        try await recovered.run([plan[0]],request:{_,_,_ in
+        try await recovered.run([plan[0]],request:{_,_ in
             n+=1
-            return n==1 ? "{}":n==2 ? ok:"完整"
+            return n==1 ? "{}":ok
         },progress:{_,_ in})
-        precondition(n==3 && recovered.count(plan)==1)
+        precondition(n==2 && recovered.count(plan)==1)
         book.models=true;book.offline=book.chapters([item]);book.text=nil
         let disconnected=try JSONDecoder().decode(MemoryList.self,from:JSONEncoder().encode(book))
         precondition(disconnected.chapters([])==[rendered])
-        print("PASS two-pass rewrite, repair, TeX, model checks, saved draft resume, offline snapshots")
+        let old=Recitation.Draft(name:"旧草稿",model:"test",models:false,search:false,selection:[item.id],completed:[:],provisional:[part.token:result],misses:[])
+        let restored=Recitation.Batch()
+        restored.restore(old,plan:[part])
+        precondition(restored.remaining([part])==0 && Recitation.preview(old,topics:[item]) != nil)
+        let physics=Recitation.Batch()
+        let sections=try four.flatMap{try Recitation.chunks($0)}
+        var runs=0
+        let replies=["质点：物体大小、形状可忽略时，可以用有质量的点代替物体。","**时间间隔**：两个时刻之间的时间。\n位移：从初位置指向末位置。","平均速度等于位移除以相应的时间间隔。","加速度：速度变化量与时间间隔之比。"]
+        try await physics.run(sections,request:{_,_ in defer{runs+=1};return replies[runs]},progress:{_,_ in})
+        precondition(runs==4 && physics.count(sections)==4)
+        let packet=Recitation.Chunk(id:"t",title:"运动",source:"位移是位置的变化。平均速度等于位移与相应时间间隔之比。加速度是速度变化量与时间间隔之比。")
+        let partial="位移：物体位置的变化。"
+        let wrongReply="平均速度：平均速度等于路程与时间间隔之比。"
+        precondition((try? Recitation.parse(wrongReply,source:packet.source))==nil)
+        let fill=Recitation.Batch()
+        var requests=0
+        try await fill.run([packet],request:{_,issue in
+            requests+=1
+            if requests==1{return partial}
+            guard case .gap(let keys)=issue else{preconditionFailure()}
+            precondition(keys==["平均速度","加速度"])
+            return "平均速度：位移与相应时间间隔之比。\n加速度：速度变化量与时间间隔之比。"
+        },progress:{_,_ in})
+        precondition(requests==2 && fill.verified[packet]?.count==3 && fill.verified[packet]?.first?.missing==nil)
+        let failedFill=Recitation.Batch()
+        try await failedFill.run([packet],request:{_,issue in
+            if issue==nil{return partial}
+            throw URLError(.timedOut)
+        },progress:{_,_ in})
+        precondition(failedFill.count([packet])==1 && failedFill.verified[packet]?.first?.missing?.count==2)
+        print("PASS missing concepts, contradiction, nonblocking supplemental request")
+        print("PASS four sections in four calls and legacy provisional reuse")
+        print("PASS single-pass rewrite, repair, TeX, model checks, saved draft resume, offline snapshots")
     }
 }

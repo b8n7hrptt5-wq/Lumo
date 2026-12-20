@@ -1,0 +1,57 @@
+const {test}=require('node:test'),a=require('node:assert/strict');
+const S=require('../Web/schedule.js');
+require('../Web/practice-room.js');
+require('../Web/study-exchange.js');
+const start='2026-12-21',id='a'.repeat(24),subject='书法',name='临帖 · 楷书';
+const plan={id,subject,name,days:3,minutes:25,start},log={id:'b'.repeat(24),subject,name,plan:id,day:start,seconds:750,note:'第 32 页'};
+const state=(patch={},logs=[])=>({plans:[{...plan,...patch}],logs});
+test('自由科目，单次、按周和指定任务名称',()=>{
+ const ask=q=>S.parseCommand(q,[],start)?.paper;
+ a.deepEqual(ask('添加实体书计划，科目是地理，任务是看地图，每周两天，每次25分钟'),{name:'看地图',subject:'地理',start,once:false,days:2,minutes:25});
+ a.deepEqual(ask('帮我加一个数学，用实体书，每周学三天，每次二十分钟'),{name:'数学',start,once:false,days:3,minutes:20});
+ a.equal(ask('实体书“British Literature”，每周3天，每次30分钟').name,'British Literature');
+ a.equal(ask('明天加一个素描，只排课，半小时').start,S.add(start,1));
+ a.equal(ask('今天加一个物理，实体书，30分钟').once,true);
+ a.equal(ask('不要添加实体书，每周3天'),undefined);
+});
+test('没有电子课程也能排，避开固定安排、上限与已用时间',()=>{
+ const row={id:'f'.repeat(24),title:'上课',at:'10:00',day:start,minutes:40};
+ const model=S.project([],start,60,0,{},new Date(),[row],state());
+ a.equal(model.calendar.get(start).length,1);
+ const dates=Object.keys(S.paperDays(state(),start,60,{},[row],0,1).days);
+ a.equal(dates.length,3);a.ok(!dates.includes(start));
+ const full=S.paperDays(state({days:7}),start,60,{[S.add(start,1)]:0},[row],0,2);
+ a.equal(full.missed[0].count,2);a.equal(Object.keys(full.days).length,12);
+ a.equal(S.paperDays(state({once:true}),start,60,{},[],42).missed[0].count,1);
+ a.equal(Object.keys(S.paperDays(state({once:true}),start,60).days).length,1);
+ a.equal(S.paperDays(state({skip:[start]}),start,60).days[start],undefined);
+ a.deepEqual(S.paperDays(state({paused:true}),start,60).days,{});
+});
+test('记录占一次，计时不重复排，删计划保留页码',()=>{
+ const data=state({},[log]),p=S.paperDays(data,start,60,{},[],0,1);
+ a.equal(Object.keys(p.days).length,3);a.equal(p.days[start][0].minutes,13);
+ const active={plan:id,day:start,elapsed:2,goal:1500,since:1000};
+ a.equal(S.paperSeconds(active,5000),6);a.equal(S.paperSeconds(active,9999999),1500);
+ a.equal(S.paperDays({...state(),active},start,60).days[start].length,1);
+ a.equal(S.paperState(JSON.stringify({plans:[],logs:[log]})).logs[0].note,log.note);
+ for(const patch of [{minutes:0},{minutes:481},{days:8},{start:'2026-02-31'},{name:' '}])a.throws(()=>S.paperState(state(patch)));
+});
+test('接力只带交卷，保留草稿，已删除不因旧文件或恢复而重现',()=>{
+ const E=StudyExchange,empty=()=>PracticeRoom.parse('');
+ const q={stem:'测试',options:['甲','乙'],key:0,title:'小节',subject,unit:'单元',source:'测试',detail:'',verified:true};
+ const row={id:'a'.repeat(32),title:'测试',status:'done',started:1,finished:2,minutes:30,answers:[0],issues:[],flags:[],items:[q],left:0,end:2};
+ const draft={...row,id:'b'.repeat(32),status:'paused'};
+ const original={...empty(),attempts:[row,draft],privatePreferences:'secret'};
+ const packed=E.pack('papers',original,[]);a.ok(!packed.includes('secret'));a.ok(!packed.includes(draft.id));
+ const target={...empty(),attempts:[draft]},preview=E.preview(packed,target,[],[]);
+ a.equal(target.attempts.length,1);a.equal(preview.add[0].items[0].verified,false);
+ E.apply(target,preview);a.equal(target.attempts.length,2);
+ const erase=E.pack('papers',{...empty(),erased:[row.id,draft.id]},[]);
+ E.apply(target,E.preview(erase,target,[],[]));a.deepEqual(target.attempts,[draft]);
+ a.equal(E.preview(packed,target,[],[]).add.length,0);
+ a.deepEqual(JSON.parse(E.restore(JSON.stringify(target),JSON.stringify(original))).attempts,[draft]);
+ a.throws(()=>E.preview('not JSON',target,[],[]));
+ const dates=E.pack('dates',empty(),[{name:subject,exam:start+'T09:35'}]);
+ a.equal(E.preview(dates,target,[],[{name:subject}]).changes[0].next.exam,start+'T09:35');
+ a.throws(()=>E.pack('dates',empty(),[{name:subject,exam:start+'T25:00'}]));
+});

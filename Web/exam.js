@@ -76,7 +76,7 @@ const Exam=(()=>{
     return {...p,pages,answerPages,questions,id:file.id,split};
   }
   function start(p,now){
-    return {paper:p.id,title:p.title,subject:p.subject,started:now,deadline:now+p.minutes*60000,
+    return {attemptID:globalThis.crypto?.randomUUID?.(),paper:p.id,title:p.title,subject:p.subject,started:now,deadline:now+p.minutes*60000,
       interrupted:false,status:'running',position:0,answers:{},flags:{},assessed:{}};
   }
   function remaining(a,now){
@@ -405,6 +405,7 @@ const Exam=(()=>{
         attempt=records.attempts[requested.review];
         if(!attempt||attempt.status!=='submitted'){attempt=null;return list();}
         selected=papers.get(paperKey(attempt.paper));
+        if(requested.erase)return askErase();
         if(!selected)return unavailable();
         if(requested.due)return startDrill(true);
         return result();
@@ -461,7 +462,7 @@ const Exam=(()=>{
     const rows=()=>{
       const result=filterPapers(items,history,examSubject,examQuery);
       examSubject=result.subject;
-      const available=result.items.map(p=>{
+      const available=result.items.filter(p=>!byPaper.get(p.id)?.some(a=>a.status==='paused')).map(p=>{
         const past=byPaper.get(p.id)||[],later=deferred.has(p.id);
         const parked=past.find(a=>a.status==='paused');
         const status=parked?'继续 · '+clock(parked.left):later?'稍后做':past.some(a=>hasResponse(p,a))?'已做过':past.length?'交过空卷':'未做';
@@ -472,10 +473,11 @@ const Exam=(()=>{
       const previous=result.history.filter(({a})=>a.status==='submitted').map(({a,i})=>'<button class="examItem" data-exam="history:'+i+'"><span>'+esc(a.title)+
         '<small>'+esc(date(a.started)+flags(a)+(a.timeout?' · 到时交卷':'')+(hasResponse(papers.get(paperKey(a.paper)),a)?'':' · 未作答'))+'</small></span><small>查看 ›</small></button>').join('');
       const ongoing=result.history.filter(({a})=>a.status==='paused');
-      const saved=ongoing.map(({a,i})=>'<button class="examItem" data-exam="draft:'+i+'"><span>'+esc(a.subject)+'　'+esc(a.title)+
-        '<small>剩余 '+clock(a.left)+' · '+(papers.has(paperKey(a.paper))?'已暂停':'需找回原卷')+'</small></span><small>继续 ›</small></button>').join('');
+      const saved=ongoing.map(({a,i})=>'<div class="examPick"><button class="examItem" data-exam="draft:'+i+'"><span>'+esc(a.subject)+'　'+esc(a.title)+
+        '<small>剩余 '+clock(a.left)+' · '+(papers.has(paperKey(a.paper))?'已暂停':'需找回原卷')+'</small></span><small>继续 ›</small></button>'+
+        (papers.has(paperKey(a.paper))?button('preview:'+paperKey(a.paper),'预览','link previewLink'):'')+'</div>').join('');
       const count=result.items.length+' 份试卷 · '+ongoing.length+' 份未完成';
-      return '<p class="dim" role="status" id="examMatches">'+count+'</p>'+(saved?'<h2>继续作答</h2>'+saved+'<h2>全部试卷</h2>':'')+(available||'<p class="dim">'+(items.length?'没有符合条件的试卷。':'还没有可用的整卷。可选 Word、图片、Markdown、PDF 或文本，由 AI 整理题目和选项。已有试卷文件也能直接导入。')+'</p>')+
+      return '<p class="dim" role="status" id="examMatches">'+count+'</p>'+(saved?'<h2>继续作答</h2>'+saved+'<h2>其他试卷</h2>':'')+(available||(saved?'':'<p class="dim">'+(items.length?'没有符合条件的试卷。':'还没有可用的整卷。可选 Word、图片、Markdown、PDF 或文本，由 AI 整理题目和选项。已有试卷文件也能直接导入。')+'</p>'))+
         (previous?'<h2>作答记录</h2>'+previous:'');
     };
     const {subjects,subject}=filterPapers(items,history,examSubject,'');
@@ -483,12 +485,15 @@ const Exam=(()=>{
       subjects.map((s,i)=>'<option translate="no" value="'+i+'" '+(s===subject?'selected':'')+'>'+esc(s)+'</option>').join('')+
       '</select></label><input type="search" id="paperSearch" aria-label="搜索试卷" placeholder="搜索标题、年份或出处" value="'+esc(examQuery)+'">'+
       '<button class="link" type="button" id="clearPaperFilters">重置</button></div>';
-    screen('list',button('back','返回学习','link')+'<strong>整卷模考</strong>'+button('import','导入试卷','link'),
-      '<section class="examIntro"><h1>选择试卷</h1><p class="dim">预览不计时。暂停后可以换卷，答案和剩余时间会分别保留。</p>'+
+    screen('list',button('back','返回学习','link')+'<strong>试卷中心</strong>'+button('import','导入试卷','link'),
+      '<section class="examIntro"><h1>选择试卷</h1><button type="button" id="newPaper" class="primary">生成试卷</button> <button type="button" id="roomPapers" class="link">专题卷记录</button><p class="dim">预览不计时。暂停后可以换卷，答案和剩余时间会分别保留。</p>'+
       controls+'<div id="examResults">'+rows()+'</div>'+
       warnings.map(w=>'<p class="dim">'+esc(w)+'</p>').join('')+'</section>');
     const picker=body.querySelector('#paperSubject'),search=body.querySelector('#paperSearch');
     if(!picker||!search)return;
+    const room=body.querySelector('#roomPapers');
+    if(room)room.onclick=()=>StudyDesk.room();
+    body.querySelector('#newPaper').onclick=()=>StudyDesk.room('build');
     const render=()=>{body.querySelector('#examResults').innerHTML=rows();};
     picker.onchange=()=>{examSubject=picker.value===''?'':subjects[Number(picker.value)];render();};
     search.oninput=()=>{examQuery=search.value;render();};
@@ -521,9 +526,9 @@ const Exam=(()=>{
     screen('missing','<strong>找不到原卷</strong>'+(a?.status==='running'?'<time id="examClock" role="timer"></time>':'')+button('import','重新导入','link'),
       '<section class="examIntro"><h1>作答记录仍在</h1><p>请重新导入原来的试卷文件。不同版本的题目不会共用答案。</p>'+
       (a?'<p>考试'+(a.status==='paused'?'已暂停':'仍在计时')+'。找回原卷后可以继续作答。</p>'+
-        '<div class="examActions">'+(a.status==='paused'?button('list','试卷列表')+button('back','返回学习'):button('pause','暂停并返回学习','primary'))+'</div>'+
+        '<div class="examActions">'+(a.status==='paused'?button('list','试卷列表')+button('abandon','放弃本次作答','link')+button('back','返回学习'):button('pause','暂停并返回学习','primary'))+'</div>'+
         '<details class="examMissingEnd"><summary>结束这次考试</summary><p>当前无法检查漏答和标疑。确认交卷后不能继续作答，找回原卷后可查看结果。</p>'+
-        button('missingSubmit','确认交卷并保留作答','link')+'</details>':button('list','返回试卷列表','link'))+'</section>');
+        button('missingSubmit','确认交卷并保留作答','link')+'</details>':button('list','返回试卷列表','link')+(attempt?.status==='submitted'?button('erase','删除本次记录','link dangerLink'):''))+'</section>');
     if(a?.status==='running'){ticker=setInterval(tick,500);tick();}
   }
   function picture(p,label){
@@ -705,8 +710,10 @@ const Exam=(()=>{
     const root=body.querySelector('#examQ'+i),area=body.querySelector('[data-try="'+i+'"]');
     root.querySelectorAll('input').forEach(el=>el.disabled=true);
     const textKey=(Array.isArray(q.key)?q.key:[q.key]).map(letter).join('、');
+    const describe=v=>answered(q,v)?(Array.isArray(v)?v:[v]).map(letter).join('、'):'未选';
+    const difference='<small>原卷 '+describe(attempt.answers[q.id])+' → 本次 '+describe(entry.value)+' · 仅对照选项</small>';
     const title=item.correct?(item.guess?'蒙对了，明天再试':'本次答对'):'再看一下这题';
-    area.innerHTML='<div class="examFeedback" tabindex="-1"><strong>'+title+'　·　参考答案 '+textKey+'</strong>'+
+    area.innerHTML='<div class="examFeedback" tabindex="-1"><strong>'+title+'　·　参考答案 '+textKey+'</strong>'+difference+
       (text(q.explanation)?'<p class="examText">'+typeset(q.explanation)+'</p>':'')+
       '<small>'+esc(q.evidence)+'</small><small>'+(item.done?'本轮复习结束。做过同一道题不计独立掌握。':'下次复习　'+esc(item.next))+'</small></div>';
     area.firstElementChild.focus({preventScroll:true});
@@ -787,7 +794,7 @@ const Exam=(()=>{
     bar.querySelector('#examCount').textContent='已答 '+done+' / '+selected.questions.length;
   }
   function paper(index){
-    screen('writing',clockBar()+button('pause','暂停')+button('switch','换卷','link')+button('leave','暂停并离开','link')+button('check','交卷前检查','primary'),content(false));
+    screen('writing',clockBar()+button('pause','暂停或放弃')+button('switch','换卷','link')+button('leave','暂停并离开','link')+button('check','交卷前检查','primary'),content(false));
     restore();
     if(index!=null){
       jumpSheet(Number(index));
@@ -800,7 +807,7 @@ const Exam=(()=>{
     clearInterval(ticker);
     screen('paused',button('switch','试卷列表','link')+'<strong>'+esc(selected.subject)+' · 已暂停</strong>',
       '<section class="examIntro"><h1>'+esc(selected.title)+'</h1><p>还剩 '+clock(attempt.left)+'　·　已答 '+(selected.questions.length-checkList(selected,attempt).missing.length)+' / '+selected.questions.length+'</p><p class="dim">本次已标记中断。换卷后，从「整卷模考」的「继续作答」找回这份卷子。</p>'+
-      '<div class="examActions">'+button('back','返回学习','link')+button('preview:'+selected.id,'预览试卷','link')+button('resume','继续考试','primary')+'</div></section>');
+      '<div class="examActions">'+button('back','返回学习','link')+button('abandon','放弃本次作答','link')+button('preview:'+selected.id,'预览试卷','link')+button('resume','继续考试','primary')+'</div></section>');
   }
   function answer(e){
     if(view==='drill')return savePick(e.target);
@@ -891,6 +898,15 @@ const Exam=(()=>{
     const known=hasGrade?'已得 '+earned+' 分'+(hasSelf?'（含自评 '+self+' 分）':''):'尚无已核分';
     return known+(pending?' · 待评 '+pending+' 分':'')+(unknown?' · '+unknown+' 题分值待核':'');
   }
+  function askErase(){
+    if(attempt?.status!=='submitted'||!state().attempts.includes(attempt))return;
+    canGrade=!!selected&&scorable(selected);
+    screen('erase','<strong>删除交卷记录</strong>',
+      '<section class="examIntro"><h1>删除这一次交卷？</h1><p>'+esc(attempt.title)+'</p><p>'+
+      esc(new Date(attempt.ended||attempt.started).toLocaleString('zh-CN')+(selected?' · '+scoreLine():''))+
+      '</p><p class="dim">会删除这次的作答、成绩和随附的重练记录。原卷、其他交卷、暂停的草稿和独立收藏都会保留。</p>'+
+      '<div class="examActions">'+button('keepAttempt','保留记录')+button('eraseAttempt','确认删除','link dangerLink')+'</div></section>');
+  }
   function result(){
     clearInterval(ticker);scale=100;contrast=false;session=null;category='all';canGrade=scorable(selected);
     if(linkDrill(selected,attempt))persist();
@@ -898,7 +914,7 @@ const Exam=(()=>{
       '<div class="examResultTitle"><details class="examOrigin"><summary>'+esc(selected.subject)+' · 试卷信息</summary><div><h2>'+esc(selected.title)+'</h2><small>'+
       esc(date(attempt.started)+flags(attempt)+(attempt.timeout?' · 到时交卷':' · 已交卷'))+'</small><p>'+esc(selected.source)+'</p>'+
       (!canGrade?'<p>本卷缺少可靠的评分依据。资料标注只供核对，展开各题可查看出处。</p>':'')+'</div></details>'+
-      (!canGrade?'<small class="examNote">资料标注仅供核对</small>':'')+filterBar()+
+      (!canGrade?'<small class="examNote">资料标注仅供核对</small>':'') +button('erase','删除本次记录','link dangerLink')+filterBar()+
       (attempt.paper===oldIT&&selected.id===revisedIT?revisionNote:'')+'</div>'+content(true));
     adjust();
   }
@@ -1168,6 +1184,49 @@ const Exam=(()=>{
     }
     if(view==='batch'&&name==='list')discardBatch();
     if(name==='back')return close();
+    if(name==='erase'&&['missing','result'].includes(view))return askErase();
+    if(view==='erase'){
+      if(name==='keepAttempt')return list();
+      const owner=attempt,index=store.attempts.indexOf(owner);
+      if(name!=='eraseAttempt'||index<0||owner.status!=='submitted'||importing)return;
+      importing=true;
+      try{
+        const previous=store.erased;
+        const key=owner.attemptID||[owner.paper,owner.started,owner.ended??0].join(':');
+        store.attempts.splice(index,1);
+        store.erased=[...new Set([...(previous||[]),key])];
+        let saved=false;
+        try{saved=await persist()}finally{
+          if(!saved){
+            if(previous===undefined)delete store.erased;else store.erased=previous;
+            store.attempts.splice(index,0,owner);notice('未能保存，已保留这次交卷。');
+          }
+        }
+        if(saved){attempt=null;list();notice('已删除这次交卷记录，原卷仍可使用。');}
+      }finally{importing=false;}
+      return;
+    }
+    if(name==='abandon'&&['paused','missing'].includes(view)&&attempt?.status==='paused'){
+      return screen('discard','<strong>已暂停</strong>',
+        '<section class="examIntro"><h1>放弃本次作答？</h1><p>只清除这次的答案和计时，不交卷、不计分。试卷和往次成绩都会保留。</p>'+
+        '<div class="examActions">'+button('cancelDiscard','保留作答')+button('confirmDiscard','确认放弃','link')+'</div></section>');
+    }
+    if(view==='discard'&&attempt?.status==='paused'){
+      if(name==='cancelDiscard')return selected?paused():unavailable();
+      const owner=attempt,index=store.attempts.indexOf(owner);
+      if(name!=='confirmDiscard'||index<0)return;
+      importing=true;
+      try{
+        store.attempts.splice(index,1);
+        if(await persist()){list();notice('已放弃本次作答。');}
+        else{
+          store.attempts.splice(index,0,owner);
+          selected?paused():unavailable();
+          notice('未能保存更改，已保留本次作答。');
+        }
+      }finally{importing=false;}
+      return;
+    }
     if(name==='missingSubmit'&&view==='missing'&&attempt&&attempt.status!=='submitted'){
       if(attempt.status==='paused')resume(attempt,now);
       submit(attempt,now);clearInterval(ticker);persist();attempt=null;return list();

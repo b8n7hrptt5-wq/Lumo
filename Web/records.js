@@ -167,8 +167,16 @@ const Records=(()=>{
  }
  function track(s,more){
    const sections=[...s.sections.values()].sort((a,b)=>b.weak.length-a.weak.length||b.improved.length-a.improved.length);
-   return '<details class="recordSubject"><summary><span>'+safe(s.name)+'</span>'+
-     '<span>'+s.done+' / '+s.units.length+' 单元</span><span>'+accuracy(s)+'</span></summary>'+
+   const pct=Math.round(100*s.done/s.units.length);
+   const active=s.units.find(x=>x.b.id===globalThis.studyResume?.(s.name))||s.units.find(x=>!x.done)||s.units.at(-1);
+   const b=active.b,loc=typeof st==='undefined'?null:st.units?.[b.id]?.positions?.book;
+   const chapter=b.sections.find(x=>x.id===loc?.section);
+   return '<section class="progressTile"><div class="progressTop"><b>'+safe(s.name)+'</b><span>'+pct+'%</span></div>'+
+     '<div class="progressCount"><strong>'+s.done+'</strong> / '+s.units.length+' 单元</div>'+
+     '<p class="progressChapter">'+safe(b.title+(chapter?' · '+chapter.title:''))+'</p>'+
+     '<div class="progressLinks">'+act('switch:'+b.id,s.done===s.units.length?'回看':'继续学习','link')+
+     '<details class="recordSubject"><summary>详情</summary>'+
+     (s.total?'<small>'+accuracy(s)+'</small>':'')+
      (s.total||s.written.total?'<div class="evidence">'+
        (s.total?'<small>选择题首答独立答对率 '+(100*s.clean/s.total).toFixed(1)+'%'+
        (s.retried?'　·　首次未独立做对的题，最近重练独立答对 '+ratio(s.recovered,s.retried):'')+
@@ -178,7 +186,7 @@ const Records=(()=>{
        more(sections,g=>topic(g,more),'小节')+'</div>':'')+
      (s.pending||s.unknown?'<small>另有 '+s.pending+' 题待核，'+s.unknown+' 题首答记录不完整，均未判分。</small>':'')+
      '<details class="recordUnits"><summary>查看全部单元</summary>'+
-     more(s.units,u=>row('switch:'+u.b.id,u.b.title,(u.done?'已完成':'未完成')+(u.b.questions.length?' · '+accuracy(u)+(u.total&&u.written.total?' · 书面题 '+u.written.total+' 道':''):' · 无单元练习')),'单元')+'</details></details>';
+     more(s.units,u=>row('switch:'+u.b.id,u.b.title,(u.done?'已完成':'未完成')+(u.b.questions.length?' · '+accuracy(u)+(u.total&&u.written.total?' · 书面题 '+u.written.total+' 道':''):' · 无单元练习')),'单元')+'</details></details></div></section>';
  }
  function bars(week,selected){
    const max=Math.max(1,...week.map(d=>d.active||0));
@@ -205,7 +213,7 @@ const Records=(()=>{
    const active=sum(week,'active'),paired=sum(week,'paired'),stay=sum(week,'stay');
    const total=sum(history,'active'),done=subjects.reduce((a,s)=>a+s.done,0),units=subjects.reduce((a,s)=>a+s.units.length,0);
    const old=history.some(d=>d.active===null||d.stay===null||d.paired<d.active);
-   return '<h2>学习记录</h2><div class="recordPage">'+
+   return '<h2>学习进度</h2><div class="recordPage">'+
      '<section aria-label="近七日学习趋势"><div class="recordLead"><div><small>近七日有效学习</small><strong>'+duration(active)+'</strong></div>'+
      '<div><small>'+(paired!==active?'已记录停留':'页面停留')+'</small><strong>'+duration(stay)+'</strong></div></div>'+
      (stay!==null&&paired!==active?'<small>停留只覆盖其中 '+duration(paired)+' 的学习时段。</small>':'')+
@@ -215,13 +223,13 @@ const Records=(()=>{
      '<details class="recordNote"><summary>时间是怎么算的？</summary><small>有效学习按读书、练习和复习时运行的计时器统计，无法判断注意力。停留另计当天已开始学习后，页面在前台暂停的时间。切走最多续计 5 秒，菜单、模考和休眠不计。'+
      (old?'旧版缺失的计时和暂停记录无法补算。':'')+'</small></details>'+
      (m.mastery&&masteryAPI()?masteryAPI().render(m.mastery,more):'')+
-     '<h3>当前课程</h3>'+(units?'<p>完成 '+ratio(done,units)+' 个单元'+(all.total?'　·　选择题首次独立答对 '+ratio(all.clean,all.total):'')+'</p>':'')+
+     '<div data-record-start></div>'+(units?'<p>完成 '+ratio(done,units)+' 个单元'+(all.total?'　·　选择题首次独立答对 '+ratio(all.clean,all.total):'')+'</p>':'')+
      (all.written.total?'<p>'+writtenLine(all)+'</p><small>书面题按核对结果单列，不计入选择题正确率或掌握情况。</small>':'')+
      (all.retried?'<p>首次没独立做对的选择题里，有 '+all.retried+' 题重练过，最近一次独立答对 '+all.recovered+' 题。</p>':'')+
      (all.again?'<p>还有 '+all.again+' 题首次独立答对，跨日重练时没再独立做对。</p>':'')+
      (all.total>all.clean||all.again||all.written.total>all.written.right||all.pending?
        act('review','查看错因与重练记录','link recordReview'):'')+
-     (units?'<small>展开科目查看易错小节、重练和单元进度。</small>'+subjects.map(s=>track(s,more)).join(''):
+     (units?'<div class="progressTiles">'+subjects.map(s=>track(s,more)).join('')+'</div>':
        '<p>当前目录没有单元。</p>'+act('studio','添加或恢复课程','link'))+
      '<details class="recordNote"><summary>哪些题算独立答对？</summary><small>只看当前目录的单元选择题。第一次提交就答对、未看答案、没标蒙才算。选「不会」也算一次首答。待核和首答不完整的题不判分。重练按每题最近一次有完整记录的结果统计，当天先错或蒙过再答对不算独立。重练不会改写首答，也不代表已掌握。'+
      (all.undated?'有 '+all.undated+' 道首答缺少可用日期，只计入累计结果。':'')+'整卷模考另计。</small></details>'+
@@ -236,7 +244,7 @@ const Records=(()=>{
    show(render(model,pages));panel.classList.add('records');
    const body=panel.querySelector('.recordPage');
    const switches=document.createElement('nav');switches.className='recordTabs';switches.setAttribute('aria-label','记录范围');
-   const areas=[['近七日',body.firstElementChild],['各科进度',body.querySelector('h3:not(.mastery h3)')],['考点',body.querySelector('.mastery')],['历史',body.querySelector('.recordArchive')]].filter(([,node])=>node);
+   const areas=[['近七日',body.firstElementChild],['各科进度',body.querySelector('[data-record-start]')],['考点',body.querySelector('.mastery')],['历史',body.querySelector('.recordArchive')]].filter(([,node])=>node);
    if(typeof ClassReport!=='undefined'){
      const letter=document.createElement('section');letter.className='classLetter';
      body.prepend(letter);areas.unshift(['课后小结',letter]);
@@ -255,14 +263,16 @@ const Records=(()=>{
        section.hidden=index!==tab||section.classList.contains('foot');
        if(tab===index&&section.classList.contains('recordArchive'))section.open=true;
      }
-     [...switches.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)));
+     [...switches.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(index===order[i])));
      body.scrollTop=0;
    };
-   areas.forEach(([title],i)=>{
+   const progressIndex=areas.findIndex(([title])=>title==='各科进度');
+   const order=areas.map((_,i)=>i).sort((a,b)=>Number(b===progressIndex)-Number(a===progressIndex));
+   order.forEach(i=>{const title=areas[i][0];
      const button=document.createElement('button');button.textContent=title;
      button.onclick=()=>select(i);switches.append(button);
    });
-   body.before(switches);select(0);
+   body.before(switches);select(Math.max(0,progressIndex));
    panel.querySelector('.recordPage').onclick=e=>{
      const trigger=e.target.closest('[data-record-more]');
      if(!trigger)return;

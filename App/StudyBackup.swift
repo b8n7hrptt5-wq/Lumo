@@ -130,12 +130,12 @@ struct SnapshotStore:Sendable {
               let units=p["units"] as? [String:[String:Any]] else {throw SnapshotError.damage}
         // The app's API authorizations, credentials, transcripts and system settings live outside this schema.
         let allowed:Set<String>=["version","route","current","resume","day","days","units","zoom","readingPrefs","penPrefs","face","sound","tip",
-            "plan","previousPlan","planSettings","extraDay","earlyEnd","lastReplan","recallDrafts","exams","outfit","shelf","_builtInV1"]
-        p=p.filter{allowed.contains($0.key)}
+            "calendarView","autoDeck","resumeBySubject","graphLinks","studyLimits","plan","previousPlan","planSettings","extraDay","earlyEnd","lastReplan","recallDrafts","exams","outfit","shelf","_builtInV1"]
+        p=p.filter{allowed.contains($0.key) || (local && ["practiceRoom","fixedStudy","studyDeck","doubts","paperStudy"].contains($0.key))}
         var fields:Set<String>=["route","positions","answers","reviews","stars","models","ink","completed","seconds","returning","webPractice","marks","revision"]
         // A chosen folder can be synced by iCloud even if its URL looks local.
         // Only the app's private rollback copy may contain tutor summaries.
-        if local {fields.insert("notes")}
+        if local {fields.formUnion(["notes","studyDeck","doubts"])}
         p["units"]=units.mapValues{$0.filter{fields.contains($0.key)}}
         if let proof=p["_builtInV1"]{
             guard let packed=proof as? String else {throw SnapshotError.damage}
@@ -287,6 +287,10 @@ struct SnapshotStore:Sendable {
                 }
             }
             state["units"]=units
+        }
+        if let before {
+            guard let existing=try JSONSerialization.jsonObject(with:before) as? [String:Any] else {throw SnapshotError.damage}
+            try DeletedSubmissions.protect(&state,existing:existing,local:local)
         }
         try scratch.write(String(decoding:try JSONSerialization.data(withJSONObject:state),as:UTF8.self))
         let restored=try Data(contentsOf:profile)

@@ -95,7 +95,7 @@ import CryptoKit
         guard let part=remaining.popFirst() else{end("finished");return}
         let profile=try speechSettings?(teacher)
         let speaker:String,key:String
-        if let profile {speaker=MiniMaxSpeech.locale+"-"+profile.site.rawValue+"-\(profile.speed)-"+profile.id;key=profile.key}
+        if let profile {speaker=MiniMaxSpeech.locale+"-"+profile.site.rawValue+"-\(profile.speed)-"+profile.id+(profile.site == .silicon ? Silicon.Service.tts.current:"");key=profile.key}
         else {
             guard let authorize else{throw Issue("尚未配置豆包语音。")}
             (speaker,key)=try authorize(teacher)
@@ -106,7 +106,7 @@ import CryptoKit
         var request:URLRequest?
         if cached==nil {
             if let profile {
-                request=profile.site.mini
+                request=profile.site == .silicon ? try Silicon.audioRequest(part.text,key:key,model:Silicon.Service.tts.current,voice:profile.id):profile.site.mini
                     ? try MiniMaxSpeech.request(part.text,voice:profile.id,speed:profile.speed,key:key,international:profile.site == .global)
                     : try IndexSpeech.submit(part.text,voice:profile.id,speed:profile.speed,teacher:teacher,key:key)
             }
@@ -134,7 +134,7 @@ import CryptoKit
                     audio=try await fetch(request)
                     #else
                     if let profile {
-                        audio=profile.site.mini ? try await MiniMaxSpeech.fetch(request):try await IndexSpeech.run(request,key:key)
+                        audio=profile.site == .silicon ? try await Silicon.fetch(request):profile.site.mini ? try await MiniMaxSpeech.fetch(request):try await IndexSpeech.run(request,key:key)
                     }
                     else{audio=try await CloudSpeech.fetch(request)}
                     #endif

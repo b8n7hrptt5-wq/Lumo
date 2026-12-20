@@ -5,8 +5,19 @@ import UniformTypeIdentifiers
 enum Samples{
     static let snapshot:Snapshot={
         let report=Report.sample
-        let topics=report.days[6].lessons.enumerated().map{Topic(id:"unit/s\($0.offset)",subject:$0.element.subject,unit:$0.element.unit,title:$0.element.title,body:$0.offset==0 ? ["从起点向东走 6 m，再沿原路返回。走过的路线有多长？最后离起点有多远？","**路程**是实际走过的路径长度。两段各走了 6 m，路程一共是 12 m。","**位移**只看起点和终点。回到出发点时，起点和终点重合，位移为零。"]:["这是界面预览。"])}
+        var topics=report.days[6].lessons.enumerated().map{Topic(id:"unit/s\($0.offset)",subject:$0.element.subject,unit:$0.element.unit,title:$0.element.title,body:$0.offset==0 ? ["从起点向东走 6 m，再沿原路返回。走过的路线有多长？最后离起点有多远？","**路程**是实际走过的路径长度。两段各走了 6 m，路程一共是 12 m。","**位移**只看起点和终点。回到出发点时，起点和终点重合，位移为零。"]:["这是界面预览。"])}
         let drill=Drill(id:"q1",topic:topics[0].id,stem:"从起点出发，向东走 6 m，再向西走 6 m。回到起点时，位移的大小是多少？",options:["0 m","6 m","12 m"],key:0,reason:"终点与起点重合。",detail:"",source:"界面测试")
+        #if targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-written-check"){
+            let sample=Data(#"{"section":"s0","kind":"written","subtype":"问答题","stem":"从起点向东走 6 m，再沿原路返回。求全程路程并说明理由。","reference":"12 m","reason":"两段路程相加，6 m + 6 m = 12 m。","source":"界面测试 · 路程和位移"}"#.utf8)
+            do{
+                let q=try JSONDecoder().decode(LocalQuestion.self,from:sample)
+                let item=try JSONDecoder().decode(LocalQuestion.self,from:JSONEncoder().encode(q))
+                precondition(item==q && item.kind=="written" && item.subtype=="问答题" && item.options==nil && item.reference=="12 m")
+                topics[0].localQuestions=[item]
+            }catch{preconditionFailure("Invalid simulator question")}
+        }
+        #endif
         let a=Student(date:report.days[6].date,topics:topics,drills:[drill],tasks:topics.enumerated().map{Assignment(topic:$0.element.id,kind:"learn",minutes:12,done:$0.offset==2,optional:false)},resume:topics[0].id,streak:4,unlocked:["星星邮差"])
         return Snapshot(version:1,role:.student,token:UUID().uuidString,revision:Int(Date().timeIntervalSince1970*1000),payload:.init(report:report,student:a))
     }()
@@ -28,9 +39,9 @@ extension Family {
         if let t=context ?? topics.first(where:{text.contains($0.title)}){
             let words=text.components(separatedBy:CharacterSet(charactersIn:"，。？ 、")).filter{$0.count>1}
             let matches=(t.body+(t.after ?? [])).first{line in words.contains{line.contains($0)}}
-            return "讲义摘录 · "+t.title+"\n"+String((matches ?? t.body[0]).prefix(200)).replacingOccurrences(of:"**",with:"")+"\n\n要针对问题讲解，可以在设置里开启 DeepSeek。"
+            return "讲义摘录 · "+t.title+"\n"+String((matches ?? t.body[0]).prefix(200)).replacingOccurrences(of:"**",with:"")+"\n\n要针对问题讲解，可以在设置里开启文字模型。"
         }
-        return "本机可以查进度、安排和讲义。需要我讲解题目时，请先在设置里开启 DeepSeek。"
+        return "本机可以查进度、安排和讲义。需要我讲解题目时，请先在设置里开启文字模型。"
     }
 }
 extension Student {
@@ -59,103 +70,69 @@ struct StudyHome:View{
                 Sky()
                 ScrollView{
                     VStack(alignment:.leading,spacing:21){
-                        HStack{
-                            Text("Lumo").font(.title2.weight(.semibold))
-                            if f.demo && f.student != nil{Text("示例").font(.caption)}
+                        HStack {
+                            Text("日历").font(.largeTitle.bold())
+                            if f.demo { Text("示例").font(.caption).foregroundStyle(.secondary) }
                             Spacer()
-                            Button{f.dress=true}label:{
-                                Label("衣橱",systemImage:"tshirt").font(.subheadline.weight(.medium))
-                                .padding(.horizontal,13).frame(minHeight:36).background(.thinMaterial,in:Capsule())
-                                .overlay(Capsule().stroke(.white.opacity(0.86)))
-                            }.frame(minHeight:44)
-                            CloudButton()
                             Button{f.settings=true}label:{CircleIcon(name:"slider.horizontal.3")}.accessibilityLabel("设置")
                         }
+                        StudyCalendar()
+                        if let link=f.link,link.role == .student,!f.demo,!f.connect {
+                            AnswerCamera(link:link).id(link.token)
+                        }
                         if !f.status.isEmpty{SyncNote()}
-                        TodayHeader(greeting:greeting)
-                        if let t=f.phoneReading{
-                            Button{f.read(t)}label:{
-                                VStack(alignment:.leading,spacing:12){
-                                    HStack{
-                                        Label("接着读",systemImage:"book").foregroundStyle(Color.luma)
-                                        Spacer()
-                                        Text(t.subject).foregroundStyle(Color.muted)
-                                    }.font(.subheadline)
-                                    HStack(spacing:16){
-                                        Text(t.title).font(.title2.weight(.medium)).multilineTextAlignment(.leading)
-                                        Spacer()
-                                        Image(systemName:"arrow.right").frame(width:41,height:41).background(Color.luma,in:Circle()).foregroundStyle(.white)
-                                    }
-                                    Text(t.unit).font(.footnote).foregroundStyle(Color.muted)
-                                }.padding(21).background(.white,in:RoundedRectangle(cornerRadius:24)).shadow(color:Color.luma.opacity(0.07),radius:16,y:6)
-                            }
-                        }else if f.topics.isEmpty{
-                            Tile{
-                                Text("把讲义带在身边").font(.title3)
-                                Button("连接 iCloud 云盘"){f.connect=true}.foregroundStyle(Color.luma)
-                                Button("打开本机课程包"){f.tab=3}.foregroundStyle(Color.luma)
-                            }
-                        }
-                        if let s=f.student{
-                            Text("学习安排").font(.title3.weight(.medium))
-                            if !s.isToday{Text("还没收到今天的安排，下面是 \(s.date) 的记录。").font(.footnote)}
-                            Tile{
-                                if s.tasks.isEmpty{Text("还没有学习安排，可以先去读讲义。").foregroundStyle(Color.muted)}
-                                ForEach(s.tasks.indices,id:\.self){i in
-                                    let task=s.tasks[i]
-                                    if let t=s.topic(task.topic){
-                                        if i>0{Divider()}
-                                        Button {
-                                            if task.kind=="review"{f.tab=4}else{selected=t}
-                                        }label:{
-                                            HStack(spacing:12){
-                                                Image(systemName:task.done ? "checkmark.circle.fill":"circle").foregroundStyle(task.done ? Color.mint:Color.muted)
-                                                VStack(alignment:.leading,spacing:5){
-                                                    Text(task.kind=="learn" ? t.unit:t.title).lineLimit(2)
-                                                    Text(t.subject+" · "+ui(task.kind=="review" ? "重练":task.kind=="focus" ? "加强":"阅读")+(task.optional ? " · "+ui("选做"):"")).font(.caption).foregroundStyle(Color.muted)
-                                                }
-                                                Spacer()
-                                                Text("\(task.minutes) 分钟").font(.footnote).foregroundStyle(Color.muted)
-                                            }.contentShape(Rectangle())
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if f.day.focus != nil{
-                            Button{f.weekly=false;f.tab=1}label:{
-                                Tile{
-                                    HStack{Text(f.day.short+"  "+ui("课后小结")).font(.headline);Spacer();Image(systemName:"arrow.up.right")}
-                                    if let focus=f.day.focus{
-                                        Text(focus.subject+" · "+focus.title).font(.body)
-                                        Text(LocalizedStringKey(focus.follow ? "回看错题和重练过程":"查看本节的课堂依据")).font(.subheadline).foregroundStyle(Color.muted)
-                                    }
-                                }
-                            }
-                        }
-                        HStack{
-                            Button("查看这一周"){f.weekly=true;f.tab=1}
-                            Spacer()
-                            Button("和 Lumo 聊聊"){f.begin(f.day.focus)}
-                        }.foregroundStyle(Color.luma).padding(.horizontal,6)
-                    }.padding(21).padding(.bottom,24)
+                    }.padding(.horizontal,16).padding(.bottom,24)
                 }.refreshable{f.update(force:true)}
             }.foregroundStyle(Color.ink).buttonStyle(.plain).toolbar(.hidden,for:.navigationBar)
-            .navigationDestination(item:$selected){t in Reading(start:t.id)}
-
         }
     }
-    private var greeting:String{
-        switch Calendar.current.component(.hour,from:Date()){
-        case 5..<11:return "早上好"
-        case 11..<14:return "中午好"
-        case 14..<18:return "下午好"
-        default:return "晚上好"
-        }
-    }
-    @State private var selected:Topic?
 }
+
+private struct CourseGuide:View{
+    @State private var choice=0
+    @State private var copied=false
+    @State private var guide=""
+    @Environment(\.dismiss) private var dismiss
+    private let options=[
+        ("看过资料再商量",""),
+        ("从看懂到会做","采用「从看懂到会做」的四个环节，互动与练习单独确认。"),
+        ("自选其中几项","请先让我多选「从看懂到会做」的环节，只采用我选中的部分。"),
+        ("按我的要求或样稿","不采用「从看懂到会做」，请根据我的目标和样稿来设计。")
+    ]
+    private var prompt:String{choice==0 ? guide:options[choice].1+"\n\n"+guide}
+    var body:some View{
+        NavigationStack{
+            Form{
+                Section{
+                    Picker("讲解方式",selection:$choice){
+                        ForEach(options.indices,id:\.self){i in Text(options[i].0).tag(i)}
+                    }.pickerStyle(.inline).labelsHidden()
+                }header:{Text("讲解方式")}footer:{
+                    Text(choice==1 || choice==2 ? "先看问题，拆开关键一步，对照条件，再自己检验。":"复制给能制作文件的 AI，再指定资料。它会先提问，等你确认后再生成。支持弹窗时可分轮选择。")
+                }
+                Section{
+                    Button{
+                        UIPasteboard.general.setItems([["public.utf8-plain-text":prompt]],options:[.localOnly:true])
+                        copied=true
+                    }label:{Label(copied ? "已复制制课指令":"复制制课指令",systemImage:copied ? "checkmark":"doc.on.doc")}
+                    DisclosureGroup("查看指令"){Text(prompt).font(.footnote).textSelection(.enabled)}
+                }footer:{Text(guide.isEmpty ? "无法载入制课指令。":"完成后，在「讲义」里点文件夹加号，打开 JSON 或 JSONL 文件。")}
+                .disabled(guide.isEmpty)
+            }.navigationTitle("AI 制课").navigationBarTitleDisplayMode(.inline)
+                .toolbar{Button("完成"){dismiss()}}
+                .onChange(of:choice){_,_ in copied=false}
+                .onAppear{if let url=Bundle.main.url(forResource:"CourseGuide",withExtension:"md"){guide=(try? String(contentsOf:url,encoding:.utf8)) ?? ""}}
+        }
+    }
+}
+
+struct CountdownPage:View{
+    var body:some View{ScrollView{StudyCalendar(deadlinesOnly:true).padding(.horizontal,20).padding(.vertical,12)}.background(Sky())}
+}
+
 struct PocketLibrary:View{
+    @State private var showGuide=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject var f:Family
     @State private var search=""
     @State private var filter=0
@@ -179,7 +156,7 @@ struct PocketLibrary:View{
     func grouped(_ rows:[Topic])->[Chapter]{
         var list=[Chapter]()
         for t in rows{
-            if let prev=list.last?.items.last,prev.unit==t.unit,prev.subject==t.subject,prev.id.split(separator:"/").first==t.id.split(separator:"/").first{
+            if let prev=list.last?.items.last,prev.sameChapter(as:t){
                 list[list.count-1].items.append(t)
             }else{list.append(Chapter(start:t.id,items:[t]))}
         }
@@ -191,7 +168,11 @@ struct PocketLibrary:View{
         VStack(alignment:.leading,spacing:0){
             Button{
                 if g.items.count==1 && filter==0 && search.isEmpty{f.read(first)}
-                else if !opened.insert(g.start).inserted{opened.remove(g.start)}
+                else {
+                    withAnimation(reduced ? nil:.smooth(duration:0.28)){
+                        if !opened.insert(g.start).inserted{opened.remove(g.start)}
+                    }
+                }
             }label:{
                 HStack(spacing:14){
                     RoundedRectangle(cornerRadius:3).fill(Color.luma.opacity(done>0 ? 0.8:0.25)).frame(width:4,height:40)
@@ -203,6 +184,7 @@ struct PocketLibrary:View{
                     Image(systemName:"chevron.right").font(.footnote).foregroundStyle(Color.muted).rotationEffect(.degrees(expanded ? 90:0))
                 }.padding(.vertical,16).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!search.isEmpty || filter != 0)
+            .accessibilityValue(expanded ? "已展开":"已收起")
             if expanded{
                 ForEach(g.items){t in
                     Divider()
@@ -213,11 +195,13 @@ struct PocketLibrary:View{
                                 Text(note).lineLimit(1).font(.caption).foregroundStyle(Color.muted)
                             }
                         }.padding(.leading,18).padding(.vertical,13).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).transition(reduced ? .identity:.opacity.combined(with:.offset(y:-5)))
                 }
             }
         }.multilineTextAlignment(.leading).padding(.horizontal,16)
-        .background(.white.opacity(0.9),in:RoundedRectangle(cornerRadius:19))
+        .background(.white.opacity(0.94),in:RoundedRectangle(cornerRadius:20,style:.continuous))
+        .clipShape(RoundedRectangle(cornerRadius:20,style:.continuous))
+        .shadow(color:Color.ink.opacity(expanded ? 0.043:0.018),radius:10,y:3)
     }
     func visible(_ t:Topic)->Bool{
         let key=f.shelf.key(t,workspace:f.workspaceID)
@@ -234,6 +218,14 @@ struct PocketLibrary:View{
             let current=f.currentTopic
             ScrollView{
                 LazyVStack(alignment:.leading,spacing:15){
+                    if search.isEmpty,filter==0,subject.isEmpty {
+                        HStack(spacing:12){
+                            NavigationLink { CountdownPage().navigationTitle("备考倒计时") } label: {
+                                QuickLink(title:"备考倒计时",symbol:"timer")
+                            }
+                            Button{f.roomRequest="paper:home"}label:{QuickLink(title:"实体书计划",symbol:"books.vertical")}
+                        }.buttonStyle(.plain)
+                    }
                     if search.isEmpty,filter==0,subject.isEmpty,let t=current{
                         NavigationLink(value:t.id){
                             HStack(spacing:8){
@@ -251,7 +243,7 @@ struct PocketLibrary:View{
                         HStack{
                             Label("背诵讲义",systemImage:"doc.richtext")
                             Spacer()
-                            Text("阅读与打印").font(.subheadline)
+                            RecitationStatus(job:f.recitationJob,owner:f.workspaceID)
                             Image(systemName:"chevron.right").font(.caption)
                         }.frame(minHeight:44).padding(.horizontal,14).background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                     }
@@ -279,11 +271,20 @@ struct PocketLibrary:View{
                     if !f.shelf.topics.isEmpty{Button("移除本机导入的讲义",role:.destructive){remove=true}.font(.footnote).frame(minHeight:44)}
                 }.padding(.horizontal,20).padding(.bottom,32)
             }.background(Sky()).navigationTitle("讲义").searchable(text:$search,prompt:"搜正文、标题或笔记")
-            .fullScreenCover(isPresented:$lists){MemoryLists().environmentObject(f)}
+            #if DEBUG && targetEnvironment(simulator)
+            .onAppear{if f.demo && CommandLine.arguments.contains("-guide-preview"){showGuide=true}}
+            #endif
+            .sheet(isPresented:$showGuide){CourseGuide()}
+            .fullScreenCover(isPresented:$lists){MemoryLists(job:f.recitationJob).environmentObject(f)}
             .navigationDestination(for:String.self){id in Reading(start:id)}
             .toolbar{
                 ToolbarItemGroup(placement:.topBarTrailing){
                     Button{picker=true}label:{Image(systemName:"folder.badge.plus")}.accessibilityLabel("打开课程包").disabled(loading)
+                    Button("AI 制课"){showGuide=true}
+                    Menu{
+                        Button{f.roomRequest="find"}label:{Label("查原文",systemImage:"text.magnifyingglass")}
+                        Button{f.dress=true}label:{Label("衣橱",systemImage:"tshirt")}
+                    }label:{Image(systemName:"ellipsis")}.accessibilityLabel("更多讲义操作")
                     CloudButton()
                 }
             }
@@ -312,7 +313,9 @@ struct PocketLibrary:View{
 struct Reading:View{
     @EnvironmentObject var f:Family
     let start:String
+    @State private var notes=false
     @State private var here:String?
+    @State private var autoCards=true
     @AppStorage("readerSize") private var points=19.0
     @ScaledMetric private var base:CGFloat=19
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -320,37 +323,45 @@ struct Reading:View{
         let topics=f.topics
         if let i=topics.firstIndex(where:{$0.id==(here ?? start)}){
             let t=topics[i]
+            let group=f.chapter(endingAt:t)
             let key=f.shelf.key(t,workspace:f.workspaceID)
             let starred=f.shelf.stars[key] ?? f.progress.favorites[t.id] ?? t.starred
-            ScrollView{
-                VStack(alignment:.leading,spacing:20){
-                    HStack(alignment:.center,spacing:4){
-                        VStack(alignment:.leading,spacing:8){
-                            Text(t.unit).font(.footnote).foregroundStyle(Color.muted)
-                            Text(t.title).font(.title2.weight(.medium)).lineSpacing(2)
-                        }.frame(maxWidth:.infinity,alignment:.leading)
-                        Button{f.ask(t)}label:{Buddy().frame(width:88,height:82)}.accessibilityLabel("就本节问 Lumo")
-                    }
+            VStack(spacing:0){
+                HStack{
                     ReadLesson(topic:t).id(t.id)
-                    Divider()
-                    if t.pageOnly {Text("原页图片请在 Mac 查看。").font(.footnote).foregroundStyle(Color.muted)}
-                    if t.interactive && t.model == nil && t.demo == nil {
-                        Text("这个同步副本只有文字。请在新版 Mac 点「我的学习 → 立即更新」。").font(.footnote).foregroundStyle(Color.muted)
-                    }
-                    LessonView(topic:t,size:base*points/19).id(t.id)
-                    if let labs=t.labs,!labs.isEmpty {PocketExperiments(labs:labs)}
-                    Divider()
-                    FinishReading(topic:t).id(t.id)
-                    Button{f.ask(t)}label:{Label("问问 Lumo",systemImage:"bubble.left").frame(minHeight:44)}
-                    PocketNote(noteKey:key).id(key)
-                    HStack{
-                        if i>0{Button("上一节"){here=topics[i-1].id}}
+                    Spacer()
+                    Button{f.ask(t)}label:{Buddy().frame(width:54,height:48)}.accessibilityLabel("就本节问 Lumo")
+                }.padding(.horizontal,20)
+                LessonView(topic:t,size:base*points/19,interactiveReader:true,family:f).id(t.id).frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .transition(reduced ? .identity:.asymmetric(insertion:.opacity.combined(with:.offset(y:8)),removal:.opacity))
+                VStack(spacing:0){
+                    if !group.isEmpty{ChapterStatus(group:group,auto:$autoCards)}
+                    HStack(spacing:8){
+                        if i>0{Button("上一节"){withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i-1].id}}.frame(minHeight:44)}
                         Spacer()
-                        if i+1<topics.count{Button(LocalizedStringKey(topics[i+1].unit==t.unit ? "下一节 →":"下一单元 →")){here=topics[i+1].id}}
-                    }
-                }.lineSpacing(6).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding(22).padding(.bottom,40)
-            }.id(t.id).background(ReadingPaper()).transition(.opacity).animation(reduced ? nil:.easeOut(duration:0.2),value:here).modifier(ReadingReminder()).navigationTitle(t.subject).navigationBarTitleDisplayMode(.inline)
+                        Button{notes=true}label:{Label("笔记",systemImage:"square.and.pencil").frame(minHeight:44)}
+                        Spacer()
+                        if group.isEmpty{Button("下一节 →"){withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i+1].id}}.frame(minHeight:44)}
+                        else{
+                            ChapterEnd(group:group,next:i+1<topics.count ? {withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i+1].id}}:nil,auto:autoCards)
+                        }
+                    }.font(.subheadline).padding(.horizontal,16).frame(minHeight:50)
+                }.background(.regularMaterial)
+            }.background(ReadingPaper()).toolbar(.hidden,for:.tabBar).modifier(ReadingReminder()).navigationTitle(t.subject).navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented:$notes){
+                NavigationStack{
+                    ScrollView{
+                        VStack(alignment:.leading,spacing:18){
+                            Button{notes=false;f.ask(t)}label:{Label("问问 Lumo",systemImage:"bubble.left").frame(minHeight:44)}
+                            PocketNote(noteKey:key).id(key)
+                        }.padding()
+                    }.navigationTitle(t.title).navigationBarTitleDisplayMode(.inline).toolbar{Button("收起"){notes=false}}
+                }
+            }
+            .onAppear{f.readerVisible=true}
+            .onDisappear{f.readerVisible=false}
             .onChange(of:t.id,initial:true){_,v in
+                f.recordOpening(v)
                 if v.hasPrefix("local:"){f.mutateShelf{$0.recent=v}}
                 else{if f.shelf.recent != nil{f.mutateShelf{$0.recent=nil}};f.progress.topic=v;f.saveProgress()}
             }
@@ -364,6 +375,7 @@ struct Reading:View{
     }
 }
 struct PocketReview:View{
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @EnvironmentObject var f:Family
     @State private var onlyPending=true
     @State private var deleted=false
@@ -378,15 +390,26 @@ struct PocketReview:View{
             let rows=inBin ? archived : (onlyPending ? due:active)
             ScrollView{
                 LazyVStack(alignment:.leading,spacing:18){
-                ReviewHeader(rows:due)
+                HStack(spacing:12){
+                    Button{f.roomRequest="build"}label:{QuickLink(title:"生成试卷",symbol:"doc.badge.plus",primary:true)}
+                    Button{f.roomRequest=""}label:{QuickLink(title:"试卷记录",symbol:"doc.text.magnifyingglass")}
+                }.buttonStyle(.plain)
+                Picker("复习内容",selection:$f.flashcards){
+                    Text("错题本").tag(false)
+                    Text("课后闪卡").tag(true)
+                }.pickerStyle(.segmented)
+                if f.flashcards{
+                    ReviewHeader()
+                    Button{f.roomRequest="sheets"}label:{QuickLink(title:"背诵摘录",symbol:"text.book.closed")}.buttonStyle(.plain)
+                }else{
                 HStack{
-                    Text(LocalizedStringKey(inBin ? "已删除":"错题重练")).font(.title3.weight(.medium))
+                    Text(inBin ? "已删除 \(rows.count) 道":"待练 \(due.count) 道").font(.headline)
                     Spacer()
                     if !archived.isEmpty {
                         Button(LocalizedStringKey(inBin ? "返回错题本":"已删除")){deleted = !inBin}.font(.subheadline)
                     }
                     if !inBin{
-                        Button{onlyPending.toggle()}label:{Label(LocalizedStringKey(onlyPending ? "待重练":"全部"),systemImage:"line.3.horizontal.decrease.circle")}.font(.subheadline)
+                        Button{withAnimation(reduce ? nil:.smooth(duration:0.24)){onlyPending.toggle()}}label:{Label(LocalizedStringKey(onlyPending ? "待重练":"全部"),systemImage:"line.3.horizontal.decrease.circle")}.font(.subheadline)
                     }
                 }
                 if rows.isEmpty{Text(LocalizedStringKey(f.student==nil ? "连接 Mac 自用文件夹后，可以在这里练习文字错题。":"暂时没有要重练的文字错题。")).font(.subheadline).foregroundStyle(Color.muted)}
@@ -410,9 +433,12 @@ struct PocketReview:View{
                         }.accessibilityLabel("删除错题").accessibilityHint(Text(d.stem))
                     }
                     }
-                    Divider()
+                    .padding(.leading,16).padding(.trailing,6).padding(.vertical,11)
+                    .background(.white.opacity(0.94),in:RoundedRectangle(cornerRadius:18,style:.continuous))
                 }
-                }.padding(21)
+                Button{f.roomRequest="notes"}label:{QuickLink(title:"待解疑问",symbol:"questionmark.bubble")}.buttonStyle(.plain)
+                }
+                }.padding(.horizontal,20).padding(.bottom,24)
             }.alert("删除错题",isPresented:Binding(get:{pending != nil},set:{if !$0{pending=nil}}),presenting:pending){d in
                 Button("删除",role:.destructive){f.changeReview(d,remove:true,owner:owner)}
                 Button("取消",role:.cancel){}
@@ -436,7 +462,7 @@ struct Practice:View{
                 Text(drill.source).font(.caption).foregroundStyle(Color.muted)
                 Text(drill.stem).font(.title3)
                 ForEach(drill.options.indices,id:\.self){i in
-                    Button{pick=i}label:{
+                    Button{if pick != i{LumoTouch.emit(.select)};pick=i}label:{
                         HStack{Text(String(UnicodeScalar(65+i)!)).font(.headline);Text(drill.options[i]);Spacer()}
                             .padding().background((pick==i ? Color.luma.opacity(0.13):Color.paper),in:RoundedRectangle(cornerRadius:16))
                     }.buttonStyle(.plain).disabled(submitted)
@@ -457,17 +483,18 @@ struct Practice:View{
                                     busy=false
                                 }
                             }.disabled(busy)
-                        }else{Text("在设置里开启 DeepSeek 后可以生成变式。").font(.footnote)}
+                        }else{Text("在设置里开启文字模型 后可以生成变式。").font(.footnote)}
                         Text(note)
                     }
                 }else{
                     Button("核对答案"){
                         guard let pick else{return}
                         submitted=true
+                        LumoTouch.emit(pick==drill.key ? .success:.warning)
                         if !drill.id.hasPrefix("generated:"){f.progress.scores[drill.id]=pick==drill.key
                             f.changeBook{book in
                                 var logs=book.attempts ?? []
-                                logs.append(.init(date:Date(),drill:drill.id,right:pick==drill.key))
+                                logs.append(.init(date:Date(),drill:drill.id,right:pick==drill.key,choice:pick))
                                 book.attempts=Array(logs.suffix(800))
                             }
                             f.saveProgress()}
@@ -481,6 +508,7 @@ struct Practice:View{
 struct PocketNote:View{
     @EnvironmentObject var f:Family
     let noteKey:String
+    @State private var deleting=false
     @State private var draft=""
     var body:some View{
         VStack(alignment:.leading,spacing:10){
@@ -490,8 +518,18 @@ struct PocketNote:View{
                 .onAppear{draft=f.shelf.notes[noteKey] ?? ""}
                 .onChange(of:draft){_,value in
                     if value.count>4000{draft=String(value.prefix(4000));return}
-                    f.mutateShelf{$0.notes[noteKey]=value.isEmpty ? nil:value}
+                    if value != (f.shelf.notes[noteKey] ?? "") {f.mutateShelf{$0.notes[noteKey]=value.isEmpty ? nil:value}}
                 }
+            if f.shelf.notes[noteKey] != nil {
+                Button("删除本节笔记",role:.destructive){deleting=true}
+                    .alert("只删除本节笔记？",isPresented:$deleting){
+                        Button("取消",role:.cancel){}
+                        Button("确认删除",role:.destructive){
+                            f.mutateShelf{$0.notes[noteKey]=nil}
+                            if f.shelf.notes[noteKey]==nil{draft=""}
+                        }
+                    }message:{Text("讲义、收藏和作答都会保留。")}
+            }
         }
     }
 }

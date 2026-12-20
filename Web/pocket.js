@@ -6,7 +6,8 @@ const Pocket=(()=>{
    for(const b of books){
      const u=state.units?.[b.id]||{};
      for(const s of b.sections){
-       topics.push({id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,volume:b.volume,model:s.model,demo:s.demo,
+       topics.push({edition:b.editionLevel||"基础",id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,volume:b.volume,model:s.model,demo:s.demo,
+         localQuestions:b.questions.filter(q=>q.section===s.id&&q.kind==='written'&&!q.material&&!q.sealed&&!q.flagged&&!q.simulation&&!q.quarantine),
          macDone:!!u.completed&&!u.revision,starred:!!u.stars?.includes(s.id),pageOnly:!!s.originalPage,interactive:!!(s.model||s.demo)});
      }
      for(const q of b.questions){
@@ -27,7 +28,7 @@ const Pocket=(()=>{
    const settings=state.planSettings?.subjects||{};
    const exams=[...new Set(books.map(b=>b.subject))].flatMap(subject=>{
      const info=Object.hasOwn(settings,subject)&&settings[subject];
-     return info&&info.enabled!==false&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(info.exam)?[{subject,date:info.exam.slice(0,10)}]:[];
+     return info&&info.enabled!==false&&/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(info.exam)?[{subject,date:info.exam.slice(0,10),clock:info.exam.slice(11),learn:info.learn,review:info.review}]:[];
    }).sort((a,b)=>a.date.localeCompare(b.date));
    return {date,exams,topics,drills,tasks,resume:resume?.id,streak:reward.streak,unlocked:closet.names.slice(0,reward.count)};
  }

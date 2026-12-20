@@ -30,7 +30,7 @@ globalThis.CheckIn=(()=>{
    const sentences=text.split(/(?<=[。！？])\s*/).filter(x=>x&&!/[?？]/.test(x));
    const lead=sentences.slice(0,3).join('');
    const rule=lines.find(p=>p.includes('**'))?.replace(/\*\*/g,'').split(/[？?]/).at(-1).trim()||'';
-   const key=lines.join(' ').match(/\*\*([^*，。？！：；]{2,12})\*\*/)?.[1];
+   const key=Array.from(lines.join(' ').matchAll(/\*\*([^*，。？！：；]{2,12})\*\*/g),m=>m[1]).find(k=>!/^(随文观察|先认符号|例题|解析|练一练|易错点|小结|提示)$/.test(k));
    const example=lead.length<=165?lead:sentences[0]||'';
    const detail=(example+(rule&&!example.includes(rule)?' '+rule:'')).trim();
    return {detail:detail.length>360?example:detail,key};
@@ -98,6 +98,12 @@ globalThis.CheckIn=(()=>{
      if(answer.reply)answer.reply+=' '+line;else announce(line);
      update(state);
    }
+   const paperToday=page.querySelector?.('#paperToday');
+   if(paperToday&&globalThis.PaperSession){
+     const refresh=()=>paperToday.innerHTML=PaperSession.reminder(st.paperStudy,Planner.settings(st).core,st.studyLimits,st.fixedStudy,Math.floor((st.days?.[day()]?.seconds||0)/60));
+     paperToday.onclick=e=>{if(e.target.dataset.paper)StudyDesk.paperOpen(e.target.dataset.paper,refresh)};
+     refresh();
+   }
    for(const box of page.querySelectorAll?.('[data-recap]')||[])box.checked=s.picks.has(Number(box.dataset.recap));
    if(pending()&&(answer.ready===true||/^(开始排课|生成课表|就这些|没了)[。！]?$/.test(text.trim()))){makePlan(true);return true;}
    return !!changed.length&&!answer.reply;
@@ -132,9 +138,7 @@ globalThis.CheckIn=(()=>{
      const minutes=Math.floor((Date.now()-last)/60000);
      const when=!short?'昨天':!(minutes>=0&&minutes<1440)?'今天':minutes<2?'刚才':
        minutes<60?minutes+' 分钟前':Math.floor(minutes/60)+' 小时前';
-     const topics=[...new Set(rows.map(topic))].slice(0,3);
-     const cue=globalThis.LumoAssistant?.cue(first)||'';
-     return {reply,check:when+'我们看了'+topics.join('、')+'。'+cue+'还记得'+topic(first)+'吗？'};
+     return {reply,check:when+'我们学了'+what+'，还记得吗？'};
    }
    if(short)return {reply,check:back==='quiz'?'刚才做题还顺利吗？':'这会儿感觉怎么样？'};
    return {reply,check:'今天想先聊点什么？也可以直接说“开始课程”。'};
@@ -145,8 +149,8 @@ globalThis.CheckIn=(()=>{
    const prompt=$('#arrivalPrompt');
    if(!Tutor.transcript?.(line,question)&&prompt)prompt.textContent=line;
    if($('.checkIn')?.classList?.contains('typing'))$('.checkIn').classList.add('showWords');
-   if(s.canSpeak&&s.away!==true)Tutor.announce?.(line);
-   else {prompt?.closest?.('.checkIn')?.classList.add('showWords');globalThis.LumaMotion?.respond?.();}
+   if((s.canSpeak||question&&CloudVoice.ready()&&!$('.checkIn')?.classList.contains('typing'))&&s.away!==true)Tutor.announce?.(line);
+   else {if(question&&!$('.checkIn')?.classList.contains('showWords'))toast('点字幕可查看回答。');globalThis.LumaMotion?.respond?.();}
  }
  function respond(result,question){
    if(!result||!active())return false;
@@ -203,6 +207,8 @@ globalThis.CheckIn=(()=>{
      more(false);announce('好，那就再聊会儿。你想聊什么？');return true;
    }
    s.spoken=true;s.offer=null;s.invited=false;
+   const local=globalThis.StudyDesk?.command(text);
+   if(local){local.then(line=>{if(session===s)respond({line},text)}).catch(failure);return true}
    const result=globalThis.LumoAssistant?.run(text);
    if(result?.handled)return true;
    if(result?.line)Tutor.rememberTurn?.(text,result.line);
@@ -225,14 +231,7 @@ globalThis.CheckIn=(()=>{
    if(!document.hidden&&!s.away&&!panel.open&&!Exam.visible()&&delta>=0&&delta<5000)s.elapsed+=delta;
    if(document.hidden||s.away||panel.open||Exam.visible())return;
    const field=$('#morning input');
-   if(Guide.active()||Tutor.morningBusy()||field?.disabled||field?.value?.trim()){
-     if(!s.done&&(!s.offer||now-s.offerAt>30000)&&s.elapsed>=s.minutes*60000&&!s.nudged){
-       s.nudged=true;s.invited=true;
-       const el=$('#arrivalPrompt'),note='聊了两分钟啦。等你说完，要开始学习吗？';if(!Tutor.transcript?.(note)&&el)el.textContent=note;
-       $('.checkIn')?.classList?.add('showWords');
-     }
-     return;
-   }
+   if(Guide.active()||Tutor.morningBusy()||field?.disabled||field?.value?.trim()&&$('.checkIn')?.classList.contains('typing'))return;
    if(s.generating){
      if(s.state?.waiting&&now-s.planAt>6500){Today.cancelPending();update(Today.currentAgenda());}
      if(!s.state?.waiting&&now-s.planAt>=1500)invite(s);
@@ -271,17 +270,18 @@ globalThis.CheckIn=(()=>{
    const title=safe(s.intro.reply);
    const local=!Tutor.enabled('chat');
    page.innerHTML=`<div class="welcome arrivalStage"><div class="intro daily conversation checkIn audioArrival">
-     ${mascot()}${dock}
-     <div class="studyActions"><div id="dayStart"></div><div class="dayLinks">${act('today','今日安排','link')}</div></div>
+     ${mascot()}${dock}<button hidden type="button" id="retrySpeech" class="link">重新播放回答</button>
+     <div class="studyActions"><div id="paperToday"></div><div id="dayStart"></div><div class="dayLinks">${act('calendar','日历','link')}${act('deadlines',safe(globalThis.StudyDesk?.signal()||'备考倒计时'),'link')}</div></div>
      ${globalThis.Keepsakes?.badge()||''}
      <aside class="wordGlass" id="arrivalPanel" aria-label="与 Lumo 对话" inert>
-       <header><strong>Lumo</strong><small id="arrivalTime">${local?'本机引导 · ':''}约 ${s.minutes} 分钟</small>
+       <header><strong>Lumo</strong><small id="arrivalTime">${local?'仅本机':safe(Tutor.provider())}</small>
        <button id="closeWords" aria-label="收起对话" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
-       <div class="firstWords"><h1>${title}</h1><p id="arrivalPrompt">${safe(s.lastLine||s.intro.check)}</p>${summary}</div>
+       <div class="firstWords"><h1>${title}</h1><p id="arrivalPrompt">${safe(s.lastLine||s.intro.check)}</p>${local?'<button class="enableChat" data-act="aiSettings">连接文字模型，和我聊聊 ↗</button>':''}${summary}</div>
        <div id="morning"></div>
        <small id="statusPlan" role="status"></small>
      </aside>
    </div></div>`;
+   globalThis.LumoPortrait?.bind(page.querySelector?.('.checkIn>.bear'));
    for(const box of page.querySelectorAll?.('[data-recap]')||[])box.onchange=()=>{
      if(box.checked)s.picks.add(+box.dataset.recap);else s.picks.delete(+box.dataset.recap);
      storePicks(s);Today.replan(false,false);s.offer=null;update(Today.currentAgenda());

@@ -2,7 +2,7 @@
 // Original answers are immutable. Practice checks can be overridden.
 const Written=(()=>{
  const labels={right:'答对了',partial:'漏了要点',wrong:'没做对',pending:'待自评'};
- const speech=()=>'<div class="answerSpeech"><button type="button" class="link" data-dictate aria-pressed="false" title="本机转写，不上传录音">口述</button><small role="status"></small><button type="button" class="link" data-recognize="speech">AI 听写</button><button type="button" class="link" data-recognize="scan">识别手写答案</button></div>';
+ const speech=()=>'<div class="answerSpeech"><button type="button" class="link" data-dictate aria-pressed="false" title="本机转写，不上传录音">口述</button><small role="status"></small><button type="button" class="link" data-recognize="speech">AI 听写</button><button type="button" class="link" data-recognize="scan">识别手写答案</button><button type="button" class="link" data-recognize="phone">从 iPhone 拍照或扫描</button></div>';
  const canAsk=()=>typeof Tutor!=='undefined'&&Tutor.enabled('chat');
  const sendHint='向文字模型发送本题文字、作答与参考要点，使用答疑预算';
  const is=q=>q?.kind==='written';
@@ -25,6 +25,21 @@ const Written=(()=>{
    delete a.aiCheck;
    a.selfCheck=choice;
    return true;
+ }
+ function firstChange(before,after){
+   if(!before?.text||!after?.text||before.paper||after.paper)return null;
+   const split=text=>text.split(/[\n。；]+/).map(x=>x.trim()).filter(Boolean);
+   const left=split(before.text),right=split(after.text);
+   let i=0;
+   while(i<left.length&&left[i]===right[i])i++;
+   if(!left.length||!right.length||i===left.length&&i===right.length)return null;
+   return {line:i+1,before:left[i]||'',after:right[i]||''};
+ }
+ function changeSummary(before,after){
+   const x=firstChange(before,after);
+   if(!x)return '';
+   return '<details class="retryOrigin"><summary>首处文字变化 · 第 '+x.line+' 句</summary>'+
+    '<p>首次　'+safe(x.before||'（空）')+'</p><p>本次　'+safe(x.after||'（空）')+'</p><small>对照下方参考答案，检查这一步是否改对。</small></details>';
  }
  function entry(a,i,review=false,q=null){
    const locked=!!(a?.first||a?.flagged);
@@ -147,6 +162,6 @@ const Written=(()=>{
      return true;
    });
  }
- return {speech,tools,grade,canAsk,is,available,ready,submit,evaluate,entry,edit,summary,reference,question,changeAssessment,compare};
+ return {firstChange,changeSummary,speech,tools,grade,canAsk,is,available,ready,submit,evaluate,entry,edit,summary,reference,question,changeAssessment,compare};
 })();
 if(typeof module!=='undefined')module.exports=Written;

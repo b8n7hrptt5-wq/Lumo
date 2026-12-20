@@ -33,7 +33,7 @@ const Backup=(()=>{
         if(action==='read'){
           const s=snapshots[Number(index)];
           pane.innerHTML='<h2>恢复这份记录？</h2><p>'+safe(label(s))+'　'+safe(detail(s))+'</p>'+
-            '<p>当前进度会先另存到本机，再替换为这份备份。已有导入资料保留，不覆盖同名原件。恢复后 Lumo 将重新打开学习页。</p>'+
+            '<p>当前进度会先另存到本机，再替换为这份备份。已有导入资料保留，不覆盖同名原件。本机已删除的交卷不会因这次恢复而重新出现。恢复后 Lumo 将重新打开学习页。</p>'+
             '<p class="dim">'+(s.local?'便签也会恢复到这份本机副本的状态。':'保留本机便签，不导入其他设备的便签。')+'</p>'+
             '<div class="foot">'+control('cancel','取消')+control('restore','确认恢复','primary')+'</div>';
           bind(s);return;

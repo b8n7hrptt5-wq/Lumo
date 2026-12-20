@@ -44,7 +44,7 @@ struct SpeechSettings:View{
                     guard !value.isEmpty,SpeechKey.save(value,global) else{status="请检查密钥，保存失败。";return}
                     saved=true;key="";status="已保存，尚未请求语音。"
                 }.disabled(key.isEmpty)
-                Link("打开 MiniMax 控制台",destination:URL(string:global ? "https://platform.minimax.io/":"https://platform.minimax.cn/")!)
+                Link("充值与余额",destination:URL(string:global ? "https://platform.minimax.io/user-center/payment/balance":"https://platform.minimax.cn/user-center/payment/balance")!)
                 if saved{Button("移除此站点密钥",role:.destructive){
                     voice.stop()
                     if SpeechKey.save("",global){active=false;saved=false;key="";status="密钥已移除。"}else{status="未能删除，请重试。"}
@@ -71,7 +71,7 @@ struct SpeechSettings:View{
             if !saved{active=false}
         }.onDisappear{voice.stop()}
         .alert("开启云端朗读？",isPresented:$confirm){
-            Button("开启"){active=true};Button("取消",role:.cancel){}
+            Button("开启"){UserDefaults.standard.set(false,forKey:"sf.speak");active=true};Button("取消",role:.cancel){}
         }message:{Text("之后轻点朗读会将所选讲义正文、回答或课后信发送给 MiniMax 合成语音，并按你的账户计费。不会发送录音。")}
     }
 }
@@ -82,8 +82,13 @@ struct ReadLesson:View {
     var body:some View{
         VStack(alignment:.leading){
             HStack{
-                Button("朗读正文",systemImage:"speaker.wave.2"){voice.speak((topic.body+(topic.after ?? [])).joined(separator:"\n").replacingOccurrences(of:"**",with:""),reading:true)}
-                Button("停止"){voice.stop()}
+                Button{
+                    if voice.readingAloud{voice.stop();return}
+                    voice.speak((topic.body+(topic.after ?? [])).joined(separator:"\n").replacingOccurrences(of:"**",with:""),reading:true)
+                }label:{
+                    Label(voice.readingAloud ? "停止朗读":"朗读正文",systemImage:voice.readingAloud ? "stop.fill":"speaker.wave.2")
+                        .font(.subheadline.weight(.medium)).frame(minHeight:44).contentTransition(.opacity)
+                }
             }.font(.subheadline).buttonStyle(.borderless)
             if !voice.notice.isEmpty{Text(voice.notice).font(.footnote)}
         }.onDisappear{voice.stop()}.onChange(of:phase){_,p in if p != .active{voice.stop()}}

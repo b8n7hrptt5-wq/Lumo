@@ -27,11 +27,22 @@ enum StudySkills {
     }
     static func instruction(_ type:String)throws->String {
         guard let ref=path[type] else {throw Missing()}
-        return try read(ref)
+        let base=try read(ref)
+        if type=="ask" || type=="morning" {
+            return base+"\n"+(try read("luma-study/references/coaching"))
+        }
+        return base
     }
-    static func handoff()throws->String {
+    static func handoff(style:String? = nil)throws->String {
         let entry=try read("luma-import/SKILL")
         guard let start=entry.range(of:"\n---\n") else {throw Missing()}
-        return try [String(entry[start.upperBound...]), read("luma-import/references/writing"),read("luma-import/references/format")].joined(separator:"\n\n")
+        let choice:String
+        switch style {
+        case "guided": choice="本次已选「从看懂到会做」的四个环节。其他要求仍需确认，互动和练习单独决定。\n"
+        case "parts": choice="本次希望在弹窗中自选「从看懂到会做」的部分环节。先让我多选，不要自动应用整套。\n"
+        case "custom": choice="本次由我自定教法，不采用「从看懂到会做」。请按我的目标、样稿和回答设计，不再推荐该方案。\n"
+        default: choice=""
+        }
+        return try choice + [String(entry[start.upperBound...]), read("luma-import/references/writing"),read("luma-import/references/format")].joined(separator:"\n\n")
     }
 }

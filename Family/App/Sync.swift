@@ -9,6 +9,48 @@ enum ReaderRole:String,Codable,CaseIterable {
 }
 struct LessonAttachment:Codable,Hashable {
     let format,caption,data:String
+    var modelID:String?
+}
+struct LocalQuestion:Codable,Hashable {
+    let section,stem:String
+    var options:[String]?,key:Int?,kind:String?,reason:String?,detail:String?,source:String?,reference:String?,evidence:String?
+    var subtype:String?,type:String?
+    var verified:Bool?,disputed:Bool?,aiSuggested:Bool?
+    enum CodingKeys:String,CodingKey {case subtype,type,verified,disputed,aiSuggested,section,stem,options,key,kind,reason,detail,source,reference,evidence,material,image,figure}
+    init(from decoder:Decoder)throws{
+        let c=try decoder.container(keyedBy:CodingKeys.self)
+        section=try c.decode(String.self,forKey:.section)
+        stem=try c.decode(String.self,forKey:.stem)
+        for key in [CodingKeys.material,.image,.figure] where c.contains(key) {
+            if try !c.decodeNil(forKey:key){kind="skip";return}
+        }
+        subtype=try? c.decode(String.self,forKey:.subtype)
+        type=try? c.decode(String.self,forKey:.type)
+        options=try? c.decode([String].self,forKey:.options)
+        key=try? c.decode(Int.self,forKey:.key)
+        kind=try? c.decode(String.self,forKey:.kind)
+        reason=try? c.decode(String.self,forKey:.reason)
+        detail=try? c.decode(String.self,forKey:.detail)
+        source=try? c.decode(String.self,forKey:.source)
+        reference=try? c.decode(String.self,forKey:.reference)
+        evidence=try? c.decode(String.self,forKey:.evidence)
+        verified=try? c.decode(Bool.self,forKey:.verified)
+        disputed=try? c.decode(Bool.self,forKey:.disputed)
+        aiSuggested=try? c.decode(Bool.self,forKey:.aiSuggested)
+    }
+    func encode(to encoder:Encoder)throws {
+        var c=encoder.container(keyedBy:CodingKeys.self)
+        try c.encode(section,forKey:.section);try c.encode(stem,forKey:.stem)
+        try c.encodeIfPresent(subtype,forKey:.subtype)
+        try c.encodeIfPresent(type,forKey:.type)
+        try c.encodeIfPresent(verified,forKey:.verified)
+        try c.encodeIfPresent(disputed,forKey:.disputed)
+        try c.encodeIfPresent(aiSuggested,forKey:.aiSuggested)
+        try c.encodeIfPresent(options,forKey:.options);try c.encodeIfPresent(key,forKey:.key)
+        try c.encodeIfPresent(kind,forKey:.kind);try c.encodeIfPresent(reason,forKey:.reason)
+        try c.encodeIfPresent(detail,forKey:.detail);try c.encodeIfPresent(source,forKey:.source)
+        try c.encodeIfPresent(reference,forKey:.reference);try c.encodeIfPresent(evidence,forKey:.evidence)
+    }
 }
 struct Topic:Codable,Identifiable,Hashable {
     let id,subject,unit,title:String
@@ -17,7 +59,9 @@ struct Topic:Codable,Identifiable,Hashable {
     var table:[[String]]?
     var after:[String]?
     var volume:String?,model:String?,demo:LessonAttachment?,labs:[LessonAttachment]?
+    var localQuestions:[LocalQuestion]?
     var recitation:[ReciteLine]?
+    var edition:String?,links:[[String:String]]?
     var starred=false,pageOnly=false,interactive=false
 }
 struct Drill:Codable,Identifiable,Hashable {
@@ -33,7 +77,7 @@ struct Assignment:Codable {
 }
 struct Student:Codable {
     let date:String,topics:[Topic],drills:[Drill],tasks:[Assignment]
-    struct Exam:Codable {let subject,date:String}
+    struct Exam:Codable {let subject,date:String;var clock:String?,learn:String?,review:String?}
     var exams:[Exam]?
     var resume:String?
     let streak:Int,unlocked:[String]

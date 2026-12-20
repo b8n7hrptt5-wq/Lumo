@@ -10,18 +10,32 @@ struct Root:View {
     @Environment(\.scenePhase) var phase
     var body:some View {
         TabView(selection:$f.tab){
-                StudyHome().tabItem{Label{Text("今天")}icon:{Image(uiImage:PocketMark.image("今天"))}}.tag(0)
+                StudyHome().tabItem{Label{Text("日历")}icon:{Image(systemName:"calendar")}}.tag(0)
                 PocketLibrary().tabItem{Label{Text("讲义")}icon:{Image(uiImage:PocketMark.image("讲义"))}}.tag(3)
                 PocketReview().tabItem{Label{Text("复习")}icon:{Image(uiImage:PocketMark.image("重练"))}}.tag(4)
             page("学情"){
-                ReportPage(detail:$detail)
+                HStack(spacing:12){
+                    Button{f.roomRequest="overview"}label:{QuickLink(title:"知识图谱",symbol:"point.3.connected.trianglepath.dotted")}
+                    Button{f.assistantSheet = .mastery}label:{QuickLink(title:"考点掌握",symbol:"checkmark.seal")}
+                }
+                Picker("查看学情",selection:$f.reportVisible){
+                    Text("课程进度").tag(false)
+                    Text("学习报告").tag(true)
+                }.pickerStyle(.segmented)
+                if f.reportVisible && f.bookOwner==f.workspaceID{ReportPage(detail:$detail)}
+                else if f.topics.isEmpty{ContentUnavailableView("还没有课程",systemImage:"books.vertical",description:Text("导入讲义后就能查看各科进度。"))}
+                else{SubjectMeters()}
             }.tabItem{Label{Text("学情")}icon:{Image(uiImage:PocketMark.image("学情"))}}.tag(1)
-            Conversation().tabItem{Label{Text("聊一聊")}icon:{Image(uiImage:PocketMark.image("聊一聊"))}}.tag(2)
+            Conversation().tabItem{Label{Text("Lumo")}icon:{Image(uiImage:PocketMark.image("聊一聊"))}}.tag(2)
         }.id(f.workspaceID)
         .onChange(of:f.workspaceID,initial:true){_,_ in f.openBook()}
         .modifier(CompanionUpdates())
         .sheet(isPresented:$f.examSheet){ExamPicker().presentationDetents([.large])}
+        .fullScreenCover(isPresented:Binding(get:{f.roomRequest != nil},set:{if !$0{f.roomRequest=nil}})){
+            PracticeRoomView(f:f).interactiveDismissDisabled()
+        }
         .sheet(isPresented:$f.reviewing){FlashSession()}
+        .sheet(item:$f.assistantSheet){AssistantDestination(page:$0)}
         .sheet(isPresented:$f.dress){Closet()}
         .task(id:phase == .active){
             guard phase == .active else{return}
@@ -31,7 +45,7 @@ struct Root:View {
                 f.update()
             }
         }.sheet(isPresented:$f.connect){CloudGuide()}
-        .tint(.luma).preferredColorScheme(.light)
+        .tint(.luma).preferredColorScheme(f.readerVisible ? nil:.light)
         .sheet(isPresented:$f.settings){Settings(open:{f.settings=false;DispatchQueue.main.asyncAfter(deadline:.now()+0.4){picker=true}})}
         .sheet(isPresented:Binding(get:{detail != nil},set:{if !$0{detail=nil}})){
             if let l=detail{Details(l:l){detail=nil;f.begin(l)}.presentationDetents([.medium,.large]).presentationDragIndicator(.visible)}
@@ -51,7 +65,7 @@ struct Root:View {
             ScrollView{
                 VStack(alignment:.leading,spacing:17){
                     HStack(spacing:10){
-                        Text(LocalizedStringKey(name)).font(.title2.weight(.semibold))
+                        Text(LocalizedStringKey(name)).font(.largeTitle.bold())
                         if f.demo{Text("示例").font(.caption.weight(.medium)).foregroundStyle(Color.muted).padding(.horizontal,9).padding(.vertical,5).background(.white.opacity(0.64),in:Capsule())}
                         Spacer()
                         CloudButton()

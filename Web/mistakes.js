@@ -119,6 +119,7 @@ const Mistakes=(()=>{
    const jump=target?.section?act('starGo:'+target.unit.id+':'+target.section.id,'回读 · '+safe(target.section.title),'link'):'';
    return '<div class="mistakeInfo"><small>材料出处</small>'+(origin||'<p>资料未注明出处</p>')+
      '<div class="mistakeLinks">'+act('wrong:'+b.id+':'+q.id,'查看原题','link')+jump+'</div>'+
+     (trail.length&&x.a.first?'<p>首次 '+safe(initial)+' → 最近重练 '+safe(labels[trail.at(-1)[1]])+'</p>':'')+
      '<small>作答记录</small><ol>'+logs+(x.a.first?'<li><time>'+(first||'日期不详')+'</time>首次 · '+initial+'</li>':'')+'</ol>'+
      (trail.length?'<small>最多显示最近 32 次重练，旧版仅有最后一次。</small>':'')+'</div>';
  }
@@ -154,10 +155,10 @@ const Mistakes=(()=>{
  function exams(state){
    if(!Array.isArray(state.exams?.attempts))return '';
    const reports=state.exams.attempts.flatMap((a,i)=>a?.status==='submitted'?
-     [row('examReview:'+i,a.title,new Date(a.ended).toLocaleDateString('zh-CN')+' · 查看原卷和重练','read')]:[]);
+     ['<div class="reportActions">'+row('examReview:'+i,a.title,new Date(a.ended||a.started).toLocaleString('zh-CN')+' · 查看原卷和重练','read')+act('eraseReview:'+i,'删除','link dangerLink')+'</div>']:[]);
    if(!reports.length)return '';
    return '<div class="mistakeExams"><h3>模考复习</h3>'+examDueLinks(Infinity)+
-     '<details><summary>查看已交试卷　'+reports.length+'</summary>'+reports.join('')+'</details></div>';
+     '<details open><summary>查看已交试卷　'+reports.length+'</summary>'+reports.join('')+'</details></div>';
  }
  function page(rows,reports){
    const subjects=[...new Set(rows.map(x=>x.b.subject))];
@@ -171,7 +172,7 @@ const Mistakes=(()=>{
       '<div class="mistakeCounts"><small role="status"></small><button type="button" class="link" data-removed hidden>已删除</button><button class="link" data-reset hidden>清除筛选</button></div>'+
       '<div class="mistakeItems"></div><button class="link" data-more hidden>显示更多</button>':
       '<div class="noMistakes">'+(typeof mascot==='function'?mascot(2).replace('id="gaze"',''):'')+'<p>暂时没有错题或待核的单元题。</p></div>')+
-     '<div class="foot">'+act('close','返回学习','link')+'</div></div>';
+     '<div class="foot">'+act('topics','专题练习与交卷记录','link')+act('labDoubts','演示疑问','link')+act('close','返回学习','link')+'</div></div>';
  }
  function open(list,state,today,lookup){
    let rows=collect(list,state,today,lookup,true);

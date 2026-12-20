@@ -7,13 +7,8 @@ extension Family {
         let required=student?.tasks.filter{!$0.optional} ?? [],pending=required.filter{!$0.done}
         var tile=DailyTile(day:student?.date ?? "",total:required.count,left:pending.count,minutes:pending.reduce(0){$0+$1.minutes},streak:student?.streak ?? 0,look:wearing,next:pending.first.map{$0.kind=="review" ? "复习":"阅读"} ?? "")
         guard bookOwner==workspaceID else{return .blank}
-        let today=DailyTile.key(.now)
-        let event=student?.exams?.first{$0.date>=today}
-        if let exam=book.exam{tile.exam=exam}
-        else if let event{
-            let fmt=DateFormatter();fmt.locale=Locale(identifier:"en_US_POSIX");fmt.dateFormat="yyyy-MM-dd"
-            tile.exam=fmt.date(from:event.date);tile.subject=event.subject
-        }
+        if let next=upcomingExam{tile.exam=next.date;tile.subject=next.name}
+        else if let exam=book.exam{tile.exam=exam}
         let all=topics
         tile.completed=all.filter{book.completed[$0.id] != nil || $0.macDone==true}.count
         tile.lessons=all.count
@@ -76,7 +71,7 @@ struct CompanionUpdates:ViewModifier {
             case "daily": f.period = .day;f.select(6);f.tab=1
             case "today": f.tab=0
             case "exam": f.tab=0;f.examSheet=true
-            case "review": f.tab=4;f.reviewing=f.activeCards.contains{$0.due<=Date()}
+            case "review": f.flashcards=true;f.tab=4;f.reviewing=f.activeCards.contains{$0.due<=Date()}
             case "resume": if let t=f.currentTopic{f.read(t)}else{f.tab=3}
             case "progress": f.readingPath=[];f.tab=3
             case "closet": f.dress=true

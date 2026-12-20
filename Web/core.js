@@ -26,7 +26,8 @@ const Core = (() => {
     // Optional source material must stay absent when unavailable. Never invent
     // an answer or a scoring key, and never infer one from a rubric.
     const allowed=['kind','id','section','source','stem','material','hint','reason','detail','evidence','reference','rubric',
-                   'sealed','simulation','quarantine'];
+                   'sealed','simulation','quarantine','subtype','type'];
+    for(const k of ['subtype','type'])if(q[k]!==undefined)check(['text','written','blank','short','experiment','填空题','问答题','实验题'].includes(q[k]),'书面题型无效。');
     const plain=v=>text(v)&&!/<!|<\?|<\s*\/?\s*[a-z][\w:-]*(?:\s+[^<>]*)?\/?>|\b(?:https?|s?ftp|file|javascript|vbscript|blob):|\bdata:\s*(?:[a-z][a-z0-9.+-]*[;/]|[,;])|!\[[^\]\n]*\]\s*\(|!\[\[|\]\s*\(\s*\/\/|(?:^|\s)\/\/[a-z0-9.-]+\.[a-z]{2,}/iu.test(v);
     check(!Object.hasOwn(q,'options')&&!Object.hasOwn(q,'key'),'书面题不能带选项或单选答案下标。');
     check(Object.keys(q).every(k=>allowed.includes(k)),'书面题含不支持的字段。');

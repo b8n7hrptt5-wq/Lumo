@@ -82,3 +82,58 @@ struct ModelShelf {
     }
 }
 
+
+extension ModelShelf.Entry {
+    var identity:String { "asset-"+CourseProof.digest(Data((file ?? url ?? "").utf8)) }
+}
+
+extension ModelShelf {
+    struct LinkFile:Decodable {
+        let version:Int
+        let links:[Link]
+        struct Link:Decodable {
+            let id,subject,unit,section,edition,file:String
+            let volume:String?
+            let anchor:[String:String]
+        }
+    }
+    func links(in dir:URL)throws->[LinkFile.Link]{
+        let file=dir.appendingPathComponent("anchors.json")
+        guard FileManager.default.fileExists(atPath:file.path) else{return []}
+        let doc=try JSONDecoder().decode(LinkFile.self,from:DocumentImport.read(file,limitMB:1))
+        guard doc.version==1,doc.links.count<=2000,Set(doc.links.map(\.id)).count==doc.links.count else{throw Issue.invalid}
+        return doc.links
+    }
+    func editURL(_ r:[String:Any])throws->URL{
+        let key=try JSONEncoder().encode(["subject","volume","unit","edition"].map{r[$0] as? String ?? ""})
+        return root.appendingPathComponent("lab-"+CourseProof.digest(key)+".json")
+    }
+    func saveLinks(_ r:[String:Any])throws{
+        guard let list=r["edits"] as? [[String:Any]],list.count<=2000 else{throw Issue.invalid}
+        let bytes=try JSONSerialization.data(withJSONObject:list)
+        guard bytes.count<=1024*1024 else{throw Issue.invalid}
+        try bytes.write(to:editURL(r),options:.atomic)
+    }
+    func index(_ r:[String:Any])throws->[String:Any]{
+        var items=[[String:Any]](),links=[[String:String]](),counts=[String:Int]()
+        let volume=r["volume"] as? String ?? "",edition=r["edition"] as? String ?? "基础"
+        for folder in try sources(){
+            let list=try entries(folder).filter{$0.subject==r["subject"] as? String && $0.unit==r["unit"] as? String && ($0.volume==nil || $0.volume==volume)}
+            for e in list{
+                let i=counts[e.section,default:0]
+                items.append(["section":e.section,"id":e.identity,"title":e.title,"index":i])
+                counts[e.section]=i+1
+            }
+            for a in (try? self.links(in:folder)) ?? [] where a.edition==edition && (a.volume==nil || a.volume==volume){
+                guard let e=list.first(where:{$0.subject==a.subject && $0.unit==a.unit && $0.section==a.section && $0.file==a.file}),
+                      let quote=a.anchor["quote"],!quote.isEmpty else{continue}
+                var l=a.anchor.filter{["quote","before","after","block","label","kind","note","sources"].contains($0.key)}
+                l["model"]=e.identity;l["id"]=a.id;l["section"]=a.section;l["edition"]=edition;l["label"]=l["label"] ?? e.title
+                links.append(l)
+            }
+        }
+        let url=try editURL(r)
+        let edits=(try? JSONSerialization.jsonObject(with:DocumentImport.read(url,limitMB:1)) as? [[String:Any]]) ?? []
+        return ["items":items,"links":links,"edits":edits]
+    }
+}

@@ -204,3 +204,27 @@ test('换卷写入失败停在暂停页，仍可接着做',async()=>{
  assert.equal(s.view(),'paused');assert.match(s.info.textContent,/未保存/);
  s.saveHook();await s.tap('resume');assert.equal(s.current().answers.second,'答案保留');
 });
+test('暂停后可取消放弃，写入失败不丢草稿，确认放弃不交卷也不计分',async()=>{
+ const s=session();
+ await s.tap('start');s.type(1,'尚未完成');await s.tap('pause');
+ const saved=clone(s.current());
+ await s.tap('abandon');assert.equal(s.view(),'discard');await s.tap('cancelDiscard');
+ assert.equal(s.view(),'paused');assert.deepEqual(clone(s.current()),saved);
+ await s.tap('abandon');s.saveHook(()=>Promise.reject(Error('人工写入失败')));await s.tap('confirmDiscard');
+ assert.deepEqual(clone(s.current()),saved);assert.match(s.info.textContent,/保留/);
+ s.saveHook();await s.tap('abandon');await s.tap('confirmDiscard');
+ assert.equal(s.view(),'list');assert.equal(s.snapshot().exams.attempts.length,0);
+});
+
+test('删除一次交卷，不删同卷的另一份交卷、暂停草稿和原卷；失败时恢复',async()=>{
+ const file=paper(),a=E.start({id:file.id,minutes:1,title:'合成卷',subject:'测试'},1000);
+ const seed={exams:{attempts:[{...a,status:'submitted',ended:2000},{...a,status:'paused',left:40000},{...a,status:'submitted',ended:6000}],later:[]}};
+ const s=session([file],seed);
+ await s.tap('history:2');const displayed=clone(s.st);await s.tap('erase');await s.tap('keepAttempt');
+ assert.deepEqual(clone(s.st),displayed);
+ await s.tap('history:2');await s.tap('erase');s.saveHook(()=>Promise.reject(Error('write failed')));
+ await s.tap('eraseAttempt');assert.deepEqual(clone(s.st),displayed);
+ s.saveHook(null);await s.tap('eraseAttempt');
+ assert.deepEqual(s.snapshot().exams.attempts,seed.exams.attempts.slice(0,2));
+ const r=session([file],s.snapshot());await r.tap('preview:control');await r.tap('list');await r.tap('draft:1');assert.equal(r.view(),'paused');
+});

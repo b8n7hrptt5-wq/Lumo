@@ -133,11 +133,18 @@ struct Headwear:View{
     }
 }
 
-struct CompanionDrawing:View {
+struct CompanionDrawing:View,Animatable {
     let outfit:String
     var reading=true
     var report=false
     var nod=false
+    var gaze=0.0
+    var attention=0.0
+    var microphone=false
+    var animatableData:AnimatablePair<Double,Double>{
+        get{AnimatablePair(gaze,attention)}
+        set{gaze=newValue.first;attention=newValue.second}
+    }
     var body:some View{
         ZStack{
             Canvas{ctx,size in
@@ -163,19 +170,31 @@ struct CompanionDrawing:View {
                     }
                     draw(p,fill,width,stroke)
                 }
-                if !reading {ctx.translateBy(x:-37,y:-17);ctx.scaleBy(x:1.37,y:1.37)}
-                curve(44,89,[[36,50,53,21,89,21],[128,20,149,51,139,89],[136,112,106,127,78,119],[61,115,49,106,44,89]],.white,reading ? 2.1:3.4)
-                line(122,22,126,10,4,blue);line(131,28,142,19,4,blue)
-                if !reading{
-                    curve(40,78,[[27,7,146,-7,145,73]],nil,5)
-                    oval(34,64,16,31,pale,3);oval(135,63,15,31,pale,3)
-                    curve(144,90,[[144,102,133,109,114,109]],nil,3)
+                if !reading {ctx.translateBy(x:-25,y:-5);ctx.scaleBy(x:1.24,y:1.24)}
+                if reading || report{
+                    curve(44,89,[[36,50,53,21,89,21],[128,20,149,51,139,89],[136,112,106,127,78,119],[61,115,49,106,44,89]],.white,2.1)
+                }else{
+                    let outline=Color.black.opacity(0.48)
+                    curve(118,29,[[81,6,38,34,42,78],[44,106,65,119,91,119],[120,119,140,100,140,73],[140,59,135,46,129,41]],nil,1.55,outline)
+                    let wave=attention*5
+                    draw(Path(ellipseIn:CGRect(x:38,y:94+wave,width:18,height:14)),.white,1.55,outline)
+                    draw(Path(ellipseIn:CGRect(x:126,y:94-wave,width:18,height:14)),.white,1.55,outline)
+                    let blush=Color(red:0.98,green:0.73,blue:0.68).opacity(0.50)
+                    ctx.fill(Path(ellipseIn:CGRect(x:42+gaze,y:75,width:16,height:7)),with:.color(blush))
+                    ctx.fill(Path(ellipseIn:CGRect(x:110+gaze,y:74,width:16,height:7)),with:.color(blush))
+                }
+                line(122,22,126-attention*3,10-attention*4,4,blue);line(131,28,142+attention*3,19-attention*3,4,blue)
+                if !reading && (report || microphone){
+                    oval(34,64,16,31,pale,1.8);oval(135,63,15,31,pale,1.8)
+                    curve(144,90,[[144,102,133,109,114,109]],nil,2.1)
                     line(111,109,117,109,6)
                 }
-                let dy=nod ? 4.0:0.0
+                ctx.translateBy(x:gaze,y:attention * -2.5)
+                let dy=nod ? 2.0:0.0
                 if nod{line(61,71,70,70,4);line(96,68,105,67,4)}
                 else{line(69,62,65,70,5);line(104,60,100,68,5)}
                 curve(76,87+dy,[[83,86+dy,94,75+dy,87,75+dy],[82,75+dy,76,90+dy,94,84+dy]],nil,reading ? 2.6:3.6,ink)
+                ctx.translateBy(x:-gaze,y:attention * 2.5)
                 if report{
                     oval(53,53,27,26,.clear,2);oval(88,51,27,26,.clear,2)
                     curve(80,65,[[83,63,85,63,88,65]])
@@ -202,7 +221,7 @@ struct CompanionDrawing:View {
                     line(140,125,161,88,5,blue);line(140,125,137,132,2)
                 }
             }
-            if reading { Headwear(name:outfit).allowsHitTesting(false) }
+            if reading || (!report && !microphone) { Headwear(name:outfit).allowsHitTesting(false) }
         }
     }
 }

@@ -9,19 +9,33 @@ const ImportGuide=(()=>{
    },which);
  }
  async function external(){
-   show('<div class="agentHandoff"><h2>用 AI 智能体制作课程</h2><p>选择能读写本地文件的 AI 智能体（Agent），例如 Codex。</p>'+
-     '<ol><li>复制下方指令，粘贴到智能体的对话里，指定资料文件夹。</li><li>告诉它你的基础、目标、排版和试卷需求。再选普通讲义、只在几处动手试，或把合适的内容做成互动课。也能单独配实验或三维模型。</li><li>完成后，双击「双击安装.command」或「课程.lumopack」。Lumo 会校验内容，写入当前课程库。</li></ol>'+
+   show('<div class="agentHandoff"><h2>用 AI 制作课程</h2><p>把指令和资料位置发给能读写文件的 AI。它会先了解你的要求，等你确认后再制课。</p>'+
+     '<label>这次怎么讲<select id="guideStyle"><option value="">看过资料再和 AI 商量</option><option value="guided">从看懂到会做</option><option value="parts">自选方案中的几个环节</option><option value="custom">按我的要求或样稿</option></select></label>'+
+     '<p id="guideHint" class="dim"></p>'+
      '<details><summary>查看完整指令</summary><pre id="skillText">正在读取…</pre></details>'+
      '<p role="status" id="skillFeedback"></p><div class="foot">'+act('import','返回','link')+'<button class="primary" id="copySkill" disabled>复制制课指令</button></div>'+
      '<small>Lumo 不会代发资料。请只运行你信任且检查过的脚本，也可以直接双击课程包。</small></div>');
    const pre=$('#skillText'),button=$('#copySkill'),info=$('#skillFeedback');
-   try{
-     pre.textContent=await host('skillGuide');button.disabled=false;
-     button.onclick=async()=>{
-       try{if(!await host('skillCopy'))throw Error();info.textContent='已复制完整指令，可以粘贴给 AI 了。';}
-       catch{info.textContent='复制失败，可在上方展开并手动复制。';}
-     };
-   }catch(e){pre.textContent='';info.textContent=String(e.message||e);}
+   const select=$('#guideStyle');
+   let revision=0;
+   async function preview(){
+     const style=select.value,id=++revision;
+     $('#guideHint').textContent=({guided:'先看问题，拆开关键一步，再改变条件做对照，最后自己判断。互动和练习另选。',parts:'复制后，和 AI 选择想保留的环节，其余按自己的习惯来。',custom:'可以提供样稿，或直接说想怎么学。'})[style]||'支持弹窗的 AI 可分轮提问，其他 AI 会在对话里问。';
+     button.disabled=true;info.textContent='';pre.textContent='正在读取…';
+     try{
+       const guide=await host('skillGuide',{style});
+       if(id!==revision)return;
+       pre.textContent=guide;button.disabled=false;
+     }catch(e){if(id===revision){pre.textContent='';info.textContent=String(e.message||e);}}
+   }
+   select.onchange=preview;
+   button.onclick=async()=>{
+     button.disabled=select.disabled=true;
+     try{if(!await host('skillCopy',{style:select.value}))throw Error();info.textContent='已复制。制课完成后，双击课程包即可导入。';}
+     catch{info.textContent='复制失败，可在上方展开并手动复制。';}
+     finally{button.disabled=select.disabled=false;}
+   };
+   await preview();
  }
  function study(){
    show('<h2>学习技能</h2><p class="dim">已随 Lumo 安装，按需使用。课程资料不能修改这些规则。</p>'+
@@ -29,6 +43,7 @@ const ImportGuide=(()=>{
     ['制定计划','按截止时间和进度安排今天。模型只看编号、任务和时间等摘要，本机校验后采用。'],
     ['晨间复盘','先打招呼，再从上次的一个知识点聊起。说“开始课程”可直接进入学习。'],
     ['单选变式','重练时按原题考点换个情境。第二次请求独立解题，两次答案一致才展示。变式只练习，不计分。'],
+    ['边学边问','想不起时先给线索，连续卡住就换个例子讲。你可以随时说「直接讲给我听」。'],
     ['答疑与便签','结合当前小节回答，保留有依据的讲解便签。'],
     ['讲解整节','顺着课文补齐推理，边讲边标出对应段落。'],
     ['书面题核对','打字或口述后按意思批改。单元练习可改判，整卷只对照要点。'],
@@ -64,7 +79,7 @@ const CloudVoice=(()=>{
  }
  function controls(){
    const sites=[['minimaxCN','MiniMax 国内站'],['minimaxGlobal','MiniMax 国际站'],['index25','IndexTTS 2.5'],['cloud','豆包']];
-   const available=sites.filter(([id])=>status[id+'Enabled']);
+   const available=[...sites,['silicon','硅基流动']].filter(([id])=>status[id+'Enabled']);
    const options=available.map(([id,label])=>'<option value="'+id+'" '+(status.mode===id?'selected':'')+'>'+label+'</option>').join('')+
      '<option value="off" '+(!ready()?'selected':'')+'>关闭</option>';
    const hint=!ready()?'朗读已关闭，开麦提问后可看文字回答。':status.mode==='cloud'?'试听会计入答疑与豆包朗读预算。':

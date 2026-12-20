@@ -1,18 +1,21 @@
-# 换台设备接着读
+# 传送讲义与阅读进度
 
-比如晚上在 Windows 上练了「路程与位移」，第二天想在手机上重做错题。两边都要用接力库，Mac 与 iPhone 原有的 iCloud 课程库另行保存。
+Mac 从「文件」进入，iPhone 从「设置」进入。两端直接使用当前课程。日常在自己的 Mac 和 iPhone 之间读书，建议用下方的 iCloud 同步。
 
-| 设备 | 从哪打开 |
-| --- | --- |
-| [Windows](Windows.md) | 打开 Lumo.exe |
-| [Android](Android.md) | 打开 Lumo |
-| [Mac](Build.md#mac) | 文件 → 跨设备接力，在默认浏览器打开本地页面。请固定使用同一个浏览器和用户配置 |
-| [iPhone](Build.md#iphone) | 设置 → 跨设备接力 |
+1. 发送时选一章，点「导出文件」，通过隔空投送、云盘或其他方式把 JSON 文件传到自己的另一台设备。
+2. 在接收端打开同一入口，选择文件，查看章节和阅读位置，确认后接收。文件有多章时，先选要接收的一章。
+3. 单章文件包含正文、表格、阅读位置和收藏。练习、批注和外部模型留在原设备。文件未加密，请勿公开。
 
-1. 在电脑打开接力库，点「课程 → 导入」。可多选 UTF-8 的 TXT、纯文字 Markdown、单元 JSON 或 JSONL。示例包选 courses 文件夹内的 JSON。每次最多 100 个文件，库容量 500 个单元、10 MiB。文档原件和外部模型请在 Mac 完整版使用。
-2. 学完点右上角「接力 → 导出接力文件」。只发给自己的设备。文件是明文，含课程、阅读位置、笔记、收藏、作答和造型。
-3. 手机点「接力 → 导入文件」，选刚才那一份 JSON，核对课程名和数量。确认后会替换手机的接力库。普通课程文件则追加到目录。换回电脑时反向操作。
-4. 不小心选错，点「接力 → 找回上次移除或替换前的接力库」。只保留最近一份。两边同时修改不会合并，先导出各自要留的内容。清除浏览器数据、换浏览器或卸载应用前也请导出。
+## 与 Windows 或 Android 互传
+
+0.2.0 预览版从 Windows 侧栏「传课」或安卓「讲义 → 传送讲义」进入。接收时点「选择传课文件」。发送时选一章，点「导出文件」。旧版 0.1.0 使用「接力」入口。
+
+## Windows 和 Android 之间迁移整库
+
+1. 打开 Lumo，点「讲义 → 导入」。可多选 UTF-8 的 TXT、纯文字 Markdown、单元 JSON 或 JSONL。示例包选 courses 文件夹内的 JSON。每次最多 100 个文件，库容量 500 个单元、10 MiB。文档原件和外部模型请在 Mac 完整版使用。
+2. 在传送讲义页点「整库备份与恢复 → 导出整库」。只发给自己的设备。文件是明文，含课程、阅读位置、笔记、收藏、作答和造型。
+3. 手机点「选择传课文件」，选刚才那一份 JSON，核对课程名和数量。确认后会替换手机的接力库。普通课程文件则追加到目录。换回电脑时反向操作。
+4. 不小心选错，点「整库备份与恢复 → 找回上次移除或替换前的课程库」。只保留最近一份。两边同时修改不会合并，先导出各自要留的内容。清除浏览器数据、换浏览器或卸载应用前也请导出。
 
 <a id="safari"></a>
 
@@ -26,4 +29,4 @@ iPhone 原生版的这套构建流程需要 Mac 和 Xcode。没有 Mac 时，可
 
 ## English
 
-Open Relay on both devices. Windows and Android open it directly. On Mac, use the File menu. On iPhone, open Settings. Choose 课程 to import lesson files. Use 接力 → 导出接力文件 to export, then 接力 → 导入文件 on the destination. Check the preview before replacing your library. There is one undo snapshot. Keep the unencrypted JSON private. This is a manual transfer, separate from Apple iCloud sync. With Windows and no Mac, you can serve only the generated index.html from your own trusted HTTPS origin and open it in Safari. This browser path has not been verified on an iPhone.
+Use File on Mac or Settings on iPhone to send a chapter or receive one from a file. A single chapter includes text, tables, reading position and bookmarks. Notes, exercises and external models stay on the original device. On Windows or Android, use 传课 or 讲义 → 传送讲义 in 0.2.0 to send or receive a chapter or back up the library. A full library transfer between those two platforms replaces the destination library after confirmation. Keep the unencrypted file private. For ongoing sync between Apple devices, use iCloud.

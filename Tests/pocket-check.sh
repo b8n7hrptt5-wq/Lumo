@@ -10,3 +10,12 @@ swiftc Family/App/Recitation.swift "$tmp/Topic.swift" Tests/CheckRecitation.swif
 "$tmp/recite"
 swiftc "$tmp/Issues.swift" Tests/SyncFolders.swift -o "$tmp/folders"
 "$tmp/folders"
+sed '/^struct MemoryLists:/,$d' Family/App/MemoryLists.swift | sed 's/import SwiftUI/import Foundation\
+import Combine/' >"$tmp/Job.swift"
+sed -n '/^enum LocalPocket {/,/^}/p' Family/App/Sync.swift | sed 's/URL.applicationSupportDirectory/URL(fileURLWithPath:CommandLine.arguments[1])/;s/\.atomic,\.completeFileProtection/.atomic/' >>"$tmp/Job.swift"
+swiftc Family/App/Recitation.swift "$tmp/Topic.swift" "$tmp/Job.swift" Tests/CheckRecitationJob.swift -o "$tmp/job"
+"$tmp/job" "$tmp"
+swiftc -D CHECK App/Silicon.swift App/AnswerRelay.swift Family/App/Recall.swift Tests/CheckInteraction.swift -o "$tmp/interactions"
+"$tmp/interactions"
+swiftc Family/App/{Report,Briefing,Classroom}.swift Tests/CheckReportFacts.swift -o "$tmp/report-facts"
+"$tmp/report-facts"

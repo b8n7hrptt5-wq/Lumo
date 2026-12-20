@@ -66,19 +66,35 @@ globalThis.StyleMemory=(()=>{
    '<label><input id="rememberPrefs" type="checkbox"> 回答时参考我的记忆</label>'+
    '<label><input id="autoPrefs" type="checkbox"> 聊天时自动记住习惯</label>'+
    '<p>明确说「以后……」可以直接记住。其他习惯反复出现后再记。每个课程库单独保存，开启后会把记忆提供给当前答疑模型。</p>'+
-   '<label for="memTalk">我希望 Lumo 记住</label><textarea id="memTalk" rows="7" placeholder="比如，讲物理时先用坐火车的例子，再写公式。"></textarea>'+
-   '<small>每行一条，直接改写或删掉一行。最多 40 条，每条 120 字。请勿填写密钥和私人信息。</small>'+
+   '<h3>我希望 Lumo 记住</h3><div id="memoryLines"></div><button type="button" id="addPref" class="link">＋ 添加一条</button>'+
+   '<small>最多 40 条，每条 2 到 120 字。请勿填写密钥和私人信息。</small>'+
    '<p id="memoryHint" role="status"></p><div class="foot"><button class="link" id="forgetPrefs">清空文字</button><button id="savePrefs" class="primary">保存</button></div></div>');
-   const field=$('#memTalk'),enabled=$('#rememberPrefs'),auto=$('#autoPrefs');
-   field.value=m.items.map(r=>r.text).join('\n');enabled.checked=m.enabled;auto.checked=m.auto;
+   const fields=$('#memoryLines'),enabled=$('#rememberPrefs'),auto=$('#autoPrefs');
+   const add=text=>{
+     const line=document.createElement('div'),field=document.createElement('textarea'),del=document.createElement('button');
+     field.rows=2;field.placeholder='比如，讲物理时先用坐火车的例子，再写公式。';
+     field.setAttribute('aria-label','偏好文字');field.value=text;
+     del.type='button';del.textContent='删除';del.className='link';
+     del.onclick=()=>{line.remove();if(!fields.children.length)add('');syncRows();$('#memoryHint').textContent='保存后生效。'};
+     line.append(field,del);fields.append(line);return field;
+   };
+   const syncRows=()=>{
+     fields.querySelector('textarea').id='memTalk';
+     $('#addPref').disabled=fields.children.length>=40;
+   };
+   m.items.length?m.items.forEach(x=>add(x.text)):add('');syncRows();
+   $('#addPref').onclick=()=>{add('').focus();syncRows()};
+   enabled.checked=m.enabled;auto.checked=m.auto;
    const sync=()=>{auto.disabled=!enabled.checked;};
    enabled.onchange=sync;sync();
-   $('#forgetPrefs').onclick=()=>{field.value='';field.focus();$('#memoryHint').textContent='保存后会清除本库的记忆。';};
-   $('#savePrefs').onclick=()=>{
-     const lines=[...new Set(field.value.split('\n').map(tidy).filter(Boolean))];
+   $('#forgetPrefs').onclick=()=>{fields.replaceChildren();add('').focus();syncRows();$('#memoryHint').textContent='保存后会清除本库的记忆。';};
+   $('#savePrefs').onclick=async()=>{
+     const lines=[...new Set(Array.from(fields.querySelectorAll('textarea')).flatMap(field=>field.value.split('\n')).map(tidy).filter(Boolean))];
      if(lines.length>40||lines.some(x=>!safeText(x))){$('#memoryHint').textContent='请检查内容，每行 2 到 120 字，最多 40 行，避开私人信息和链接。';return;}
-     const items=lines.map((text,i)=>m.items.find(x=>tidy(x.text)===text)||{text,key:m.items[i]?.key||'',manual:true});
-     commit({...m,items,pending:[],enabled:enabled.checked,auto:auto.checked});Panels.settings('voice');
+     const items=lines.map((text,i)=>m.items.find(x=>tidy(x.text)===text)||{text,key:'',manual:true});
+     if(!items.length&&m.items.length&&!await StudyTools.confirm('删除本库的全部文字记忆？','保留课程、学习记录和收藏。'))return;
+     if(!fields.isConnected)return;
+     if(await StudyTools.change(st,'styleMemory',{...m,items,pending:[],enabled:enabled.checked,auto:auto.checked}))Panels.settings('memory');
    };
  }
  return {learn,request,context,open,read};

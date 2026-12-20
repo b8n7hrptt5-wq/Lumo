@@ -2,7 +2,7 @@
 const Tutor=(()=>{
  let status={enabled:false},room=null,dAt=0,turns=[],morningRound=0;
  const enabled=group=>status.enabled&&status[group]>0&&(group!=='chat'||status.chatEnabled!==false);
- const provider=()=>status.provider==='openai'?'OpenAI':'DeepSeek';
+ const provider=()=>status.provider==='silicon'?'硅基流动':status.provider==='openai'?'OpenAI':'DeepSeek';
  const init=async()=>{status=await host('aiStatus');};
  const yuan=n=>(n/1e6).toFixed(2);
  async function ask(type,context){
@@ -28,6 +28,8 @@ const Tutor=(()=>{
  // reinterpret its reply or retry the same command with the offline parser.
  async function modelTurn(type,payload,offer,live){
    const assistant=globalThis.LumoAssistant,library=st,route=st.route,date=day(),sent=Date.now();
+   const local=live(true)&&globalThis.StudyDesk?.command(payload.question);
+   if(local)return {operation:true,reply:await local};
    const field=type==='morning'?'brief':'summary';
    const meta=[payload[field]];
    if(assistant){
@@ -36,9 +38,10 @@ const Tutor=(()=>{
      meta.push('Lumo 当前状态（数据） '+assistant.toolContext(offer));
    }
    const result=await ask(type,{...payload,[field]:meta.filter(Boolean).join('\n')});
-   if(!live(!!(result.tool||result.intent))||library!==st||route!==st.route||day()!==date||Exam.visible())return null;
-   if(result.tool){
-     const hit=assistant?.tool(result.tool,payload.question,Date.now()-sent<90000?offer:null);
+   if(!live(!!(result.program||result.tool||result.intent))||library!==st||route!==st.route||day()!==date||Exam.visible())return null;
+   if(result.program||result.tool){
+     if(Date.now()-sent>=90000)return {operation:true,reply:'这条请求等得太久，操作已取消。'};
+     const hit=result.program?assistant?.program(result.program,payload.question):assistant?.tool(result.tool,payload.question,Date.now()-sent<90000?offer:null);
      return {operation:true,reply:hit?.line||'这次没有执行操作。',handled:hit?.handled,offer:hit?.offer};
    }
    if(result.intent&&assistant){
@@ -66,19 +69,27 @@ const Tutor=(()=>{
    clearTimeout(r.idle);
    r.idle=setTimeout(()=>{if(recording===r)shutdownMic();},30000);
  }
- const voiceInputs=new WeakMap();
+ const voiceInputs=new WeakMap(),voiceSubmit=new WeakMap();
  let recognizing=false;
  async function recognize(button){
-   if(recognizing||micMode||morningBusy())return toast('请先完成当前输入');
+   const status=button.closest('.answerSpeech')?.querySelector('[role=status]');
+   const report=message=>{if(status)status.textContent=message;else toast(message)};
+   if(recognizing||micMode||morningBusy())return report('请先完成当前输入');
    const field=button.closest('.answerSpeech')?.previousElementSibling||button.closest('.talkBox')?.querySelector('input')||button.closest('.materialIntake')?.querySelector('textarea');
-   if(!field||field.hidden||field.disabled||field.readOnly)return;
    const mode=button.dataset.recognize;
+   const paper=mode==='phone' && field?.hidden && field.closest('.writtenEntry')?.querySelector('.onPaper:checked');
+   if(!field||(field.hidden&&!paper)||field.disabled||field.readOnly)return report('当前题目无法填入，请先回到可作答的题目。');
    recognizing=true;button.disabled=true;button.setAttribute('aria-busy','true');
    const original=button.textContent;
-   button.textContent='…';
+   button.textContent=mode==='phone'?'正在连接 iPhone…':'…';
+   if(status)status.textContent='';
    try{
-     const text=await host('recognize',{mode});
-     if(!text||!field.isConnected||field.disabled||field.hidden||field.readOnly)return;
+     const label=mode==='phone'?(field.getAttribute('aria-label')||'书面题').slice(0,40):'';
+     const text=await host('recognize',{mode,label});
+     if(!text||!field.isConnected||field.disabled||field.readOnly)return;
+     // Only leave paper-only mode once the user has accepted OCR and we have text.
+     if(field.hidden && paper?.checked && !paper.disabled)paper.click();
+     if(field.hidden||!field.isConnected)return;
      const next=field.value+(field.value?(field.matches('textarea')?'\n':' '):'')+text;
      if(field.maxLength>0&&next.length>field.maxLength){
        const result=document.createElement('textarea');
@@ -89,7 +100,7 @@ const Tutor=(()=>{
      if(mode==='speech')voiceInputs.set(field,next.trim());
      field.dispatchEvent(new Event('input',{bubbles:true}));
      field.focus();toast('请核对识别结果，确认后再提交');
-   }catch(error){toast(String(error.message||error));}
+   }catch(error){report(String(error.message||error));}
    finally{recognizing=false;button.disabled=false;button.removeAttribute('aria-busy');button.textContent=original;}
  }
  if(typeof document!=='undefined')document.addEventListener('click',e=>{
@@ -166,8 +177,9 @@ const Tutor=(()=>{
  }
  function say(area,text,finished){
    if(!CloudVoice.ready()||!area.isConnected||panel.open||room||micMode||Exam.visible())return;
+   const redo=$('#retrySpeech');if(redo)redo.hidden=true;
    // A tracked ID allows Escape to resume only an actual interrupted reply.
-   return Guide.start({el:area,finished,speechFailed:()=>area.closest?.('.audioArrival')?.classList.add('showWords'),
+   return Guide.start({el:area,finished,speechFailed:()=>{const redo=$('#retrySpeech');if(redo&&area.isConnected){redo.hidden=false;redo.onclick=()=>{redo.hidden=true;void say(area,text)}}},
      playState:value=>{area.closest?.('.audioArrival')?.classList.toggle('voicing',!!value);if(!value)signalReady();}},{reply:text});
  }
  function textMode(keep=false){
@@ -175,7 +187,7 @@ const Tutor=(()=>{
    if(!s)return;
    s.interrupted=true;shutdownMic();Guide.end(false);host('stop');
    s.observer?.disconnect();
-   s.el.classList.remove('spoken');s.el.classList.remove('writtenReply');
+   s.el.classList.remove('spoken','lecture','writtenReply');
    $('#luma')?.classList.add('asking');
    const log=s.el.querySelector('.chatLog');
    log.style.display='';log.scrollTop=log.scrollHeight;
@@ -238,7 +250,7 @@ const Tutor=(()=>{
    }
    const s=room;
    if(v.type==='error'||Exam.visible()){
-     if(s?.voice)textMode(true);else shutdownMic();
+     if(s?.voice)close();else shutdownMic();
      toast(v.text||'语音输入已关闭');return;
    }
    if(micMode==='lesson'&&s?.voice&&(v.type==='suspended'||v.type==='resumed')){
@@ -277,7 +289,7 @@ const Tutor=(()=>{
    shutdownMic();Guide.end(false);host('stop');s.recentSpeech=null;s.interrupted=true;
    micMode='lesson';s.voice=true;s.blocked=false;const expected=sessionId;
    const info=s.el.querySelector('.chatState');s.el.classList.add('spoken');
-   s.el.querySelector('.chatLog').style.display=CloudVoice.ready()?'':'block';
+   s.el.querySelector('.chatLog').style.display='';
    info.textContent='正在开麦…';
    s.el.classList.remove('full');
    const wide=s.el.querySelector('.wide');
@@ -296,13 +308,19 @@ const Tutor=(()=>{
      if(!s.blocked){voiceReady=true;globalThis.LumaMotion?.mood('listening',true);info.textContent='正在听';}
    }catch(e){
      if(sessionId!==expected)return;
-     textMode();info.textContent=String(e.message||e);
+     close();toast(String(e.message||e));
    }
  }
  function hold(click=false){
    const rest=panel.open?$('#breakCommands'):null;
    const field=rest?.querySelector('input')||$('#morning input');
    if(!field||field.disabled||micMode||morningBusy()||room)return;
+   const home=field.closest('.audioArrival');
+   if(home){
+     if(home.classList.contains('typing'))home.classList.remove('typing','showWords');
+     const redo=$('#retrySpeech');if(redo)redo.hidden=true;
+     field.blur();
+   }
    holdField=field;speechDraft='';
    const dock=rest?.querySelector('button')||$('#arrivalMic');
    if(dock){dock.setAttribute('aria-pressed','true');Guide.end();++morningAudio;}
@@ -319,8 +337,8 @@ const Tutor=(()=>{
        const ok=await host('micStart',{continuous:click,hints:vocabulary()});
        if(expected!==sessionId)return;
        if(!ok)throw Error('麦克风未开启。');
-       hint.textContent='在听 · 松开后检查文字，回车发送';voiceReady=true;globalThis.LumaMotion?.mood('listening',true);
-     }catch(e){if(expected===sessionId){shutdownMic();dock?.closest('.audioArrival')?.classList.add('showWords','typing');toast(String(e.message||e));}}
+       hint.textContent=home?'正在听':'在听 · 松开后检查文字，回车发送';voiceReady=true;globalThis.LumaMotion?.mood('listening',true);
+     }catch(e){if(expected===sessionId){shutdownMic();toast(String(e.message||e));}}
    },click?30:240);
  }
  async function releaseSpace(cancel){
@@ -340,9 +358,17 @@ const Tutor=(()=>{
        return;
      }
      if(resume)Guide.end(false);
-     const text=result||speechDraft;
+     const text=(result||speechDraft).trim();
+     // Never borrow the keyboard field for a voice turn, even when a draft exists.
+     const submit=voiceSubmit.get(field);
+     if(submit){
+       if(!text){toast('没有听清，请再试一次。');return;}
+       transcribing=0;speechDraft='';
+       void submit(text.slice(0,1200),true);
+       return;
+     }
      if(text){field.value=(field.value+text).slice(0,1200);voiceInputs.set(field,field.value.trim());}else toast('没有听清，请再试一次。');
-     if(text&&field.closest?.('.audioArrival:not(.typing),#breakCommands')){
+     if(text&&field.closest?.('#breakCommands')){
        queueMicrotask(()=>{if(field.isConnected&&!field.disabled&&sessionId===expected)field.form.requestSubmit();});
        return;
      }
@@ -398,7 +424,7 @@ const Tutor=(()=>{
    if(st.route!=='book'||Exam.visible()||panel.open)return;
    function choose(op){
      if(op==='read'){void Aloud.toggle();return;}
-     open();
+     open(undefined,undefined,op);
      if(!room)return;
      if(op==='voice')void listen(room);
      if(op==='explain')room.el.querySelector('.explainPage')?.click();
@@ -411,13 +437,13 @@ const Tutor=(()=>{
    const batch=()=>typeof Drafts!=='undefined'&&!!Drafts.status?.();
    const group=(k,name)=>`<label>${name}（元/月）<input type="number" step="0.01" min="0" max="1000" required name="${k}" value="${yuan(status[k]||0)}"></label>
     <small data-spent="${k}">本月预估已用 ¥${((status[k+'Used']||0)/1e6).toFixed(4)}</small>`;
-   show(`<h2>模型服务</h2><p>${status.enabled?safe(provider()+' · '+status.model):'当前课程库未启用文字模型'}</p>
-    ${status.provider==='openai'?'':act('providerPortal:deepseek','DeepSeek 官网充值 ↗','link')}
-    <form class="pref" id="aiPrefs">${group('plan','自动排课')}${group('chat','答疑、复盘与批改')}
+   show(`<h2>文字模型与预算</h2><p>${status.enabled?safe(provider()+' · '+status.model):'当前课程库未启用文字模型'}</p>
+    ${status.provider==='openai'?'':status.provider==='silicon'?act('providerPortal:siliconflow','硅基流动官网充值 ↗','link'):act('providerPortal:deepseek','DeepSeek 官网充值 ↗','link')}
+    <form class="pref" id="aiPrefs">${group('chat','聊天、出题与批改')}${group('plan','自动排课')}
     ${status.chat>0&&status.chatEnabled===false?'<p class="dim">已设共用预算，文字答疑尚未开启。授权时保留这笔预算会同时开启文字答疑。</p>':''}
-    <p class="dim">填 0 可停用单项。MiniMax 和 IndexTTS 分别按字符设限。${batch()?'已有讲义批次，只能更新当前服务的预算和密钥。请先结束这批，再切换服务。':'下一步在 Mac 窗口选择 DeepSeek 或 OpenAI，填写对应 API 密钥。'}ChatGPT 订阅和 API 分开计费。</p>
-    <details><summary>会发送哪些资料？</summary><p class="dim">使用 AI 排课时会发送进度摘要。批改只发送本题文字、参考要点与作答。复盘和答疑会发送相关文字、问题、便签和本轮对话。对话附带可用页面、小人和配饰名称、当前装扮、计时和待确认状态。复盘和询问日程时还会发送课表摘要和考试时间。开启记忆后会附上本库偏好，自动记忆从本轮回答中提取，不额外请求模型。不发送音频给这两家模型。重新授权会清空本轮对话。</p></details>
-    <details><summary>用量如何估算？</summary><p class="dim">两家共用月预算，切换不重置。每百万输入和输出分别按 DeepSeek 2 元和 8 元、OpenAI 1 元和 4 元预留。OpenAI 按 1 美元折 8 元和缓存写入价估算。成功后按返回用量更新。连接中断或缺少用量时保留预留额，不自动重试。未计入汇率、价格变动或其他客户端的用量，以服务商账单为准。</p></details>
+    <p class="dim">填 0 可停用单项。MiniMax 和 IndexTTS 分别按字符设限。${batch()?'已有讲义批次，只能更新当前服务的预算和密钥。请先结束这批，再切换服务。':'下一步在 Mac 窗口选择 DeepSeek、硅基流动或 OpenAI，填写对应 API 密钥。'}ChatGPT 订阅和 API 分开计费。</p>
+    <details><summary>会发送哪些资料？</summary><p class="dim">使用 AI 排课时会发送进度摘要。批改只发送本题文字、参考要点与作答。复盘和答疑会发送相关文字、问题、便签和本轮对话。对话附带可用页面、小人和配饰名称、当前装扮、计时和待确认状态。复盘和询问日程时还会发送课表摘要和考试时间。开启记忆后会附上本库偏好，自动记忆从本轮回答中提取，不额外请求模型。不向文字模型发送音频。重新授权会清空本轮对话。</p></details>
+    <details><summary>用量如何估算？</summary><p class="dim">文字服务共用月预算，切换不重置。每百万输入和输出分别按 DeepSeek 2 元和 8 元、OpenAI 1 元和 4 元预留。硅基流动的 DeepSeek V4.1 Flash 按 2 元和 8 元预留，其他型号按 12 元和 48 元粗估，实际可能更高。OpenAI 按 1 美元折 8 元和缓存写入价估算。成功后按返回用量更新。连接中断或缺少用量时保留预留额，不自动重试。未计入汇率、价格变动或其他客户端的用量，以服务商账单为准。</p></details>
     <p role="alert" class="bad"></p><div class="foot"><button class="primary">${batch()?'更新当前服务':status.enabled?'切换服务或更新预算':'选择服务并授权'}</button></div></form>
     ${status.enabled?act('disableAI','停用文字模型','link'):''}${act('forgetAI','移除本机密钥','link')}`);
    const f=$('#aiPrefs'),button=f.querySelector('button'),error=f.querySelector('.bad');
@@ -491,6 +517,22 @@ const Tutor=(()=>{
  function summary(s){
    if(!s.sid)return;
    const rows=Guide.blocks(s.sid),lines=[];
+   const at=rows.findIndex(n=>n.dataset.block===s.anchor);
+   if(at>=0)lines.push('当前阅读位置 · 第 '+(at+1)+' 段');
+   if(typeof Records!=='undefined'&&s.rec?.answers&&typeof book!=='undefined'){
+     const history=[];
+     for(const q of book?.questions||[]){
+       const a=s.rec.answers[q.id];
+       if(q.section!==s.sid||!a?.first||!a.done||a.flagged||a.removedFromReview||q.kind==='written'||q.flagged||q.quarantine||q.sealed||q.simulation)continue;
+       const first=Records.firstResult(q,a);
+       if(!first)continue;
+       const last=Records.lastResult(s.rec.reviews?.[q.id],a.firstDay,day());
+       const result=last;
+       history.push((first==='独立答对'&&(a.first.peeked||a.guess)?'借助提示或猜中':first)+(result?'，'+result:''));
+       if(history.length===5)break;
+     }
+     if(history.length)lines.push('本节已交练习表现（最多五道） '+history.join(' / '));
+   }
    for(const n of s.pins.values()){
      const index=rows.findIndex(p=>p.dataset.block===n.anchor);
      if(index>=0||n.anchor===s.anchor)lines.push((n.anchor===s.anchor?'本次追问 · ':'')+(index<0?'本节':'段落 '+(index+1))+'　'+n.text);
@@ -530,7 +572,7 @@ const Tutor=(()=>{
      paragraphs:Guide.blocks(s.id).map(n=>n.textContent),
      table:s.table||[],model:s.originalPage?'只有提取文字可用，你无法直接看到 PDF 原图。':s.model?'本页有互动演示，不能直接读取其当前画面':undefined};
  }
- const controls=(placeholder)=>`<form class="talkBox"><input type="text" aria-label="${placeholder}" placeholder="${placeholder}" maxlength="1200" autocomplete="off"><button type="submit" aria-label="发送">↑</button><button class="link aiSpeech" type="button" title="AI 听写 · 确认后上传" aria-label="AI 听写" data-recognize="speech">听写</button></form>`;
+ const controls=(placeholder)=>`<form class="talkBox"><input type="text" aria-label="${placeholder}" placeholder="${placeholder}" maxlength="1200" autocomplete="off"><button type="submit" aria-label="发送">↑</button><button class="link aiSpeech" type="button" title="AI 听写 · 确认后上传" aria-label="AI 听写" data-recognize="speech"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg></button></form>`;
  // Preserve the entire response. Fold only at sentence / phrase boundaries.
  function answerParts(text){
    const parts=[];
@@ -562,7 +604,7 @@ const Tutor=(()=>{
    el.append(wrap);
    el.scrollTop=el.scrollHeight;
  }
- function open(sid,chosenAnchor){
+ function open(sid,chosenAnchor,mode){
    Quick.hide();
    if(st.route==='quiz')return toast('请先退出独立作答。');
    if(room){close();return;}
@@ -636,7 +678,8 @@ const Tutor=(()=>{
        if(local){
          result=type==='ask'?await modelTurn(type,payload,offer,operation=>room===session&&(!operation||(!session.interrupted&&!session.queued&&!panel.open))):await ask(type,payload);
        }else{
-         const hit=offer&&/^(好[的呀啊嘞]?|可以|行|嗯|确认|确定)[。！!]*$/.test(q)?LumoAssistant.confirm(offer):globalThis.LumoAssistant?.run(q);
+         const local=globalThis.StudyDesk?.command(q);
+         const hit=local?{line:await local}:offer&&/^(好[的呀啊嘞]?|可以|行|嗯|确认|确定)[。！!]*$/.test(q)?LumoAssistant.confirm(offer):globalThis.LumoAssistant?.run(q);
          result=hit?{reply:hit.line,offer:hit.offer,handled:hit.handled}:{reply:'需要聊天或讲题时，请先开启文字模型。'};
        }
        if(room!==session||!result||result.handled)return;
@@ -645,9 +688,7 @@ const Tutor=(()=>{
        // Spoken mode hides the log, but a switch to typing or synthesis error
        // must reveal the same answer immediately, without another model call.
        const direct=type==='ask'&&CloudVoice.shortAnswers?.();
-       if(session.voice&&(!CloudVoice.ready()||direct)){
-         log.style.display='block';el.classList.add('writtenReply');
-       }
+       if(session.voice&&!CloudVoice.ready())toast('朗读未开启。点「打字」可查看回答。');
        message(log,q,result.reply,result.steps);
        // Keep the full answer for reading and deliberate replay. Give the
        // spoken first turn a complete sentence boundary, never a cut formula.
@@ -659,7 +700,8 @@ const Tutor=(()=>{
        }
        session.speechFailed=()=>{
          if(room!==session)return;
-         if(session.voice)textMode(true);
+         el.classList.remove('lecture');
+         if(session.voice){info.textContent='播放中断';return;}
          log.scrollTop=log.scrollHeight;
          info.textContent='语音未能播放，可以直接看文字回答。';
        };
@@ -677,7 +719,7 @@ const Tutor=(()=>{
          info.textContent='正在听';
          if(CloudVoice.ready()&&!session.interrupted&&!session.queued)await Guide.start(session,auto);
        }else if(CloudVoice.ready()&&!session.interrupted&&(el.querySelector('.listen')?.checked||type==='explain'))await Guide.start(session,auto);
-     }catch(e){if(room===session){if(session.voice)textMode(true);info.textContent=String(e.message||e);if(!session.voice&&type==='ask'&&!form.querySelector('input').value)form.querySelector('input').value=q;}}
+     }catch(e){if(room===session){if(session.voice){info.textContent='正在听';toast(String(e.message||e));return;}info.textContent=String(e.message||e);if(!session.voice&&type==='ask'&&!form.querySelector('input').value)form.querySelector('input').value=q;}}
      finally{
        session.busy=false;session.pendingQuestion='';form.querySelector('button').disabled=false;
        for(const b of el.querySelectorAll('.explainVoice,.explainPage'))b.disabled=false;
@@ -704,7 +746,13 @@ const Tutor=(()=>{
      el.querySelector('.explainPage').onclick=()=>send('explain','讲清当前这一节，按原文顺序解释，点明适用条件和易错处。');
    }
    if(el.querySelector('form')){
-     const f=el.querySelector('form'),field=f.querySelector('input');field.focus();
+     const f=el.querySelector('form'),field=f.querySelector('input');
+     if(mode==='explain'&&CloudVoice.ready()&&s&&local){
+       el.classList.add('lecture');
+       const write=document.createElement('button');write.className='link';write.textContent='打字';
+       write.onclick=()=>{el.classList.remove('lecture');write.remove();field.focus()};
+       el.querySelector('.readingOps').append(write);
+     }else if(mode!=='voice')field.focus();
      const listenBox=el.querySelector('.listen');
      if(listenBox)listenBox.onchange=()=>{
        if(!listenBox.checked){session.interrupted=true;Guide.end();}
@@ -763,8 +811,8 @@ const Tutor=(()=>{
    };
    mic.onclick=()=>{
      if(holdField){void releaseSpace(false);return;}
-     if(input.value.trim()||input.disabled){root.classList.add('showWords','typing');sync();input.focus({preventScroll:true});return;}
-     root.classList.remove('typing');sync();hold(true);mic.blur();
+     if(input.disabled||morningBusy()){toast('正在处理上一句话，请稍等。');return;}
+     hold(true);sync();mic.blur();
    };
    mic.setAttribute('aria-pressed','false');
  }
@@ -772,25 +820,27 @@ const Tutor=(()=>{
    const area=$('#morning'),round=++morningRound;
    if(!area)return;
    if(localGuide&&!enabled('chat')){
-     const prompts=options.short?['嗯，我在听。随时可以说“开始课程”。','准备好了就接着学吧。']:['想不起来也没关系。可以点开昨天的内容，挑一节一起回看。','有想再看的小节就勾上，我会把它排进今天的课。'];
-     area.innerHTML='<div class="chatLog" aria-live="polite"></div>'+controls('写下你的想法，仅本次可见')+'<small class="chatState"></small>';
+     area.innerHTML='<div class="chatLog" aria-live="polite"></div>'+controls('查进度、计时或打开课程')+'<small class="chatState"></small>';
      const form=area.querySelector('form'),input=form.querySelector('input');
      bindArrival(area.closest?.('.checkIn'),input,options);
-     let index=0;
-     form.onsubmit=e=>{
-       e.preventDefault();
-       if(!input.value.trim()||morningBusy())return;
-       if(globalThis.CheckIn?.command?.(input.value.trim())){input.value='';return;}
-       if(!options.spoken)area.closest?.('.checkIn')?.classList.add('showWords');
-       const q=input.value.trim();
+     const sendLocal=(q,spoken=false)=>{
+       if(!q||morningBusy())return;
+       if(!spoken)input.value='';
+       if(globalThis.CheckIn?.command?.(q))return;
        const learned=globalThis.StyleMemory?.learn(q);
-       if(!globalThis.CheckIn?.discuss?.(q))message(area.querySelector('.chatLog'),q,learned?'记住啦。':prompts[index++%prompts.length]);
-       input.value='';globalThis.LumaMotion?.respond();input.focus();signalReady();
+       if(!globalThis.CheckIn?.discuss?.(q)){
+         const reply=learned?'记住啦。':'我现在只连接了本机课程。点上方「连接文字模型」就可以自由聊天。';
+         message(area.querySelector('.chatLog'),q,reply);
+         if(spoken){if(CloudVoice.ready())void say(area,reply);else toast('朗读未开启。点字幕可查看回答。');}
+       }
+       globalThis.LumaMotion?.respond();if(!spoken)input.focus();signalReady();
      };
+     form.onsubmit=e=>{e.preventDefault();sendLocal(input.value.trim())};
+     if(options.voice)voiceSubmit.set(input,sendLocal);
      return;
    }
    if(!enabled('chat'))return;
-   area.innerHTML='<div class="chatLog" aria-live="polite"></div>'+controls('打字，或在输入框外按住空格说话')+'<small class="chatState"></small>';
+   area.innerHTML='<div class="chatLog" aria-live="polite"></div>'+controls('和 Lumo 聊聊')+'<small class="chatState"></small>';
    if(!options.prompt&&CloudVoice.ready()&&st.speakMorning!==false&&!turns.length&&!(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running'))&&st.greeted!==day()){
      st.greeted=day();save(true);void say(area,brief);
    }
@@ -803,33 +853,37 @@ const Tutor=(()=>{
      const live=()=>round===morningRound&&area.isConnected&&playback===morningAudio&&!turns.length&&!morningBusy()&&!input.value.trim()&&!panel.open&&!document.hidden&&!root.classList.contains('typing');
      const follow=()=>{if(check&&live())void say(area,check);};
      if(live())void say(area,reply,()=>setTimeout(follow,340));
-     else root.classList.add('showWords');
+
    }
    for(const pair of turns)message(log,pair.question,pair.reply);
-   form.onsubmit=async e=>{
-     e.preventDefault();if(morningBusy()){info.textContent='等转写完成后，检查文字再发送。';return;}
-     const q=input.value.trim();if(!q||input.disabled)return;
-     const spoken=voiceInputs.get(input)===q;voiceInputs.delete(input);
+   form.onsubmit=e=>{
+     e.preventDefault();if(morningBusy())return;
+     const q=input.value.trim(),dictated=voiceInputs.get(input)===q;voiceInputs.delete(input);
+     void submit(q,false,dictated);
+   };
+   if(options.voice)voiceSubmit.set(input,submit);
+   async function submit(q,spoken,dictated=false){
+     if(!q||input.disabled)return;
      Guide.end();const playback=++morningAudio;
      const offer=globalThis.CheckIn?.takeOffer?.();
      input.disabled=true;root?.classList.add('preparing');info.textContent=options.voice?'':'正在想你的问题…';
      try{
        const recap=lead?brief+'\n刚才带学生回顾的内容和已经问过的问题\n'+lead:brief;
-       const result=await modelTurn('morning',{...(spoken?{input:'speech'}:{}),brief:recap,history:turns.slice(-4),question:q},
+       const result=await modelTurn('morning',{...(spoken||dictated?{input:'speech'}:{}),brief:recap,history:turns.slice(-4),question:q},
          offer,()=>round===morningRound&&area.isConnected&&!panel.open);
        if(!result||result.handled)return;
        if(typeof result.reply!=='string'||!result.reply.trim())throw Error('没有收到回答。');
        if(result.operation&&globalThis.CheckIn?.respond?.({line:result.reply,offer:result.offer},q)){
-         turns.push({question:q,reply:result.reply});input.value='';info.textContent='';return;
+         turns.push({question:q,reply:result.reply});if(!spoken)input.value='';info.textContent='';return;
        }
        if(!result.operation&&globalThis.CheckIn?.discuss?.(q,result)){
-         input.value='';info.textContent='';return;
+         if(!spoken)input.value='';info.textContent='';return;
        }
        turns.push({question:q,reply:result.reply});message(log,q,result.reply,result.steps);
-       input.value='';info.textContent=globalThis.CheckIn?.active()?'':'准备好了就开始学习，也可以继续聊。';
-       if(st.speakMorning!==false&&playback===morningAudio&&CloudVoice.ready())await say(area,result.reply);
-       else {if(!options.spoken&&!root?.dataset?.wordsDismissed)root?.classList.add('showWords');globalThis.LumaMotion?.respond?.();}
-     }catch(e){root?.classList.add('showWords','typing');info.textContent=String(e.message||e);}
+       if(!spoken)input.value='';info.textContent=globalThis.CheckIn?.active()?'':'准备好了就开始学习，也可以继续聊。';
+       if((spoken||st.speakMorning!==false)&&playback===morningAudio&&CloudVoice.ready())await say(area,result.reply);
+       else {if(spoken&&!CloudVoice.ready())toast('朗读未开启。点字幕可查看回答。');globalThis.LumaMotion?.respond?.();}
+     }catch(e){if(round!==morningRound||!area.isConnected)return;info.textContent=String(e.message||e);if(spoken||!root?.classList.contains('typing'))toast(info.textContent);}
      finally{root?.classList.remove('preparing');input.disabled=false;if(round===morningRound&&area.isConnected&&!room&&!panel.open){if(!options.voice||root.classList.contains('typing'))input.focus();signalReady();}}
    };
  }
@@ -851,7 +905,7 @@ const Tutor=(()=>{
    if(op==='aiSettings'){close();settings();}
    if(op==='askTutor')open();
    if(op==='disableAI'||op==='forgetAI'){
-     if(op==='forgetAI'){show('<h2>移除两家服务的本机密钥？</h2><p>将停用文字模型，并移除这台 Mac 上 Lumo 保存的 DeepSeek 和 OpenAI 密钥。云朗读授权单独管理。下次启用需重新填写密钥。本月用量记录保留。</p><div class="foot">'+act('close','取消')+act('confirmForget','移除','primary')+'</div>');return;}
+     if(op==='forgetAI'){show('<h2>移除两家服务的本机密钥？</h2><p>将停用文字模型，并移除这台 Mac 上 Lumo 保存的 DeepSeek 和 OpenAI 密钥。硅基流动的共用密钥请单独移除。云朗读授权单独管理。下次启用需重新填写密钥。本月用量记录保留。</p><div class="foot">'+act('close','取消')+act('confirmForget','移除','primary')+'</div>');return;}
      await disable(false);
    }
    if(op==='confirmForget')await disable(true);
@@ -866,5 +920,5 @@ const Tutor=(()=>{
    ++morningAudio;
    if(area)void say(area,line);
  }
- return {modelTurn,transcript,rememberTurn(question,reply){turns.push({question,reply});if(turns.length>12)turns.shift();},restMic(){if(holdField)void releaseSpace(false);else hold(true);},announce,tap,answerParts,placeVoice,blur,heard,init,enabled,provider,ask,open,close,markers,leave,handle,morning,morningBusy,context,notesFor};
+ return {visibleSection,modelTurn,transcript,rememberTurn(question,reply){turns.push({question,reply});if(turns.length>12)turns.shift();},restMic(){if(holdField)void releaseSpace(false);else hold(true);},announce,tap,answerParts,placeVoice,blur,heard,init,enabled,provider,ask,open,close,markers,leave,handle,morning,morningBusy,context,notesFor};
 })();

@@ -157,7 +157,8 @@ globalThis.Companion=(()=>{
          return;
        }
        if(/^(?:开始|学习|开始学习|开始课程|继续学习|继续|上课|接着学|回去学习)[吧啊。！]*$/.test(q)){Today.dispatch('restDone');return;}
-       const result=offer&&/^(好的?|行|确认|可以)[。！]*$/.test(q)?LumoAssistant.confirm(offer):LumoAssistant.run(q);
+       const local=globalThis.StudyDesk?.command(q);
+       const result=local?{line:await local}:offer&&/^(好的?|行|确认|可以)[。！]*$/.test(q)?LumoAssistant.confirm(offer):LumoAssistant.run(q);
        offer=result?.offer;
        if(!result?.handled)root.querySelector('.dim').textContent=result?.line||'休息时可以让我计时、放音乐，或者说“开始学习”。';
      };

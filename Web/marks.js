@@ -157,7 +157,7 @@ const Marks=(()=>{
     }
   }
   function hide(){
-    clearTimeout(timer);button?.remove();button=null;
+    clearTimeout(timer);button?.remove();button=null;document.querySelectorAll('.labChoose').forEach(el=>el.remove());
   }
   function expire(){clearTimeout(timer);timer=setTimeout(hide,3000);}
   function remove(rec,id){
@@ -202,6 +202,19 @@ const Marks=(()=>{
     pen.style.left=Math.min(innerWidth-size-5,x)+'px';
     pen.style.top=Math.max(5,Math.min(innerHeight-size-5,y))+'px';
     pen.onpointerdown=e=>e.preventDefault();
+    if(globalThis.ReadingLab && ranges.length===1){
+      const choose=document.createElement('button');choose.className='labChoose';choose.textContent='关联模型';
+      document.body.append(choose);
+      choose.style.left=Math.max(4,Math.min(x-58,page.getBoundingClientRect().right-105))+'px';
+      choose.style.top=Math.max(5,Math.min(innerHeight-45,y>53?y-44:y+42))+'px';
+      choose.onpointerdown=e=>e.preventDefault();
+      choose.onpointerenter=choose.onfocus=()=>clearTimeout(timer);choose.onpointerleave=expire;
+      const tip=choose.cloneNode(false);tip.textContent='写提示';document.body.append(tip);
+      tip.style.top=Math.max(4,Math.min(innerHeight-44,y>96?y-87:y+84))+'px';
+      tip.onpointerdown=choose.onpointerdown;tip.onpointerenter=choose.onpointerenter;tip.onpointerleave=expire;
+      tip.onclick=()=>{hide();if(!ReadingLab.author(ranges[0],true))toast('请选择一处不重复的短语。')};
+      choose.onclick=()=>{hide();if(!ReadingLab.author(ranges[0]))toast('请选择一处不重复的原句，再关联模型。')};
+    }
     const record=owner;
     pen.onclick=()=>{if(button===pen&&record===owner)commit(item);};
     pen.onpointerenter=pen.onfocus=()=>clearTimeout(timer);
@@ -293,5 +306,5 @@ const Marks=(()=>{
   window.addEventListener('blur',()=>{pointer=false;hide();});
   window.addEventListener('resize',moved);
   document.addEventListener('scroll',moved,true);
-  return {mount,clear,action,favorites,describe,textRange,readonly};
+  return {mount,clear,action,favorites,list,describe,textRange,readonly};
 })();

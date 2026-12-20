@@ -32,7 +32,7 @@ globalThis.LumoAssistant=(()=>{
  }
  function exam(q){
    const name=subject(q),dates=examDates().filter(e=>!name||e.name===name);
-   const upcoming=dates.filter(e=>new Date(e.exam).getTime()>=Date.now());
+   const upcoming=dates.filter(e=>e.exam.length===10?e.exam>=day():new Date(e.exam).getTime()>=Date.now());
    if(!dates.length)return {line:'还没设置'+(name||'')+'考试时间。要打开排课设置吗？',offer:'planPrefs'};
    const msg=(upcoming.length?upcoming:dates.slice(-1)).slice(0,4).map(e=>{
      const d=(Date.parse(e.exam.slice(0,10))-Date.parse(day()))/86400000;
@@ -222,9 +222,17 @@ globalThis.LumoAssistant=(()=>{
    今日安排:'today',今天的安排:'today',课表:'today',今日课表:'today',今天的课表:'today',课程目录:'books',课程表:'today',目录:'books',
    错题本:'review',错题:'review',复习与错题:'review',复习:'review',收藏:'stars',我的收藏:'stars',装扮:'wardrobe',衣柜:'wardrobe',设置:'settings',
    备份与恢复:'backups',模型设置:'aiSettings',语音与模型:'settings:voice',模型与语音:'settings:voice',学习设置:'settings:study',快捷键:'settings:keys',阅读设置:'settings:look',外观设置:'settings:look',考试设置:'planPrefs',讲解便签:'memoList',便签:'memoList',资料库:'library',学习记录:'history',学习报告:'history',整卷模考:'exam',模考:'exam',试卷:'exam',课程库:'vaults',排课设置:'planPrefs',学习计划:'planPrefs',
-   阅读辅助:'readingPrefs',语音设置:'settings:voice',笔记:'memoList',单元练习:'quiz',本章目录:'outline',首页:'lumaHome'
+   阅读辅助:'readingPrefs',语音设置:'settings:voice',笔记:'memoList',单元练习:'quiz',本章目录:'outline',首页:'lumaHome',
+   模型与声音:'settings:voice',硅基流动:'modelHub',图片与语音识别:'recognition',添加课程:'import',智能体制课:'agentHelp',课程管理:'studio',对话记忆:'memory',学习技能:'studySkills',侧边栏小人:'buddies',基础配饰:'looks',课堂依据:'evidence',文件设置:'settings:files',粘贴资料:'pasteNotes',新手引导:'welcomeTour',自用同步:'studentSync',制作互动动画:'lessonMedia',本节互动模型:'demo',接着读:'resume'
  }));
  function navigate(key){
+   if(['resume','quiz','outline','demo','lessonMedia'].includes(key)&&(typeof book==='undefined'||!book))return {line:'先选一门课吧。',offer:'books'};
+   if(key==='resume'){Tutor.close();Guide.end();switchTo(book.id,'book');return {handled:true};}
+   if(key==='demo'||key==='lessonMedia'){
+     const section=st.route==='book'&&Tutor.visibleSection();
+     if(!section)return {line:'先打开想看的那节讲义。',offer:'books'};
+     key+=':'+section.id;
+   }
    Tutor.close();Guide.end();
    void action(key).catch(()=>toast('没能打开，请再试一次。'));
    return {handled:true};
@@ -305,7 +313,7 @@ globalThis.LumoAssistant=(()=>{
      ['换好啦，这次是「'+label+'」。','试试「'+label+'」！','这次选了「'+label+'」，怎么样？'][Math.floor(Math.random()*3)]};
  }
  const facts={agenda,exams:exam,mistakes:wrong,recap,progress,timerStatus:()=>({line:timerStatus()}),
-   capabilities:()=>({line:'你可以问我今天先学什么、哪天考试，或者让我查错题、计时、换装、放音乐。想随便聊聊也行。'})};
+   capabilities:()=>({line:'可以连着交代几件事。比如“看看物理有没有到期错题，有就重练第一道，没有就接着读。再帮我计时二十分钟。”'})};
  const suggestions={study:'开始学习',rest:'歇一会儿',outfit:'换一套装扮',dance:'看我跳一段',music:'放一段音乐',timer:'设置倒计时',
    books:'打开课程目录',today:'展开今日课表',settings:'打开设置',review:'去错题本',memory:'看看记忆',planPrefs:'调整学习时间和考试日期',exam:'去模考准备页',stars:'看收藏',history:'看学习记录',library:'打开资料库',wardrobe:'看看衣柜'};
  function query(intent,q,answer={},semantic=false){
@@ -324,8 +332,7 @@ globalThis.LumoAssistant=(()=>{
      return {line:'要'+suggestions[intent]+'吗？',offer:{suggestion:intent}};
    return null;
  }
- // The model chooses one capability. The app owns all state, permission checks
- // and UI operations. No model-supplied code, DOM selectors or URLs are run.
+ // The reader owns capability checks. Programs cannot reference DOM selectors or URLs.
  const destinations=new Set([...pages.values(),'memory','buddies','looks','studio','recognition','studySkills','settings:files']);
  function toolContext(offer){
    const n=Keepsakes.count();
@@ -334,7 +341,7 @@ globalThis.LumoAssistant=(()=>{
    const friends=Keepsakes.friends?.()||[];
    const id=friends.length?Drawing.portraitId():null;
    const buddy=friends.find(x=>x.id===id)?.name;
-   return JSON.stringify({buddy,buddies:friends.map(x=>x.name),current:costumes[outfit()][0],looks,pending,pages:[...destinations],timer:timerStatus()});
+   return JSON.stringify({buddy,buddies:friends.map(x=>x.name),current:costumes[outfit()][0],looks,pending,pages:[...destinations],pageLabels:Object.fromEntries([...pages].map(([label,id])=>[id,label])),route:st.route,reading:globalThis.ReaderFocus?.parse(st.readingPrefs),timer:timerStatus()});
  }
  function validExam(exam){
    const [y,m,d,h,min]=exam.split(/[-T:]/).map(Number),date=new Date(exam);
@@ -404,6 +411,146 @@ globalThis.LumoAssistant=(()=>{
    if((Object.hasOwn(facts,name)||name==='saved'||name==='notes')&&ok())return query(name,text,call)||fail;
    return fail;
  }
+ // Local query results never travel back to the model. Compile the entire
+ // branch first, so a bad last instruction cannot leave partial changes.
+ function selectRows({source,subject,keyword}){
+   const norm=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+   const matches=b=>!subject||norm(b.subject)===norm(subject);
+   let rows=[];
+   if(source==='due'||source==='mistakes'){
+     for(const x of Mistakes.collect(books,st,day(),Recall.lookup)){
+       const b=x.target?.unit,s=x.target?.section;
+       if(!b||!s||x.locked||!matches(b)||(source==='due'&&x.status!=='due'))continue;
+       rows.push({b,s,source:x.b.id,qid:x.q.id,stem:x.q.stem});
+     }
+   }else if(source==='notes'){
+     rows=Memo.entries(books,st,Tutor.notesFor).filter(n=>matches(n.b)).map(n=>({b:n.b,s:n.s,stem:n.note.text}));
+   }else{
+     const pool=source==='today'?schedule().ordered.map(t=>books.find(b=>b.id===t.bookId)):books;
+     for(const b of pool){
+       if(!b||!matches(b))continue;
+       for(const s of b.sections){
+         if(source==='saved'&&!st.units?.[b.id]?.stars?.includes(s.id))continue;
+         if(source==='current'&&(st.route!=='book'||st.current!==b.id||Tutor.visibleSection()?.id!==s.id))continue;
+         rows.push({b,s});
+       }
+     }
+   }
+   if(!keyword)return rows;
+   const k=norm(keyword),has=x=>norm(x).includes(k);
+   const title=rows.filter(r=>has(r.s.title));
+   return title.length?title:rows.filter(({b,s,stem})=>has(stem)||has(b.title)||s.body?.some(has)||s.after?.some(has)||s.table?.some(row=>row.some(has)));
+ }
+ function program(steps,text){
+   const invalid={line:'没能确认这组操作，没有做改动。'};
+   if(Exam.visible()||!Array.isArray(steps)||!steps.length||steps.length>8)return invalid;
+   let rows,nav=null;
+   const ops=[],variables=new Map();
+   for(const step of steps){
+     if(!step||typeof step!=='object'||Array.isArray(step))return invalid;
+     const {name,when,...args}=step;
+     if(typeof name!=='string'||(when!==undefined&&(!rows||!['found','empty'].includes(when))))return invalid;
+     const keys=(...allowed)=>Object.keys(args).every(k=>allowed.includes(k));
+     const label=x=>typeof x==='string'&&x.trim().length&&x.length<=80;
+     const positive=(x,max)=>Number.isInteger(x)&&x>0&&x<=max;
+     const skip=when==='found'&&!rows.length||when==='empty'&&rows.length;
+     let op=()=>tool({name,...args},text,null),destination=false;
+     switch(name){
+       case 'select':{
+         if(!keys('source','subject','keyword','as','within')||!['lesson','mistakes','due','saved','today','notes','current'].includes(args.source)||!Object.values(args).every(label))return invalid;
+         if([args.as,args.within].some(key=>key!==undefined&&!/^[a-zA-Z][a-zA-Z0-9_]{0,19}$/.test(key)))return invalid;
+         if(skip)continue;
+         if(args.within&&!variables.has(args.within))return invalid;
+         let selected=selectRows(args);
+         const key=x=>JSON.stringify([x.b.id,x.s.id]);
+         if(args.within)selected=selected.filter(x=>variables.get(args.within).has(key(x)));
+         if(args.as)variables.set(args.as,new Set(selected.map(key)));
+         rows=selected;
+         continue;
+       }
+       case 'count':case 'list':{
+         if(!rows||!keys())return invalid;
+         const items=rows;
+         op=()=>name==='list'&&items.length?showTopics(items,'找到 '+items.length+' 项。',!!items[0].qid):{line:'共 '+items.length+' 项。'};
+         break;
+       }
+       case 'read':case 'bookmark':case 'retry':{
+         if(!rows||!keys('index')||('index' in args&&!positive(args.index,99999)))return invalid;
+         if(skip)continue;
+         if(!rows.length)return {line:'没找到对应的小节。'};
+         if(!args.index&&rows.length>1)return showTopics(rows,'有几节都符合，你想选哪一节？',!!rows[0].qid);
+         const item=rows[(args.index||1)-1];
+         if(!item)return {line:'没有找到指定的那一项。'};
+         if(name==='retry'&&(!item.qid||!item.source))return invalid;
+         destination=name!=='bookmark';
+         op=()=>{
+           if(name==='retry'){
+             Tutor.close();Guide.end();
+             Today.dispatch('retry',item.source,item.qid);
+             return {handled:true};
+           }
+           if(name==='read')return openTopic(item);
+           const {b,s}=item,unit=Core.unit(st,b.id);
+           if(!unit.stars.includes(s.id)){
+             unit.stars.push(s.id);
+             if(st.current===b.id&&st.route==='book'){
+               const btn=document.getElementById('s-'+s.id)?.querySelector('.star');
+               btn?.classList.add('active');btn?.setAttribute('aria-pressed','true');
+             }
+             save(true);
+           }
+           return {line:'已收藏《'+s.title+'》。'};
+         };
+         break;
+       }
+       case 'reading':{
+         const range=(v,lo,hi)=>v===undefined||Number.isInteger(v)&&v>=lo&&v<=hi;
+         if(!keys('line','gap','follow','shade')||!Object.keys(args).length||
+            !range(args.line,-2,4)||!range(args.gap,0,5)||!range(args.shade,0,3)||
+            ('follow' in args&&typeof args.follow!=='boolean'))return invalid;
+         op=()=>{
+           ReaderFocus.commit({...ReaderFocus.parse(st.readingPrefs),...args});
+           return {line:'已调整阅读设置。'};
+         };
+         break;
+       }
+       case 'open':
+         if(!keys('page')||!destinations.has(args.page))return invalid;
+         destination=true;break;
+       case 'rest':case 'timer':
+         if(!keys('seconds')||((name==='timer'||'seconds' in args)&&!positive(args.seconds,86400)))return invalid;
+         destination=name==='rest';break;
+       case 'outfit':case 'buddy':
+         if(!keys('look')||!label(args.look))return invalid;break;
+       case 'dance':case 'music':
+         if(!keys('on')||typeof args.on!=='boolean')return invalid;break;
+       case 'study':case 'pauseTimer':case 'resumeTimer':case 'stopTimer':case 'timerStatus':
+       case 'agenda':case 'exams':case 'progress':case 'recap':case 'appearance':
+         if(!keys())return invalid;
+         destination=name==='study';break;
+       default:return invalid;
+     }
+     if(skip)continue;
+     if(destination){
+       if(nav)return invalid;
+       nav=op;
+     }else ops.push(op);
+   }
+   if(!ops.length&&!nav)return {line:rows?.length?'找到了 '+rows.length+' 项。':'没有符合条件的内容。'};
+   const lines=[];
+   let offer;
+   for(const op of ops){
+     const hit=op();
+     if(!hit)return {line:lines.concat('后续操作未执行。').join('\n')};
+     if(hit.line)lines.push(hit.line);
+     if(hit.offer)offer=hit.offer;
+   }
+   const hit=nav?.();
+   if(hit?.line)lines.push(hit.line);
+   if(hit?.handled&&lines.length)toast(lines.join(' ').slice(0,110));
+   return {line:lines.join('\n'),handled:hit?.handled,offer:hit?.offer||offer};
+ }
+
  function run(text){
    const q=normalize(text);
    if(!q||Exam.visible())return null;
@@ -495,5 +642,5 @@ globalThis.LumoAssistant=(()=>{
    if(/(会做什么|能做什么|会什么|有哪些功能|能干嘛|能干什么|能帮我什么)/.test(q))return facts.capabilities();
    return null;
  }
- return {run,query,tool,toolContext,confirm,context,cue,cancel,paint,clearReferences(){recent=null;wait=null;}};
+ return {program,run,query,tool,toolContext,confirm,context,cue,cancel,paint,clearReferences(){recent=null;wait=null;}};
 })();

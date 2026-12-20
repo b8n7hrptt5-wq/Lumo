@@ -73,13 +73,13 @@ const Courses=(()=>{
       terms.set(b,value);return value;
     }
     const subjects=['',...names];
-    show(`<div class="catalogHead"><h2>课程目录</h2>
+    show(`<div class="catalogHead"><h2>课程目录</h2><button data-act="paperPlans">实体书计划</button>
       ${currentBook?`<button id="courseLocate" title="定位到 ${safe(currentBook.title)}">${icon('book')}当前单元</button>`:''}
       </div>
       <div class="catalogBody">
         <nav class="courseSubjects" aria-label="按学科浏览">${subjects.map((s,i)=>`<button data-subject="${i}" title="${safe(s||'全部学科')}">${i?'':icon('library')}<span>${safe(s||'全部学科')}</span></button>`).join('')}</nav>
         <div class="courseContent">
-          <div class="courseFilters">
+          <div class="courseFilters">${act("findAll","全库搜索","link")}
             <input type="search" id="courseQuery" placeholder="搜索单元或小节" aria-label="搜索单元或小节标题" autocomplete="off">
             <select id="courseSubject" aria-label="按学科筛选">${subjects.map(s=>`<option value="${safe(s)}">${safe(s||'全部学科')}</option>`).join('')}</select>
             <select id="courseState" aria-label="按进度筛选"><option value="">全部进度</option><option value="new">未读</option><option value="reading">学习中</option><option value="done">已读完</option><option value="makeup">有待补答</option></select>
@@ -107,6 +107,7 @@ const Courses=(()=>{
         list.scrollTop+=box.top-viewport.top-(viewport.height-box.height)/2;
       if(focus)current.querySelector('.row').focus({preventScroll:true});
     }
+    const schedule=globalThis.StudyDesk?.plan();
     function draw(){
       if(key!==undefined)positions.set(key,list.scrollTop);
       const words=query.value.trim().split(/\s+/).map(normalize).filter(Boolean);
@@ -129,7 +130,7 @@ const Courses=(()=>{
             <span>${safe(b.title)}<small>${safe(matched?'小节 · '+matched.title:note(b,rec))}</small></span>
             ${progress?'<small>'+progress+'</small>':''}</button>${info(b)}${globalThis.document&&typeof Studio!=='undefined'&&Studio.canDelete(b.id)?act('deleteCourse:'+b.id,'删除','link dangerLink'):''}</div>`;
         }).join('');
-        if(rows)html+=`<section><h3>${safe(name)}</h3>${rows}</section>`;
+        if(rows)html+=`<section><h3>${safe(name)}</h3>${schedule?StudyDesk.summary(schedule.stats.find(g=>g.name===name)):''}${rows}</section>`;
       }
       list.innerHTML=html||`<p class="dim">${books.length?'没有匹配的单元。':'打开资料后，课程会显示在这里。'}</p>`;
       $('.courseSummary small').textContent=words.length||state.value||subject.value?`${count} 个匹配单元`:`共 ${books.length} 个单元`;

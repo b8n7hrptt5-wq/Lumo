@@ -214,14 +214,15 @@ import Security
 }
 
 enum SpeechSite:String {
-    case mainland="minimaxCN",global="minimaxGlobal",index="index25"
+    case mainland="minimaxCN",global="minimaxGlobal",index="index25",silicon="silicon"
     static let ids=MiniMaxSpeech.voices.map{$0.id}
-    var mini:Bool{self != .index}
+    var mini:Bool{self == .mainland || self == .global}
     var service:String{self == .index ? ".yuntts.index25":"."+rawValue+".tts"}
     var title:String{
         switch self {
         case .mainland:return "MiniMax 国内站"
         case .global:return "MiniMax 国际站"
+        case .silicon:return "硅基流动"
         case .index:return "IndexTTS 2.5"
         }
     }
@@ -229,7 +230,9 @@ enum SpeechSite:String {
 
 extension CloudVoiceSettings {
     private func speechSlot(_ vault:String,site:SpeechSite)->String{"voice"+site.service+"."+vault}
-    func speechPrefs(_ vault:String,site:SpeechSite)->[String:Any]{store.dictionary(forKey:speechSlot(vault,site:site)) ?? [:]}
+    func speechPrefs(_ vault:String,site:SpeechSite)->[String:Any]{
+        if site == .silicon{return ["enabled":store.bool(forKey:"teacher.configured.silicon"),"voice":Silicon.voice,"tutor":100,"reader":100,"cap":100000]}
+        return store.dictionary(forKey:speechSlot(vault,site:site)) ?? [:]}
     func speechReady(_ vault:String,site:SpeechSite)->Bool{speechPrefs(vault,site:site)["enabled"] as? Bool == true}
     func saveSpeech(_ vault:String,site:SpeechSite,input:String,voice:String,tutor:Int,reader:Int,cap:Int)throws{
         let id=voice.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -248,6 +251,10 @@ extension CloudVoiceSettings {
         try write(nil,to:vault,site:site)
     }
     func speechAuth(_ vault:String,site:SpeechSite,teacher:Bool)throws->(String,String,Int) {
+        if site == .silicon{
+            guard let key=Silicon.key() else{throw Issue("请先配置硅基流动密钥。")}
+            return (Silicon.voice,key,100)
+        }
         let pref=speechPrefs(vault,site:site)
         guard speechReady(vault,site:site),let id=pref["voice"] as? String,let speed=pref[teacher ? "tutor":"reader"] as? Int,
               let key=try secret(vault,site:site),Self.valid(key) else{throw Issue("请先配置\(site.title)。")}
