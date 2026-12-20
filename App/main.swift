@@ -316,6 +316,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             add(file,"import","打开资料…","o")
             add(file,"pdf","导入 PDF 原页…","")
             file.addItem(.separator())
+            file.addItem(withTitle:"跨设备接力…",action:#selector(openRelay),keyEquivalent:"").target=self
             let cloud=NSMenu(title:"Lumo Pocket")
             file.addItem(withTitle:"iCloud 同步",action:nil,keyEquivalent:"").submenu=cloud
             for (title,action) in [("我的学习…",#selector(studentSync)),("家长只读摘要…",#selector(parentSync)),("接着手机读…",#selector(phoneResume))]{
@@ -364,6 +365,16 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     @objc private func studentSync(){pocket.configure(false,vault:vaults.active,name:vaults.title)}
     @objc private func parentSync(){pocket.configure(true,vault:vaults.active,name:vaults.title)}
     @objc private func phoneResume(){pocket.handoff(vaults.active)}
+    @objc private func openRelay() {
+        guard let page = Bundle.main.url(forResource:"Relay",withExtension:"html"),
+              let browser = NSWorkspace.shared.urlForApplication(toOpen:URL(string:"https://lumo.invalid/")!) else {
+            NSSound.beep()
+            return
+        }
+        NSWorkspace.shared.open([page],withApplicationAt:browser,configuration:.init()) { _,error in
+            if let error = error { DispatchQueue.main.async { NSApp.presentError(error) } }
+        }
+    }
     @objc private func exportFamily() {
         guard !choosing,!quitting,window.attachedSheet==nil,let web else{return}
         let session=vaultSession

@@ -110,6 +110,7 @@ struct Settings:View {
                     NavigationLink{CardSettings()}label:{Label("课后闪卡",systemImage:"rectangle.stack")}
                     NavigationLink{RemindersPage()}label:{Label("学习提醒与小组件",systemImage:"bell")}}
                 Section{
+                    NavigationLink { RelayView() } label: { Label(ui("跨设备接力"),systemImage:"arrow.left.arrow.right") }
                     Button("iCloud 同步",systemImage:"icloud"){dismiss();DispatchQueue.main.asyncAfter(deadline:.now()+0.45){f.connect=true}}
                     Text(ui(f.lastUpdate)).font(.footnote).foregroundStyle(Color.muted)
                 }header:{Text("学习资料")}

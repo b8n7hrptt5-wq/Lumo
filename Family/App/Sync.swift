@@ -59,7 +59,24 @@ enum SyncIssue:String,LocalizedError,Error {
     case mismatch="身份或课程库不匹配，请重新选择对应文件夹。"
     case stale="云端版本较旧，保留本机较新内容。"
     case unavailable="请检查云盘和文件夹权限，稍后会自动重试。"
-    case download="文件尚未下载完成，请在「文件」中确认下载后重试。"
+    case backup="选中的是备份目录。请在 Mac 的「文件 → iCloud 同步 → 我的学习」开启同步，再选择「Luma 自用 · 编号」。"
+    case wrongFolder="这里没有 Study.json 或 Family.json。请选择 Mac 显示的带编号同步文件夹。"
+    case pending="同步文件夹里还没有数据文件。请在 Mac 点「立即更新」，等云盘显示文件后重试。"
+    case access="没有读取权限，请在「文件」里确认能打开此目录，再重新选择。"
+    case download="iCloud 正在下载。请在「文件」里确认下载完成后重试。"
+    case mixed="目录同时包含两份不同范围的记录，请选择原始同步文件夹。"
+    static func missingFile(in folder:URL, role:ReaderRole, error:Error) -> Self {
+        let issue = error as NSError
+        guard issue.domain == NSCocoaErrorDomain else { return .unavailable }
+        if issue.code == NSFileReadNoPermissionError { return .access }
+        guard [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(issue.code) else { return .unavailable }
+        let exists = { (name:String) in FileManager.default.fileExists(atPath:folder.appendingPathComponent(name).path) }
+        if exists(role == .student ? "Family.json":"Study.json") { return .mismatch }
+        if exists("."+role.file+".icloud") { return .download }
+        if folder.lastPathComponent.hasPrefix("Luma-Backups-") { return .backup }
+        if exists("Luma.id") || folder.lastPathComponent.hasPrefix(role.folder+" · ") { return .pending }
+        return .wrongFolder
+    }
     case conflict="文件有多个版本，请在云盘处理冲突后刷新。"
     var errorDescription:String? {rawValue}
 }
@@ -132,15 +149,17 @@ actor Drive {
         let meta:URLResourceValues
         do{meta=try file.resourceValues(forKeys:[.contentModificationDateKey,.isSymbolicLinkKey,.isRegularFileKey,.fileSizeKey,.ubiquitousItemDownloadingStatusKey,.ubiquitousItemHasUnresolvedConflictsKey])}
         catch{
-            if manager.fileExists(atPath:url.appendingPathComponent(role == .parent ? "Study.json":"Family.json").path){throw SyncIssue.mismatch}
-            try? manager.startDownloadingUbiquitousItem(at:file);throw SyncIssue.download
+            let issue = SyncIssue.missingFile(in:url,role:role,error:error)
+            if issue == .download { try? manager.startDownloadingUbiquitousItem(at:file) }
+            throw issue
         }
-        guard meta.isSymbolicLink != true,meta.isRegularFile==true,(meta.fileSize ?? Int.max)<=34*1024*1024 else{throw SyncIssue.invalid}
+        guard meta.isSymbolicLink != true else{throw SyncIssue.invalid}
         if meta.ubiquitousItemHasUnresolvedConflicts==true{throw SyncIssue.conflict}
         if let status=meta.ubiquitousItemDownloadingStatus,status != .current{
             try? manager.startDownloadingUbiquitousItem(at:file)
             if status == .notDownloaded {throw SyncIssue.download}
         }
+        guard meta.isRegularFile==true,(meta.fileSize ?? Int.max)<=34*1024*1024 else{throw SyncIssue.invalid}
         var book=current,io:NSError?,failure:Error?
         if force || current==nil || previous != link?.token || stamp==nil || stamp != meta.contentModificationDate {
             NSFileCoordinator().coordinate(readingItemAt:file,options:.withoutChanges,error:&io){local in

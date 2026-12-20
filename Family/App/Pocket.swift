@@ -60,14 +60,25 @@ extension Family {
         if let folder{
             let study=FileManager.default.fileExists(atPath:folder.appendingPathComponent("Study.json").path)
             let family=FileManager.default.fileExists(atPath:folder.appendingPathComponent("Family.json").path)
-            guard !study || !family else{status="目录同时包含两份不同范围的记录，请选择原始同步文件夹。";error=status;return}
+            guard !study || !family else{status=ui(SyncIssue.mixed.rawValue);error=status;return}
             role=family || (!study && folder.lastPathComponent.hasPrefix("Luma 家长")) ? .parent:.student
         }else if let link{role=link.role}else{return}
-        syncing=true
+        syncing=true;status=""
         Task{
             defer{syncing=false}
             do{
-                let result=try await Drive.shared.update(folder:folder,role:role,link:folder==nil ? link:nil,current:folder==nil ? snapshot:nil,progress:progress.edited>synced ? progress:nil,force:force)
+                let result:Drive.Result
+                var retries=0
+                while true {
+                    do {
+                        result=try await Drive.shared.update(folder:folder,role:role,link:folder==nil ? link:nil,current:folder==nil ? snapshot:nil,progress:progress.edited>synced ? progress:nil,force:force)
+                        break
+                    } catch let issue as SyncIssue where (issue == .download || issue == .pending) && retries < 4 && folder != nil {
+                        retries += 1
+                        status=ui("正在等 iCloud 更新文件…")
+                        try await Task.sleep(for:.seconds(2))
+                    }
+                }
                 if let next=result.book {try LocalPocket.store(next,next.token)}
                 if result.link.bookmark != link?.bookmark || result.link.token != link?.token {try LocalPocket.store(result.link,role.rawValue)}
                 let previous=link
@@ -86,8 +97,8 @@ extension Family {
                 status=""
             }catch{
                 let note=(error as? SyncIssue)?.rawValue ?? "暂时无法同步，请检查 iCloud 云盘或重新选择文件夹。"
-                status=note
-                if force || folder != nil {self.error=note}
+                status=ui(note)
+                if force || folder != nil {self.error=status}
             }
         }
     }
@@ -116,7 +127,7 @@ struct CloudGuide:View {
                         if !f.status.isEmpty{Text(f.status).foregroundStyle(.orange)}
                     }header:{Text("当前连接")}
                     Section{
-                        Text("在 Mac 选择「文件 → iCloud 同步 → 我的学习」，然后在这里选择整个「Luma 自用」文件夹。")
+                        Text(ui("在 Mac 打开「文件 → iCloud 同步 → 我的学习」。开启后，选择含 Study.json 的整个「Luma 自用 · 编号」文件夹。"))
                         Text("收到共享邀请时，选「Luma 家长」文件夹即可看学情。要读讲义，可在「讲义」页另加课程包。")
                         Button(f.link==nil ? "选择 iCloud 文件夹":"重新选择文件夹",systemImage:"folder"){picking=true}.disabled(f.syncing)
                     }footer:{Text("自用文件夹会收到手机续读位置和练习统计，请勿共享。共享摘要只读。")}

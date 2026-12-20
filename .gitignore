@@ -5,3 +5,9 @@ Private/
 .buildlog
 
 xcuserdata/
+
+Portable/Windows/bin/
+Portable/Windows/obj/
+*.jks
+*.keystore
+*.apk
