@@ -7,7 +7,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function attach(){
  for(let i=0;i<70;i++){
    try{const endpoint='http://'+(i%2?'[::1]':'127.0.0.1')+':'+port;const tabs=await fetch(endpoint+'/json/list').then(r=>r.json());
-     if(i%10===0)console.log(tabs.map(t=>t.url));if(tabs.some(t=>t.type==='page'&&t.url!=='about:blank'))return await chromium.connectOverCDP(endpoint,{timeout:6000});
+     if(i%2===0)console.log(tabs.map(t=>[t.type,t.url.slice(0,90)]));if(tabs.some(t=>t.type==='page'&&t.url.startsWith('https://lumo.invalid')))return await chromium.connectOverCDP(endpoint,{timeout:6000});
    }catch(e){if(i<4||i%11===0)console.log(e.message,e.cause?.code)}
    await sleep(600);
  }
@@ -36,7 +36,13 @@ async function check(){
    p=await android.webViews().find(x=>x.pkg()==="study.lumo.relay").page();
   }else{
   browser=await attach();
-  p=browser.contexts().flatMap(c=>c.pages()).find(t=>t.url().startsWith('https://lumo.invalid'));
+  for(let i=0;!p&&i<30;i++){
+   const pages=browser.contexts().flatMap(c=>c.pages());
+   if(i%6===0)console.log('CDP',pages.map(t=>t.url().slice(0,70)));
+   p=pages.find(t=>t.url().startsWith('https://lumo.invalid'));
+   if(!p)await sleep(300);
+  }
+  assert(p,'Lumo window did not become available');
   }
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);
   const go=async k=>{await p.locator('[data-go="'+k+'"]:visible').first().click();await p.waitForFunction(()=>!writing)};
@@ -66,12 +72,20 @@ async function check(){
   await go('transfer');await go('undo');await go('accept');await go('catalog');assert.equal(await p.locator('.entry').count(),3);
   console.log('PASS restore, validation, retry, cancel, remove, undo');
   const c={version:1,title:'Demo',subject:'Test',source:'Test',sections:[{id:'a',title:'First',body:['$x_1$']},{id:'b',title:'Second',body:['Step 2']}],questions:[{id:'w',kind:'written',source:'Test',section:'b',stem:'Written'}]};
+  c.advancedSections=c.sections.map(s=>({...s,body:['Deepen '+s.title,'Compare a different case.']}));
   await select('example.jsonl',JSON.stringify(c));await go('accept');await go('read');
-  await p.waitForSelector('math');await go('next');await go('prev');await go('next');await go('next');
+  await p.waitForSelector('math');await go('level');assert.match(await p.innerText('article'),/Deepen First/);await go('level');await go('next');await go('prev');await go('next');await go('next');
   await go('answer');await p.fill('textarea','Short answer');await go('answer');await p.waitForSelector('.feedback');
   await go('advance');await select('read.md','# 课程\n## 小节\n文字');await go('accept');
   await select('test.txt','阅读材料');await go('accept');await go('catalog');
   assert.equal(await p.locator('.entry').count(),6);assert.deepEqual(errors,[]);
+  await go('open:1');await go('star');await go('stars');await p.waitForSelector('.empty');await go('home');
+  await select('existing.json',JSON.stringify(c));await p.waitForSelector('#error');
+  await select('new.json',JSON.stringify({...c,title:'Different'}));await go('accept');
+  await p.setInputFiles('#files',['one','two'].map(name=>({name:name+'.txt',mimeType:'text/plain',buffer:Buffer.from(name+' paragraph.')})));
+  await go('accept');await go('catalog');assert.equal(await p.locator('.entry').count(),9);
+  assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  console.log('PASS course level, unfavorite, duplicate, JSON, batch, width');
   console.log('PASS JSONL, formula, navigation, written response, Markdown, TXT');
  }finally{if(android)await android.close();if(browser)await browser.close();if(app)app.kill()}
 }
