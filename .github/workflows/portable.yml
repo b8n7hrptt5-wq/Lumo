@@ -59,7 +59,7 @@ jobs:
           java-version: '17'
       - name: Build and inspect the offline APK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
           bash Portable/Android/build.sh
           bash Portable/Android/build.sh --test
           unzip -p .build/portable/Lumo-Android.apk assets/index.html | shasum -a 256
@@ -67,8 +67,10 @@ jobs:
       - name: Run on an isolated Android 15 emulator
         run: |
           sudo chown "$(whoami)" /dev/kvm
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           npm install --no-save --ignore-scripts playwright@1.56.1
-          echo no | avdmanager create avd -n LumoQA -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n LumoQA -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           export ANDROID_SERIAL=emulator-5554
           "$ANDROID_HOME/emulator/emulator" -avd LumoQA -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >.build/emu.log 2>&1 &
           trap 'tail -30 .build/emu.log; adb emu kill || true' EXIT
