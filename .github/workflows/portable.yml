@@ -96,5 +96,34 @@ jobs:
           adb shell am start -W study.lumo.relay/.MainActivity
           sleep 5
           adb shell uiautomator dump /sdcard/screen.xml
-          adb exec-out cat /sdcard/screen.xml | grep '接力' >/dev/null
-          echo 'PASS non-debug WebView startup'
+          adb exec-out cat /sdcard/screen.xml >.build/screen.xml
+          grep -q 'package="study.lumo.relay"' .build/screen.xml
+          grep -q 'android.webkit.WebView' .build/screen.xml
+          adb exec-out screencap -p >.build/home.png
+          adb shell input tap 920 150
+          sleep 3
+          adb exec-out screencap -p >.build/relay.png
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image,ImageChops
+          def screen(name):
+              image=Image.open('.build/'+name+'.png').convert('RGB')
+              w,h=image.size
+              print(name,w,h)
+              header=image.crop((int(w*.75),int(h*.04),w,int(h*.10)))
+              assert sum(1 for r,g,b in header.getdata() if b-r>60 and b>160)>80, 'Missing blue Relay action'
+              return image.crop((0,int(h*.15),w,int(h*.82)))
+          a,b=screen('home'),screen('relay')
+          diff=ImageChops.difference(a,b).convert('L')
+          assert sum(diff.histogram()[35:])>0.018*a.width*a.height, 'Relay tap did not navigate'
+          print('PASS non-debug WebView launch and Relay navigation')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-screen-check
+          path: |
+            .build/home.png
+            .build/relay.png
+            .build/screen.xml
+          retention-days: 1
