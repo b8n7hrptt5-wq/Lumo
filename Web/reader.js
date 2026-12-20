@@ -10,6 +10,8 @@ const glassColors=()=>{
   return {accent:css.getPropertyValue('--scarf').trim(),link:css.getPropertyValue('--blue').trim()};
 };
 const paths={
+ graph:'M8 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M16 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 7l8-2M7 9l5 6M18 8l-4 7',composePaper:'M19 10V7L14 2H4V22H11M14 2V7H19M8 11H13M8 15H10M17 13V21M13 17H21',calendar:'M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7M9 15H11',clock:'M12 4A9 9 0 1 1 11.99 4M12 8V13L15 15M10 1H14',
+ cards:'M5 7H21V20H5ZM2 16V4H17M10 12H16M10 15H14',
  bookmark:'M5.5 4Q5.5 2.5 7 2.5H17Q18.5 2.5 18.5 4V21L12 16.5L5.5 21Z',
  next:'M9 5L16 12L9 19', info:'M12 2.5a9.5 9.5 0 1 1-.01 0M12 11V17M12 7.5V8',flag:'M5 21V4Q9 2 13 4T21 4V14Q17 16 13 14T5 14',
  sheet:'M5 3H15L20 8V21H5ZM15 3V8H20M9 12H16M9 16H14',
@@ -129,6 +131,7 @@ function zoom(v){
   const before=anchor?.getBoundingClientRect();
   const ratio=before?.height?Math.max(0,(top-before.top)/before.height):0;
   const x=page.scrollLeft, y=page.scrollTop;
+  const sentence=globalThis.ReadingLab?.spot();
   st.zoom=percent;
   $('article').style.zoom=st.zoom+'%';
   Drawing.paint();
@@ -137,6 +140,8 @@ function zoom(v){
     page.scrollTop+=now.top+(ratio?now.height*ratio-top:-before.top);
   }
   page.scrollLeft=x;
+  globalThis.ReadingLab?.layout(sentence);
+  globalThis.ReadingLab?.restoreSpot(sentence);
   progress();snapshot();chrome();if(st.route==='book')Marks.mount();save();
 }
 function show(contents,nav=false){
@@ -159,7 +164,7 @@ async function exams(requested){
   Drawing.end();snapshot();
   if(!examFilesReady){
     const resume=st.exams?.attempts?.some(a=>a&&a.status==='running');
-    if(!resume)show('<div class="paperLoading"><h2>整卷模考</h2><p role="status">正在读取试卷…</p></div>');
+    if(!resume)show('<div class="paperLoading"><h2>试卷中心</h2><p role="status">正在读取试卷…</p></div>');
     const owner=panel.querySelector('.paperLoading');
     waitingForPapers=!!resume;
     loadingPapers??=host('examList').then(files=>{Exam.init(files);examFilesReady=true;})
@@ -192,8 +197,7 @@ function nav(keyboard=false){
   Tutor.close();
   if(panel.classList.contains('nav'))panel.replaceChildren();
   if(Sidebar.toggle(keyboard))return;
-  show(row('vaults',Vaults.title(),'切换课程库　⌘K','library')+'<hr><div id="draftTask" hidden></div>'+row('lumaHome','Lumo','','lumaFace')+row('books','课程目录','','book')+
-    row('review','复习与错题','','review')+row('exam','试卷','','sheet')+row('history','学习记录','','history')+'<hr>'+
+  show(row('vaults',Vaults.title(),'切换课程库　⌘K','library')+'<hr><div id="draftTask" hidden></div>'+Sidebar.entries()+'<hr>'+
     row('stars','收藏','','star')+row('library','资料库','','library')+row('settings','设置','','settings'),true);
   draftTask();Navigation.start();
 }
@@ -242,7 +246,7 @@ function model(id,type){
         <path d="M25 107H388l-6 -4m6 4l-6 4" stroke="currentColor" fill="none"/>
         ${Array.from({length:9},(_,i)=>`<path d="M${40+i*40} 102v5" stroke="currentColor"/><text x="${40+i*40}" y="128">${i-2}</text>`).join('')}
         <text x="400" y="128">m</text>
-        <path d="M120 55H360" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/>
+        <path class="outbound" d="M120 55H360" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/>
         <path class="backtrack" stroke="var(--blue)" fill="none" stroke-width="4" stroke-linejoin="round"/>
         <circle class="point" r="6" cy="78" fill="var(--blue)" stroke="var(--paper)" stroke-width="2"/>
         <path class="displacement" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4"/>
@@ -251,7 +255,7 @@ function model(id,type){
       </g>
     </svg>
     <div><label>折返后向左走了　<b></b><input type="range" min="0" max="8" step="1" aria-label="向左折返的距离（米）"></label>
-    <p aria-live="polite" class="result"></p><div class="controls"><button data-distance="0">未折返</button><button data-distance="6">回到起点</button><button data-distance="2">复位</button></div></div>
+    <p aria-live="polite" class="result"></p><div class="controls"><button type="button" data-walk>播放折返</button><button data-distance="0">未折返</button><button data-distance="6">回到起点</button><button data-distance="2">复位</button></div></div>
   </div>`;
   if(type==='levels') return `<div class="model levels" data-block="m-${id}" data-model="${id}">
     <div><h3>同一个数字，能读出几层意思？</h3><p>沿着记录、事实、规律和应用的顺序，比较每一步增加了什么。</p>
@@ -349,9 +353,40 @@ function fillModel(el,record=u,persist=save){
       el.querySelector('.tip').setAttribute('d',dx?`M${x} 154l${-10*Math.sign(dx)} -5v10Z`:'');
       el.querySelector('.result').innerHTML=`路程　6 + ${m.back} = ${6+m.back} m<br>位移　6 − ${m.back} = ${dx>0?'+':''}${dx} m`;
     }
-    el.stop=()=>{};
-    el.oninput=()=>{draw(field.value);persist();};
-    el.onclick=e=>{if(e.target.hasAttribute('data-distance')){draw(e.target.dataset.distance);persist();}};
+    const play=el.querySelector('[data-walk]'),out=el.querySelector('.outbound');
+    const point=el.querySelector('.point'),back=el.querySelector('.backtrack'),arrow=el.querySelector('.displacement'),tip=el.querySelector('.tip');
+    const result=el.querySelector('.result'),stepped=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame=0,distance=0,last=0;
+    function stop(){
+      cancelAnimationFrame(frame);frame=0;last=0;
+      play.textContent=stepped?'前进一米':distance?'继续':'播放动画';
+      result.setAttribute('aria-live','polite');
+    }
+    el.stop=()=>{distance=0;stop();out.setAttribute('d','M120 55H360');draw(m.back)};
+    function tick(now){
+      if(!el.isConnected||document.hidden)return el.stop();
+      distance+=stepped?1:Math.min(70,last?now-last:0)/450;last=now;
+      if(distance>=6+m.back)return el.stop();
+      const dx=distance<=6?distance:12-distance,x=120+40*dx;
+      out.setAttribute('d','M120 55H'+Math.min(360,120+40*distance));
+      back.setAttribute('d',distance>6?'M360 55V78H'+x:'');
+      point.setAttribute('cx',x);point.setAttribute('cy',distance>6?78:55);
+      arrow.setAttribute('d','M120 154H'+x);
+      tip.setAttribute('d',Math.abs(dx)>.05?'M'+x+' 154l'+(-10*Math.sign(dx))+' -5v10Z':'');
+      const label='路程　'+distance.toFixed(1)+' m<br>位移　'+(dx>=.05?'+':'')+(Math.abs(dx)<.05?0:dx).toFixed(1)+' m';
+      if(result.innerHTML!==label)result.innerHTML=label;
+      if(!stepped)frame=requestAnimationFrame(tick);
+    }
+    stop();
+    el.oninput=()=>{const value=field.value;el.stop();draw(value);persist();};
+    el.onclick=e=>{
+      if(e.target===play){
+        if(frame)return stop();
+        if(stepped)return tick(0);
+        result.setAttribute('aria-live','off');play.textContent='暂停';frame=requestAnimationFrame(tick);return;
+      }
+      if(e.target.hasAttribute('data-distance')){el.stop();draw(e.target.dataset.distance);persist();}
+    };
     draw(m.back);return;
   }
   if(el.classList.contains('levels')){
@@ -452,8 +487,10 @@ function read(){
     <div class="unitNav" role="group" aria-label="单元工具">${unitButton('readingPrefs','阅读辅助','type')}</div></div>
     <h1>${safe(book.title)}</h1>${revisit?`<div class="revision">旧版已读完，更新了${[updates.length&&updates.length+' 节',Number(revisit.questions)&&revisit.questions+' 道题'].filter(Boolean).join('、')||'单元内容'} ${updates.length?act('section:'+updates[0].id,'跳到更新处','link'):act('quiz','去练习','link')}</div>`:''}</header>${book.sections.map((s,i)=>`<section class="sc ${i?'':'first'}" id="s-${s.id}">
     <div class="heading" data-block="h-${s.id}"><span>${String(i+1).padStart(2,'0')}</span><h2>${safe(s.title)}</h2>
+    <button type="button" class="lessonMedia" data-act="lessonMedia:${s.id}" title="制作互动动画" aria-label="制作互动动画"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.65"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 8l6 4-6 4z"/></svg></button>
     <button type="button" class="demoPick" data-act="demo:${s.id}" title="打开模型或动画" aria-label="打开模型或动画"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M12 2 22 7v10l-10 5-10-5V7Z M2 7l10 5 10-5M12 12v10"/></svg></button>
     <button title="收藏本节" aria-label="收藏本节" aria-pressed="${u.stars.includes(s.id)}" data-act="star:${s.id}" class="star ${u.stars.includes(s.id)?'active':''}">${icon('star')}</button></div>
+    <div class="lessonTools">${act("graph:"+s.id,"知识图谱","link")}${act("unsure:"+s.id,"这一步没懂","link")}</div>
     ${Original.markup(s)}${paragraphs(s.body,'b-'+s.id)}${table(s.table,s.id)}${s.model?model(s.id,s.model):''}${paragraphs(s.after,'a-'+s.id)}${typeof Labs==='undefined'?'':Labs.markup(book,s)}${s.demo?act('demo:'+s.id,'查看演示 · '+safe(s.demo.caption),'link'):''}
     </section>`).join('')}
     ${typeof Practice==='undefined'?'':Practice.markup(book,u)}
@@ -461,8 +498,37 @@ function read(){
   $$('[data-model]').forEach(el=>fillModel(el));if(typeof Labs!=='undefined')Labs.mount();
   floating.innerHTML=`<button id="luma" title="拖动 Lumo · 按 D 再按 Z 提问" aria-label="Lumo 学习工具" aria-expanded="false">${mascot()}</button><div id="dock"></div>`;
   bearDrag();Tutor.markers();
+  if(globalThis.ReadingLab){
+    mountReaderLabs();
+    for(const el of page.querySelectorAll('.sc button.link[data-act^="demo:"]'))el.onclick=e=>{e.stopPropagation();ReadingLab.open(el.dataset.act.slice(5))};
+  }
   if(u.returning && book.questions.length)floating.insertAdjacentHTML('beforeend','<button data-act="quiz" class="back glass" aria-label="返回练习" title="返回练习">'+icon('next')+'</button>');
   if(!st.tip){st.tip=true;toast('上下滚动阅读　·　点击左下角的小人用笔');$('#toast').dataset.readingTip='';}
+}
+function mountReaderLabs(){
+  const ref={subject:book.subject,unit:book.title,volume:book.volume||'',edition:book.editionLevel||'基础'};
+  const sections=book.sections.map(s=>{
+    const section=document.getElementById('s-'+s.id);
+    const rows=Array.from(section.querySelectorAll('.prose[data-block],.sub[data-block]'),el=>({el,block:el.dataset.block,raw:Marks.describe(el).raw}));
+    return {...ref,id:s.id,title:s.title,rows,native:s.model,demo:s.demo,trigger:section.querySelector('.demoPick')};
+  });
+  let preferences;
+  try{preferences=JSON.parse(localStorage.getItem('lumo.panel.size'))}catch{}
+  ReadingLab.mount(page,sections,{
+    doubt:async(c,snap)=>{
+      const data=PracticeRoom.appendDoubt(st.practiceRoom,JSON.stringify([book.id,c.id]),book.subject+' · '+book.title+' / '+c.title,snap);
+      if(!await StudyTools.change(st,'practiceRoom',data))throw Error('没有保存疑问');
+    },
+    preferences,remember:value=>{try{localStorage.setItem('lumo.panel.size',JSON.stringify(value))}catch{}},
+    list:()=>host('labIndex',ref),
+    sketch:{generate:(passage,focus)=>Tutor.ask('sketch',{passage,focus}),load:()=>host('sceneRead',ref),save:raw=>host('sceneSave',{...ref,raw})},
+    bind:()=>host('bindModels'),choose:()=>host('chooseDemo',{embed:false}),
+    save:edits=>host('labSave',{...ref,edits}),
+    load:(c,m,n)=>host('modelOpen',{...ref,section:c.id,index:m.index,title:m.title,identity:m.id,lab:n}),
+    position:(r,n)=>host('labPosition',{n,x:r.x,y:r.y,w:r.width,h:r.height}).catch(()=>{}),
+    stop:n=>host('labStop',{n}).catch(()=>{}),
+    reflow:()=>{Drawing.paint();ReaderFocus.hide()}
+  });
 }
 function bearDrag(){
   const el=$('#luma'), eyes=$('#gaze');
@@ -653,6 +719,7 @@ function go(route,target){
   if(route==='quiz')u.returning=false;
   if(route==='end'){
     if(!u.completed && st.sound)host('finish');
+    if(!u.completed&&st.autoDeck)StudyTools.make(book);
     u.completed??=day();delete u.revision;
     globalThis.Keepsakes?.earn(st,day(),Planner.completed);
     Today.boundary();
@@ -671,6 +738,7 @@ function go(route,target){
   save(true);
 }
 function render(target){
+  globalThis.ReadingLab?.clear();
   globalThis.Companion?.clear();
   if(typeof Sidebar!=='undefined')Sidebar.sync();
   ReaderFocus.render();
@@ -694,11 +762,13 @@ function render(target){
 function jumpTo(target){
   const node=document.getElementById(target);
   if(!node)return;
+  if(node.closest('.sc')!==page.querySelector('.labSource')?.closest('.sc'))globalThis.ReadingLab?.close(false);
   if(node.dataset.q!==undefined)focusQ=Number(node.dataset.q);
   node.scrollIntoView({block:'start'});
   // Persist explicit jumps now, even if the app closes before the delayed scroll handler.
   snapshot();progress();
 }
+globalThis.studyResume=name=>Object.hasOwn(st.resumeBySubject||{},name)?st.resumeBySubject[name]:st.current;
 function switchTo(key,route,target){
   Today.record();Tutor.leave();
   const next=books.find(b=>b.id===key);if(!next)return;
@@ -712,6 +782,7 @@ function switchTo(key,route,target){
   }
   if(reader()){Drawing.end();snapshot();$$('[data-model]').forEach(m=>m.stop());}
   const fallback=st.current===key?st.resume:undefined;
+  if(!target)(st.resumeBySubject??={})[next.subject]=key;
   st.current=key;book=next;u=Core.unit(st,key);
   st.route='start';
   go(route||Courses.resume(next,u,fallback),target);
@@ -728,16 +799,25 @@ function review(stars){
 }
 async function action(key){
   const [op,id,anchor]=key.split(':');
+  if(globalThis.StudyDesk?.open(op,id))return;
   if(op==='lumaHome')return MeetLuma.home();
   if(op==='welcomeTour')return MeetLuma.replay();
   if(Today.dispatch(op,id,anchor))return;
   if(['aiSettings','askTutor','disableAI','forgetAI','confirmForget'].includes(op))return Tutor.handle(op);
   switch(op){
-    case 'recognition':await host('recognize',{mode:'settings'});break;
+    case 'modelHub':case 'recognition':
+      await host('siliconPanel');await Tutor.init();await CloudVoice.refresh();await action('settings:voice');break;
+    case 'lessonMedia':{
+      const section=book.sections.find(s=>s.id===id);
+      if(section)ReadingLab.compose(id);
+      break;
+    }
     case 'markGo':case 'markDelete':Marks.action(op,id,anchor);break;
     case 'webPractice':if(typeof Practice!=='undefined')await Practice.handle(id);break;
+    case 'studentSync':await host('studentSync');break;
     case 'backups':await Backup.open();break;
     case 'exam':await exams();break;
+    case 'eraseReview':await exams({review:Number(id),erase:true});break;
     case 'examDue':case 'examReview':await exams({review:Number(id),due:op==='examDue'});break;
     case 'reserve':{
       const pick=Today.paperSlot();
@@ -773,7 +853,7 @@ async function action(key){
     case 'deleteCourse':await Studio.remove(id);break;
     case 'books':Courses.open();break;
     case 'coursesBack':Courses.open(true);break;
-    case 'demo':await Demonstration.open(book.sections.find(s=>s.id===id));break;
+    case 'demo':if(globalThis.ReadingLab)ReadingLab.open(id);else await Demonstration.open(book.sections.find(s=>s.id===id));break;
     case 'archives':Archives.list(id);break;
     case 'archiveView':await Archives.open(id,anchor);break;
     case 'outline':Courses.outline(id||st.current);break;
@@ -783,6 +863,7 @@ async function action(key){
     case 'sourceUnitsBack':await SourceLibrary.show('',Number(id));break;
     case 'folder':host('library');panel.close();break;
     case 'vaults':Vaults.display();break;
+    case 'portrait':LumoPortrait.open();break;
     case 'wardrobe':Keepsakes.wardrobe();break;
     case 'buddies':Keepsakes.buddies();break;
     case 'looks':looks();break;
@@ -1018,7 +1099,7 @@ async function boot(){
   if(MeetLuma.active())MeetLuma.show();
   if(CheckIn.active())save(true);
   if(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running'))await exams().catch(failure);
-  else if(!MeetLuma.active()&&(!data.applicationLaunch||!globalThis.LumaMotion?.launch(CheckIn.short())))launchGreeting();
+  else if(!data.quietLaunch&&!MeetLuma.active()&&(!data.applicationLaunch||!globalThis.LumaMotion?.launch(CheckIn.short())))launchGreeting();
   window.prepareDraftExit=Drafts.prepareExit;
   window.flush=async()=>{Today.record();Tutor.leave();Drawing.end();snapshot();await save(true);};
   if(await host('packReady').catch(()=>false))await Studio.choose('pack').catch(failure);

@@ -1,0 +1,128 @@
+.practiceRoom,.roomConfirm{--r-bg:#fff;--r-line:#e3e6ee;--r-soft:#f1f4fa;--r-link:#255dca;--r-sub:#646d80;--r-alert:#af2b30;background:var(--r-bg);color:#19202c;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-sizing:border-box;border:1px solid var(--r-line);border-radius:22px;box-shadow:0 16px 52px #16294e20;position:fixed;inset:0;margin:auto;max-height:92dvh;width:min(94vw,820px);max-width:none;padding:0;overflow:hidden;text-align:left}
+.practiceRoom[open]{height:min(92dvh,860px);display:flex;flex-direction:column}
+.practiceRoom::backdrop,.roomConfirm::backdrop{background:#1b254041}
+.practiceRoom *{box-sizing:border-box}
+.practiceRoom>header,.practiceRoom .roomRow,.practiceRoom nav,.roomConfirm form{position:static;display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;height:auto;overflow:visible;padding:12px 0;background:none;box-shadow:none;border:none}
+.practiceRoom>header{padding:10px 18px;justify-content:space-between;border-bottom:1px solid var(--r-line)}
+.practiceRoom .roomRow>div,.practiceRoom .roomRow>strong{flex:1 1 150px;min-width:0}
+.practiceRoom .roomRow,.practiceRoom article,.practiceRoom details{border:0;border-bottom:1px solid var(--r-line);background:none;padding:18px 0;margin:0;box-shadow:none;border-radius:0}
+.practiceRoom .roomBody{margin:0 auto;width:min(100%,750px);overflow:auto;overscroll-behavior:contain;padding:10px clamp(15px,4vw,38px) 64px;overflow-wrap:anywhere;flex:1;min-height:0}
+.practiceRoom h2,.practiceRoom h3,.roomConfirm h3{font-weight:650;margin:.4em 0;line-height:1.48}
+.practiceRoom h2{font-size:22px}.practiceRoom h3,.roomConfirm h3{font-size:18px}
+.practiceRoom p,.roomConfirm p{white-space:pre-line;margin:10px 0;font-size:1em;line-height:1.7;color:inherit}
+.practiceRoom small{display:block;font-size:.88em;color:var(--r-sub);margin:4px 0}
+.practiceRoom button,.roomConfirm button,.practiceRoom input:not([type=checkbox]),.practiceRoom select,.practiceRoom textarea{display:inline-block;min-width:0;max-width:100%;height:auto;min-height:42px;font:inherit;color:inherit;background:var(--r-soft);padding:8px 12px;border:1px solid transparent;border-radius:10px;box-shadow:none;white-space:normal;cursor:pointer;width:auto;margin:0}
+.practiceRoom button,.roomConfirm button{color:var(--r-link);font-size:.94em}
+.practiceRoom select,.practiceRoom input:not([type=checkbox]),.practiceRoom textarea,.practiceRoom .roomChoice{width:100%;text-align:left;margin:6px 0;cursor:auto}
+.practiceRoom .roomChoice{cursor:pointer}
+.practiceRoom input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+.practiceRoom button:hover,.roomConfirm button:hover{border-color:currentColor}
+.practiceRoom button:focus-visible,.practiceRoom input:focus-visible,.practiceRoom select:focus-visible,.practiceRoom textarea:focus-visible{outline:2px solid var(--r-link);outline-offset:1px}
+.practiceRoom button:is(.primary,.chosen,[aria-pressed=true]){color:white;background:#285dcd}
+.practiceRoom button.danger,.roomConfirm button[value=yes],.practiceRoom .roomNotice{color:var(--r-alert)}
+.practiceRoom .roomNotice:not(:empty){padding:12px 20px;background:var(--r-soft)}
+.practiceRoom .roomFields{display:grid;gap:10px 20px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+.practiceRoom .roomFields label{display:block;color:var(--r-sub);font-size:.95em}
+.practiceRoom .roomDiff{background:var(--r-soft);border-inline-start:3px solid var(--r-link);padding:10px}
+.practiceRoom .roomCanvas{overflow:auto;max-height:48dvh}
+.practiceRoom .roomCanvas svg{display:block;max-width:none;min-width:315px;touch-action:pan-x pan-y}
+.practiceRoom .roomCanvas path{stroke:var(--r-sub);fill:none}
+.practiceRoom .roomCanvas rect{fill:var(--r-soft)}
+.practiceRoom .roomCanvas text{font-size:11px;fill:currentColor;pointer-events:none}
+.practiceRoom .roomCanvas g{cursor:pointer}.practiceRoom .center rect{fill:#285dcd}.practiceRoom .center text{fill:white}
+.roomConfirm{padding:22px;width:min(90vw,410px);overflow:auto}.roomConfirm form{justify-content:flex-end}
+.practiceRoom>header button[hidden]{display:none}
+.practiceRoom .roomBody>nav:first-child{overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;scrollbar-width:thin}
+.practiceRoom .roomBody>nav:first-child button{flex:none}
+@media(max-width:600px){.practiceRoom[open]{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.practiceRoom>header{padding:8px 12px}.practiceRoom nav{gap:6px}.practiceRoom button{min-height:44px;padding:8px 10px}.practiceRoom .roomBody{padding-top:4px}}
+@media(prefers-color-scheme:dark){.practiceRoom,.roomConfirm{--r-bg:#1c2028;--r-soft:#2b3342;--r-line:#3f4754;--r-sub:#b5bece;--r-alert:#ff9b98;--r-link:#9dc0ff;color:#fafaff;color-scheme:dark}}
+.practiceRoom .roomPicture{display:block;width:min(100%,520px);margin:12px auto;border-radius:14px;background:#fff;padding:10px}
+.practiceRoom .roomCanvas .overview{max-width:none;height:auto;min-width:0}
+.practiceRoom .overview path{opacity:.45;stroke-width:1.4px}
+.practiceRoom .overview .direct{stroke:var(--r-link);stroke-width:3px;opacity:.9}
+.practiceRoom .overview g{touch-action:none;cursor:grab}
+.practiceRoom .overview g:active{cursor:grabbing}
+.practiceRoom .overview circle{fill:#285dcd}
+.practiceRoom .overview .tier1 circle{fill:#b5323c}
+.practiceRoom .overview .tier2 circle{fill:#906100}
+.practiceRoom .overview .tier3 circle{fill:#167359}
+.practiceRoom .overview g text{font:bold 13px system-ui;fill:white}
+.practiceRoom .quoteSource{-webkit-user-select:text;user-select:text;cursor:text}
+.practiceRoom .roomBody nav{display:flex;flex-direction:row;justify-content:flex-start;flex:none;min-height:0;position:static;inset:auto;backdrop-filter:none;z-index:auto}
+.practiceRoom .roomBody nav button{flex:none;min-width:0}
+.practiceRoom .overview>text{font-size:14px;font-weight:550}
+.practiceRoom .roomCanvas:has(.overview){background:var(--r-soft);border-radius:14px;margin:14px 0}
+.practiceRoom .roomCanvas .overview{margin:auto}
+.practiceRoom .roomFile[hidden]{display:none}
+.practiceRoom .subjectPick{display:flex;gap:12px;align-items:flex-start;padding:16px 0;border-bottom:1px solid var(--r-line);cursor:pointer}
+.practiceRoom .subjectPick input{margin-top:4px;flex:none}
+.practiceRoom .roomBody>h2:not(:first-child){margin-top:28px}
+.practiceRoom .roomNotice:not(:empty){padding:10px 18px}
+.practiceRoom .roomNotice[role=status]{color:var(--r-link)}
+.practiceRoom[data-page=build]{height:auto;width:min(94vw,580px)}
+.practiceRoom[data-page=build] .roomBody{padding:0 clamp(16px,4vw,28px) 0;flex:auto}
+.practiceRoom[data-page=build] .roomFields{gap:16px}
+.practiceRoom[data-page=build] .roomFields :is(select,input){display:block;appearance:none;width:100%;height:44px;margin:5px 0 0;border:1px solid var(--r-line);border-radius:10px;background:var(--r-soft);color:inherit;font-size:16px}
+.practiceRoom[data-page=build] .roomFields select{background:linear-gradient(45deg,transparent 50%,currentColor 50%) right 18px center / 5px 5px no-repeat,linear-gradient(135deg,currentColor 50%,transparent 50%) right 13px center / 5px 5px no-repeat,var(--r-soft)}
+.practiceRoom .buildIntro{color:var(--r-sub);font-size:14px;margin:20px 0}
+.practiceRoom[data-page=build] .roomResults{background:var(--r-bg);border-top:1px solid var(--r-line);margin-top:16px;padding:18px 0;position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px}
+.practiceRoom[data-page=build] .roomResults small{display:block;margin-top:4px;color:var(--r-sub)}
+.practiceRoom[data-page=build] .roomResults .primary{flex:none;min-height:46px;font-weight:600;padding:8px 18px}
+.practiceRoom[data-page=build] .roomResults button:disabled{opacity:.52;cursor:default}
+.practiceRoom [data-room=clearFilters]{display:block;background:none;padding:4px 0}
+@media(max-width:600px){
+.practiceRoom[data-page=build]{width:100%;height:100dvh}
+.practiceRoom[data-page=build] .roomBody{display:flex;flex-direction:column;gap:8px}
+.practiceRoom[data-page=build] .roomFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.practiceRoom[data-page=build] .roomFields label:nth-child(-n+2){grid-column:1/-1}
+.practiceRoom[data-page=build] .roomResults{margin-top:auto;align-items:stretch;flex-direction:column}
+}
+@media(max-height:510px){.practiceRoom[data-page=build] .roomResults{position:static}}
+.constellation{isolation:isolate;position:relative;overflow:hidden;border-radius:18px;background:light-dark(#f8f9fb,#161b24);height:clamp(300px,calc(100dvh - 255px),920px)}
+.constellation svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;cursor:grab;overscroll-behavior:contain}
+.constellation svg:active{cursor:grabbing}
+.constellation line{stroke:light-dark(#b0bbca,#738094);stroke-opacity:.53;stroke-width:1;vector-effect:non-scaling-stroke}
+.constellation line.cross{stroke:#8372c6;stroke-dasharray:3 3}
+.constellation line.manual,.constellation line.lit{stroke:#427bef;stroke-opacity:1;stroke-width:2}
+.constellation [data-node]{cursor:pointer;outline:0}
+.constellation circle{stroke:var(--paper,#fff);stroke-width:1}
+.constellation .exploring :is([data-node],line):not(.lit){opacity:.19}
+.constellation :is(.lit,:focus-visible)>circle{stroke:#174982;stroke-width:2}
+.constellation text{font:12px system-ui;fill:light-dark(#222933,#f2f4ff);paint-order:stroke;stroke:light-dark(#f8f9fb,#161b24);stroke-width:4;stroke-linejoin:round}
+.atlasLegend,.atlasBar,.atlasTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.atlasLegend{gap:7px 16px;min-height:42px;font-size:13px;pointer-events:none;padding:6px 0}
+.atlasLegend span:before{content:"";display:inline-block;width:9px;height:9px;background:var(--dot);border-radius:50%;margin-right:6px}
+.atlasStatus{font-size:13px;padding:9px 0;color:var(--dim,var(--r-sub))}
+#atlas,#roomAtlas{position:relative}
+#atlas .atlasBar,.practiceRoom .atlasBar{position:absolute;right:12px;top:54px;z-index:1;background:var(--paper,var(--r-bg));padding:3px;border-radius:13px;box-shadow:0 3px 14px #18214614}
+#atlas .atlasBar button,.practiceRoom .atlasBar button{min-width:36px;background:none;color:inherit;font-size:14px;min-height:36px}
+#graphDesk .atlasTools select,.practiceRoom .atlasTools select{flex:0 1 134px;appearance:none}
+#graphDesk .atlasTools :is(button,select,input),.practiceRoom .atlasTools :is(select,input){background:color-mix(in srgb,currentColor 5%,transparent);border:0;border-radius:11px;font:inherit;height:42px;padding:6px 14px;color:inherit}
+#graphDesk .atlasTools input,.practiceRoom .atlasTools input{flex:1;min-width:100px}
+.practiceRoom .atlasBar{position:static;box-shadow:none;padding:0;gap:3px}
+.practiceRoom .roomNodes{display:grid;gap:4px}
+.practiceRoom .roomNodes button{text-align:left}
+.practiceRoom .constellation{height:clamp(260px,calc(100dvh - 360px),720px)}
+.practiceRoom[data-page=overview] .roomBody{width:100%;padding:12px}
+.practiceRoom[data-page=overview]{width:min(100vw,1160px)}
+#matches[hidden],.atlasLegend[hidden]{display:none}
+@media(max-width:600px){.practiceRoom .atlasTools select{flex-basis:110px}.practiceRoom .atlasBar button{min-width:44px;min-height:44px}}
+
+.practiceRoom .mixTitle{margin:16px 0 9px;display:flex;align-items:center;justify-content:space-between}
+.practiceRoom .mixTitle button{font-size:14px;padding:5px 10px;background:transparent;color:var(--r-link)}
+.practiceRoom .mixFields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.practiceRoom .mixFields label{font-size:14px;color:var(--r-sub)}
+.practiceRoom .mixFields input{display:block;margin:5px 0;padding:7px 9px;width:100%;min-width:0;min-height:42px;font-size:16px;color:inherit;border-radius:10px;border:1px solid var(--r-line);background:var(--r-soft)}
+.practiceRoom .mixFields input[aria-invalid=true]+small{color:var(--r-alert)}
+.practiceRoom .mixFields small{font-size:12px}
+.practiceRoom[data-page=build] .roomBody{padding-bottom:0}
+.practiceRoom[data-page=build] .roomResults{position:static}
+.practiceRoom article p{white-space:pre-wrap}
+@media(max-width:480px){.practiceRoom .mixFields{gap:6px}.practiceRoom .mixFields label{font-size:13px}.practiceRoom .mixFields input{padding:6px}}
+
+
+.practiceRoom #supply:not(:empty){margin-top:12px;padding:12px 15px;background:var(--r-soft);border-radius:16px;font-size:14px}
+.practiceRoom #supply small{display:block;margin-top:5px}.practiceRoom #supply button{background:var(--r-bg)}
+.practiceRoom #supply nav{flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:600px){.practiceRoom[data-page=build][open]{height:100dvh;width:100vw}.practiceRoom[data-page=build] .roomBody{padding-bottom:env(safe-area-inset-bottom);gap:0}.practiceRoom .buildIntro{margin:10px 0}.practiceRoom[data-page=build] .roomFields{gap:9px;margin-bottom:9px}.practiceRoom[data-page=build] .roomFields label:nth-child(-n+2){grid-column:auto}.practiceRoom .mixTitle{margin-top:6px}.practiceRoom[data-page=build] .roomResults{padding:10px 0;gap:8px}}
+

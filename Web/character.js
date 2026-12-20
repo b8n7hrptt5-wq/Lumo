@@ -43,6 +43,7 @@ function nextLook(){
 }
 function mascot(n=outfit()){return `<svg class="bear" viewBox="-175 -175 350 350" aria-hidden="true">
 <circle r="148" fill="white" stroke="#e6eaf1" stroke-width="1"/>
+<path class="portraitInk" display="none" d="M78 -116 C51 -137 10 -145 -31 -136 C-93 -124 -136 -70 -142 -10 C-148 72 -95 124 -5 125 C80 127 144 82 141 5 C140 -27 128 -63 111 -81"/>
 <g fill="none" stroke-linecap="round"><path class="sparks" d="M104 -128l10 -23M120 -116l19 -18" stroke="var(--scarf,#507efa)" stroke-width="10"/>
 <g class="chatArt" aria-hidden="true">
  <path d="M-140 35A144 144 0 0 0 140 35Q115 130 0 133Q-115 130-140 35" fill="#deedff" opacity=".56"/>
@@ -111,3 +112,28 @@ function launchGreeting(){
   if(document.hidden)document.addEventListener('visibilitychange',play,{once:true});
   else play();
 }
+
+globalThis.LumoPortrait=(()=>{
+ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function bind(face){
+   if(!face)return;
+   face.removeAttribute('aria-hidden');face.setAttribute('role','button');face.setAttribute('tabindex','0');
+   face.setAttribute('aria-label','轻点 Lumo，换个表情');
+   let n=-1;
+   const react=()=>{n=(n+1)%LumoPoses.count;LumoPoses.play(face,n)};
+   face.addEventListener('click',react);
+   face.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();e.stopPropagation();react()}};
+   const eyes=face.querySelector('#gaze');
+   face.onpointermove=e=>{
+     if(reduced())return;
+     const box=face.getBoundingClientRect();
+     eyes.style.transform='translate('+((e.clientX-box.left)/box.width-.5)*30+'px,'+((e.clientY-box.top)/box.height-.5)*22+'px)';
+   };
+   face.onpointerleave=()=>eyes.style.transform='';
+ }
+ function open(){
+   show('<h2>动作与表情</h2><section class="portraitShow"></section>'+act('wardrobe','回到装扮','link'));
+   LumoPoses.mount(panel.querySelector('.portraitShow'),outfit());
+ }
+ return {bind,open};
+})();

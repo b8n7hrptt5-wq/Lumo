@@ -1,9 +1,53 @@
 using System.Reflection;
+using System.Net.Http;
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal static class Program {
     private const string Page = "https://lumo.invalid/";
+    static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) {
+        Timeout = TimeSpan.FromSeconds(40), MaxResponseContentBufferSize = 262144
+    };
+    static bool asking;
+    static async Task Ask(CoreWebView2 web, string packet) {
+        if (asking || packet.Length > 160000) return;
+        using var doc = JsonDocument.Parse(packet);
+        var root = doc.RootElement;
+        if (!root.TryGetProperty("id", out var id) || !id.TryGetGuid(out var token)) return;
+        if (root.TryGetProperty("wiki",out var word)) {
+            var query=word.GetString();
+            if(string.IsNullOrWhiteSpace(query)||query.Length>160)return;
+            asking=true;
+            var text="";
+            try {
+                using var lookup=new HttpRequestMessage(HttpMethod.Get,"https://zh.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrnamespace=0&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exchars=900&exlimit=3&gsrsearch="+Uri.EscapeDataString(query));
+                lookup.Headers.UserAgent.ParseAdd("LumoStudy/1.0 (Windows; Lumo)");
+                using var reply=await Client.SendAsync(lookup);
+                if(reply.IsSuccessStatusCode)text=await reply.Content.ReadAsStringAsync();
+            } catch(Exception e) when(e is HttpRequestException or TaskCanceledException or FormatException) { }
+            finally { asking=false; }
+            web.PostWebMessageAsJson(JsonSerializer.Serialize(new { id=token,result=text }));
+            return;
+        }
+        if (
+            !root.TryGetProperty("key",out var key) || key.ValueKind!=JsonValueKind.String ||
+            !root.TryGetProperty("payload", out var body) || body.ValueKind!=JsonValueKind.String) return;
+        var secret = key.GetString()!;
+        var content = body.GetString()!;
+        if (content.Length>24000 || secret.Length<8 || secret.Length>256 || secret.Any(c=>c<'!'||c>'~')) return;
+        asking=true;
+        var result="";
+        try {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.deepseek.com/chat/completions");
+            request.Headers.Authorization = new("Bearer", secret);
+            request.Content = new StringContent(content, System.Text.Encoding.UTF8, "application/json");
+            using var response = await Client.SendAsync(request);
+            result=response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : "HTTP "+(int)response.StatusCode;
+        } catch (Exception e) when (e is HttpRequestException or TaskCanceledException or FormatException) { }
+        finally { asking=false; }
+        web.PostWebMessageAsJson(JsonSerializer.Serialize(new { id = token, result }));
+    }
     [STAThread]
     static void Main() {
         ApplicationConfiguration.Initialize();
@@ -22,8 +66,14 @@ internal static class Program {
                 var web = view.CoreWebView2;
                 web.Settings.AreHostObjectsAllowed = false;
                 web.Settings.IsWebMessageEnabled = true;
-                web.WebMessageReceived += (_, e) => {
+                web.WebMessageReceived += async (_, e) => {
                     if (e.Source != Page) return;
+                    if (e.WebMessageAsJson.StartsWith("{", StringComparison.Ordinal)) {
+                        try { await Ask(web, e.WebMessageAsJson); }
+                        catch (Exception ex) when (ex is InvalidOperationException or JsonException or System.Runtime.InteropServices.COMException) { }
+                        return;
+                    }
+                    if (e.WebMessageAsJson.Length==0 || e.WebMessageAsJson[0]!='"') return;
                     string json = e.TryGetWebMessageAsString();
                     if (json.Length > 12000000) return;
                     form.BeginInvoke(new Action(() => {

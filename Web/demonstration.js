@@ -62,11 +62,11 @@ const Demonstration=(()=>{
    if(!atoms&&!radius)bad();
    return {vertices,faces,symbols,radius:radius||1,...info};
  }
- function paint(stage,mesh,{angle=0,ink=false}={}){
+ function paint(stage,mesh,{angle=0,ink=false,state={}}={}){
    const {vertices,faces,symbols,radius}=mesh;
    stage.innerHTML='<canvas width="1300" height="860" tabindex="0" aria-label="三维模型，方向键旋转，加减键缩放"></canvas><div class="bar"><button>缩小</button><button>复位</button><button>放大</button></div><small></small>';
    const canvas=stage.firstChild,ctx=canvas.getContext('2d');
-   let x=0,y=angle,z=1,frame=0;
+   let x=state.x??0,y=state.y??angle,z=state.z??1,frame=0;
    const atoms=symbols.length>0;
    stage.lastChild.textContent='拖动旋转 · '+(atoms?symbols.length+' 个原子，显示第一帧坐标，球径仅为示意':'共 '+faces.length+' 个三角面，仅显示几何形状');
    let names=true,chosen=-1,current=[];
@@ -132,7 +132,7 @@ const Demonstration=(()=>{
      }
    }
    function adjust(dx,dy,factor=1){
-     x+=dy;y+=dx;z=Math.min(8,Math.max(.2,z*factor));if(!frame)frame=requestAnimationFrame(render);
+     x+=dy;y+=dx;z=Math.min(8,Math.max(.2,z*factor));Object.assign(state,{x,y,z});if(!frame)frame=requestAnimationFrame(render);
    }
    let last;
    canvas.onpointerdown=e=>{last=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
@@ -177,11 +177,15 @@ const Demonstration=(()=>{
  }
  function display(section,d){
    if(!d||!book.sections.includes(section))return;
-   const type=d.format,bytes=Uint8Array.from(atob(d.data),c=>c.charCodeAt(0));
-   const mesh=meshTypes.includes(type)?geometry(type,bytes):null;
    show('<div class="demoView"><small>'+safe(section.title)+'</small><h2>'+safe(d.caption)+'</h2><div id="demoStage"></div></div>');
    const stage=$('#demoStage');
-   if(mesh)return paint(stage,mesh);
+   attach(stage,d,err=>stage.textContent=err.message);
+ }
+ function attach(stage,d,fail,state={}){
+   const type=d.format,bytes=Uint8Array.from(atob(d.data),c=>c.charCodeAt(0));
+   const mesh=meshTypes.includes(type)?geometry(type,bytes):null;
+   if(mesh)return paint(stage,mesh,{state});
+   if(!['gif','webp','mp4','mov','m4v','webm'].includes(type))throw Error('暂不支持这种模型格式。');
    const image=['gif','webp'].includes(type);
    const player=document.createElement(image?'img':'video');
    const mime=image?'image/'+type:type==='mov'?'video/quicktime':type==='webm'?'video/webm':'video/mp4';
@@ -190,12 +194,12 @@ const Demonstration=(()=>{
      const url=URL.createObjectURL(new Blob([bytes],{type:mime}));
      player.controls=true;player.playsInline=true;player.src=url;
      const observer=new MutationObserver(()=>{if(!player.isConnected){player.pause();URL.revokeObjectURL(url);observer.disconnect()}});
-     observer.observe(panel,{childList:true,subtree:true});
+     observer.observe(document.body,{childList:true,subtree:true});
    }
-   player.onerror=()=>{stage.textContent='文件损坏或当前系统不支持这个编码，请尝试换成 MP4（H.264）或 GIF。'};
+   player.onerror=()=>{if(player.isConnected)fail(Error('文件损坏或当前系统不支持此编码。'))};
    stage.append(player);
  }
- return {open,geometry,paint};
+ return {open,geometry,paint,attach};
 })();
 if(typeof module!=='undefined')module.exports=Demonstration;
 
