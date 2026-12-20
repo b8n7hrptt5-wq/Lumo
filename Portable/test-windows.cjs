@@ -6,15 +6,15 @@ const win=process.platform==='win32',port=win?9331:9332;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function attach(){
  for(let i=0;i<70;i++){
-   try{const tabs=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());
-     if(i%10===0)console.log(tabs.map(t=>t.url));if(tabs.some(t=>t.type==='page'&&t.url!=='about:blank'))return await chromium.connectOverCDP('http://127.0.0.1:'+port);
-   }catch(e){if(i%20===0)console.log(e.message)}
+   try{const endpoint='http://'+(i%2?'[::1]':'127.0.0.1')+':'+port;const tabs=await fetch(endpoint+'/json/list').then(r=>r.json());
+     if(i%10===0)console.log(tabs.map(t=>t.url));if(tabs.some(t=>t.type==='page'&&t.url!=='about:blank'))return await chromium.connectOverCDP(endpoint,{timeout:6000});
+   }catch(e){if(i<4||i%11===0)console.log(e.message,e.cause?.code)}
    await sleep(600);
  }
  if(win) console.log(execFileSync('powershell.exe',['-Command','Get-Process Lumo,msedgewebview2 -ErrorAction SilentlyContinue | Select-Object ProcessName,MainWindowTitle | Out-String']).toString());throw Error('No running Lumo webview');
 }
 async function check(){
- let app,browser;
+ let app,browser,android,p;
  const output=path.resolve('.build/portable/windows-export.json');
  try{
   if(win){
@@ -22,10 +22,18 @@ async function check(){
    if(!fs.existsSync(pathWV))execFileSync('powershell.exe',['-NoProfile','-Command', "Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile wv.exe; Start-Process .\\wv.exe -ArgumentList '/silent /install' -Wait"]);
    console.log('WebView2 versions',fs.readdirSync(pathWV));
    app=spawn(path.resolve('.build/windows/Lumo.exe'),[],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}});
+  await sleep(5000);
+  console.log(execFileSync('powershell.exe',['-NoProfile','-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { [regex]::Matches($_.CommandLine,'--remote-debugging-[a-z-]+=[0-9]+').Value }; Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 9331 | Select-Object LocalAddress,LocalPort | Out-String"]).toString());
   app.on('exit',code=>console.log('EXE exited',code));
   }
+  if(!win){
+   android=(await require("playwright")._android.devices()).find(d=>d.serial()===process.env.ANDROID_SERIAL);
+   if(!android)throw Error("Test emulator not found");
+   p=await android.webViews().find(x=>x.pkg()==="study.lumo.relay").page();
+  }else{
   browser=await attach();
-  const p=browser.contexts().flatMap(c=>c.pages()).find(t=>t.url().startsWith('https://lumo.invalid'));
+  p=browser.contexts().flatMap(c=>c.pages()).find(t=>t.url().startsWith('https://lumo.invalid'));
+  }
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);
   const go=async k=>{await p.locator('[data-go="'+k+'"]:visible').first().click();await p.waitForFunction(()=>!writing)};
   const select=(name,json)=>p.setInputFiles('#files',{name,mimeType:'application/json',buffer:Buffer.from(json)});
@@ -61,6 +69,6 @@ async function check(){
   await select('test.txt','阅读材料');await go('accept');await go('catalog');
   assert.equal(await p.locator('.entry').count(),6);assert.deepEqual(errors,[]);
   console.log('PASS JSONL, formula, navigation, written response, Markdown, TXT');
- }finally{if(browser)await browser.close();if(app)app.kill()}
+ }finally{if(android)await android.close();if(browser)await browser.close();if(app)app.kill()}
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
