@@ -21,6 +21,32 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
       - run: node Portable/test-windows.cjs
         if: hashFiles('Portable/test-windows.cjs') != ''
+      - name: Inspect the release executable without test flags
+        shell: pwsh
+        run: |
+          $app = Start-Process .build/windows/Lumo.exe -PassThru
+          try {
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Lumo quit on startup" }
+              if ($app.MainWindowHandle -eq 0) { continue }
+              $e = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+              $buttons = $e.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))
+              if ($buttons.Count -ge 6 -and ($buttons.Current.Name -join ' ').Contains("接力")) { $ready=$true; break }
+            }
+            if (-not $ready) { throw 'Home screen unavailable' }
+            Write-Output "PASS release window with $($buttons.Count) controls"
+          } finally { if (!$app.HasExited) { $app.Kill() } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumo-Windows-tested
+          path: .build/windows/Lumo.exe
+          retention-days: 1
+          if-no-files-found: error
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20
