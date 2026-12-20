@@ -1,0 +1,39 @@
+name: Test portable readers
+on:
+  push:
+    branches: [test/portable-0.1.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: python Portable/build.py
+      - run: dotnet publish Portable/Windows/Lumo.csproj -c Release -o .build/windows
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: node Portable/test-windows.cjs
+        if: hashFiles('Portable/test-windows.cjs') != ''
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash Portable/Android/build.sh
+      - name: Test on Android Emulator
+        if: hashFiles('Portable/test-android.sh') != ''
+        run: bash Portable/test-android.sh
+
