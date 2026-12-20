@@ -161,6 +161,7 @@ struct PocketLibrary:View{
     @State private var filter=0
     @State private var subject=""
     @State private var opened=Set<String>()
+    @State private var lists=false
     @State private var picker=false
     @State private var loading=false
     @State private var batch=[Topic]()
@@ -246,6 +247,14 @@ struct PocketLibrary:View{
                             .background(.white.opacity(0.88),in:RoundedRectangle(cornerRadius:24))
                         }.buttonStyle(.plain)
                     }
+                    Button{lists=true}label:{
+                        HStack{
+                            Label("背诵讲义",systemImage:"doc.richtext")
+                            Spacer()
+                            Text("阅读与打印").font(.subheadline)
+                            Image(systemName:"chevron.right").font(.caption)
+                        }.frame(minHeight:44).padding(.horizontal,14).background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
+                    }
                     if items.isEmpty{
                         Buddy().frame(height:146)
                         Text("从第一份讲义开始").font(.title2)
@@ -270,6 +279,7 @@ struct PocketLibrary:View{
                     if !f.shelf.topics.isEmpty{Button("移除本机导入的讲义",role:.destructive){remove=true}.font(.footnote).frame(minHeight:44)}
                 }.padding(.horizontal,20).padding(.bottom,32)
             }.background(Sky()).navigationTitle("讲义").searchable(text:$search,prompt:"搜正文、标题或笔记")
+            .fullScreenCover(isPresented:$lists){MemoryLists().environmentObject(f)}
             .navigationDestination(for:String.self){id in Reading(start:id)}
             .toolbar{
                 ToolbarItemGroup(placement:.topBarTrailing){
@@ -290,7 +300,7 @@ struct PocketLibrary:View{
                     batch=[]
                 }
                 Button("取消",role:.cancel){batch=[]}
-            }message:{Text("仅在手机读取基础讲义与表格。同科、同册、同名单元会更新，保留同编号小节的笔记。练习与模型请在电脑使用。")}
+            }message:{Text("读取基础讲义、表格与内嵌演示。同科、同册、同名单元会更新，保留同编号小节的笔记。本机导入不包含整卷和外部模型文件夹。")}
             .alert("移除所有本机导入的讲义？",isPresented:$remove){
                 Button("移除",role:.destructive){do{var next=f.shelf;next.topics=[];try f.replaceCourses(next);subject=""}catch{f.error="未能移除本机讲义。"}}
                 Button("取消",role:.cancel){}
@@ -306,11 +316,6 @@ struct Reading:View{
     @AppStorage("readerSize") private var points=19.0
     @ScaledMetric private var base:CGFloat=19
     @Environment(\.accessibilityReduceMotion) private var reduced
-    func paragraph(_ line:String)->Text{
-        line.components(separatedBy:"**").enumerated().reduce(Text("")){text,pair in
-            text + (pair.offset%2==1 ? Text(pair.element).fontWeight(.semibold).foregroundColor(.luma):Text(pair.element))
-        }
-    }
     var body:some View{
         let topics=f.topics
         if let i=topics.firstIndex(where:{$0.id==(here ?? start)}){
@@ -328,19 +333,12 @@ struct Reading:View{
                     }
                     ReadLesson(topic:t).id(t.id)
                     Divider()
-                    if t.pageOnly || t.interactive{Text("原页图片或互动演示请在 Mac 查看。").font(.footnote).foregroundStyle(Color.muted)}
-                    ForEach(t.body.indices,id:\.self){j in paragraph(t.body[j]).font(.system(size:base*points/19)).lineSpacing(3)}
-                    if let rows=t.table{
-                        ScrollView(.horizontal){
-                            Grid(alignment:.leading,horizontalSpacing:22,verticalSpacing:14){
-                                ForEach(rows.indices,id:\.self){r in
-                                    GridRow{ForEach(rows[r].indices,id:\.self){c in paragraph(rows[r][c]).fontWeight(r==0 ? .semibold:.regular).frame(maxWidth:240,alignment:.leading)}}
-                                    Divider()
-                                }
-                            }.font(.callout).padding(14)
-                        }.background(Color.paper,in:RoundedRectangle(cornerRadius:16))
+                    if t.pageOnly {Text("原页图片请在 Mac 查看。").font(.footnote).foregroundStyle(Color.muted)}
+                    if t.interactive && t.model == nil && t.demo == nil {
+                        Text("这个同步副本只有文字。请在新版 Mac 点「我的学习 → 立即更新」。").font(.footnote).foregroundStyle(Color.muted)
                     }
-                    if let lines=t.after{ForEach(lines.indices,id:\.self){j in paragraph(lines[j]).font(.system(size:base*points/19)).lineSpacing(3)}}
+                    LessonView(topic:t,size:base*points/19).id(t.id)
+                    if let labs=t.labs,!labs.isEmpty {PocketExperiments(labs:labs)}
                     Divider()
                     FinishReading(topic:t).id(t.id)
                     Button{f.ask(t)}label:{Label("问问 Lumo",systemImage:"bubble.left").frame(minHeight:44)}

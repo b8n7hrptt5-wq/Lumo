@@ -71,10 +71,12 @@ enum PocketFile {
     private var running=Set<String>(),status=[String:String](),digest=[String:Data]()
     private var timer:Timer?
     private var current=""
+    private var libraryRoot:URL?
     private var generation=0,lastSent=[String:Int](),lastDay=""
     private weak var web:WKWebView?
     func changed(){generation &+= 1}
-    func bind(_ web:WKWebView,vault:String){
+    func bind(_ web:WKWebView,vault:String,root:URL){
+        libraryRoot=root
         self.web=web
         current=vault
         changed()
@@ -95,6 +97,8 @@ enum PocketFile {
         let panel=NSAlert()
         let excerpts=NSButton(checkboxWithTitle:parent ? "共享划读原句、划线和手绘所在段落节选":"同步课堂依据（划读、标注段落、题目及选项节选）",target:nil,action:nil)
         excerpts.sizeToFit()
+        let labs=NSButton(checkboxWithTitle:"同步配套的外部模型与离线实验（最多 8 MiB）",target:nil,action:nil)
+        labs.sizeToFit()
         panel.messageText=(parent ? "家长只读摘要":"我的学习")+" · "+name
         if let token=defaults.string(forKey:k),let dir=try? PocketFile.folder(token,parent){
             let detail=parent ? "只向家长共享这一个文件夹。请在访达选择「共享 → 协作」，限受邀人、仅查看。":"只在自己的设备选择此文件夹，不要共享给他人。"
@@ -103,9 +107,10 @@ enum PocketFile {
             history.state=defaults.bool(forKey:"history."+token) ? .on:.off
             history.sizeToFit()
             excerpts.state=defaults.bool(forKey:"classroom."+token) ? .on:.off
-            let options=NSStackView(views:[history,excerpts])
+            labs.state=defaults.bool(forKey:"labs."+token) ? .on:.off
+            let options=NSStackView(views:parent ? [history,excerpts]:[history,excerpts,labs])
             options.orientation = .vertical;options.alignment = .leading;options.spacing=8
-            options.frame.size=NSSize(width:max(history.frame.width,excerpts.frame.width)+8,height:history.frame.height+excerpts.frame.height+10)
+            options.frame.size=NSSize(width:max(history.frame.width,excerpts.frame.width,labs.frame.width)+8,height:history.frame.height+excerpts.frame.height+(parent ? 10:labs.frame.height+20))
             panel.accessoryView=options
             if parent{panel.informativeText+="\n勾选后，已获邀的家长也能查看这些历史记录。"}
             panel.informativeText+="\n点「完成」保存。缩短范围不会删除手机已保存的摘要。"
@@ -114,7 +119,10 @@ enum PocketFile {
             case 1000:
                 let extended=history.state == .on
                 let include=excerpts.state == .on
-                if extended != defaults.bool(forKey:"history."+token) || include != defaults.bool(forKey:"classroom."+token){
+                let withLabs = !parent && labs.state == .on
+                if withLabs != defaults.bool(forKey:"labs."+token) || extended != defaults.bool(forKey:"history."+token) || include != defaults.bool(forKey:"classroom."+token){
+                    digest[token]=nil
+                    defaults.set(withLabs,forKey:"labs."+token)
                     defaults.set(include,forKey:"classroom."+token)
                     defaults.set(extended,forKey:"history."+token)
                     changed();publish()
@@ -126,13 +134,20 @@ enum PocketFile {
             }
             return
         }
-        let info=parent ? "另建家长目录，只放近七天的学习统计、小节名、交卷标题和累计考点。创建后可自行邀请家长只读查看。":"另建私人目录，包含讲义文字、表格、计划、收藏、可重练的错题与答案、进度及学情。手机可写回续读位置和练习统计。请勿共享这个目录。"
+        let info=parent ? "另建家长目录，只放近七天的学习统计、小节名、交卷标题和累计考点。创建后可自行邀请家长只读查看。":"另建私人目录，包含讲义文字、表格、内嵌演示、计划、收藏、可重练的错题与答案、进度及学情。手机可写回续读位置和练习统计。请勿共享这个目录。"
         panel.informativeText=info+"\n\n在这台 Mac 打开此库期间自动更新。文件为明文，不含密钥、聊天或录音。请确认允许将这些内容存入自己的 iCloud 云盘。"
-        panel.accessoryView=excerpts
+        if parent {panel.accessoryView=excerpts}
+        else {
+            let choices=NSStackView(views:[excerpts,labs])
+            choices.orientation = .vertical;choices.alignment = .leading
+            choices.frame.size=choices.fittingSize
+            panel.accessoryView=choices
+        }
         panel.addButton(withTitle:"开启同步");panel.addButton(withTitle:"取消")
         guard panel.runModal() == .alertFirstButtonReturn else{return}
         do{
             let token=try PocketFile.create(parent:parent)
+            defaults.set(!parent && labs.state == .on,forKey:"labs."+token)
             defaults.set(excerpts.state == .on,forKey:"classroom."+token)
             defaults.set(token,forKey:k)
             changed();publish()
@@ -164,24 +179,29 @@ enum PocketFile {
         for parent in [true,false] {
             let k=key(parent,current),version=generation,vault=current
             guard let token=defaults.string(forKey:k),lastSent[token] != version,running.insert(token).inserted else{continue}
+            let labRoot = !parent && defaults.bool(forKey:"labs."+token) ? libraryRoot:nil
             let include=defaults.bool(forKey:"classroom."+token)
             web.callAsyncJavaScript("await window.ready;if(vaultSession!==session||!st)throw Error();return JSON.stringify(Pocket.build(role,books,st,day(),Recall.lookup,extended,include))",arguments:["include":include,"extended":defaults.bool(forKey:"history."+token),"session":sessionID,"role":parent ? "parent":"student"],in:nil,in:.page){[weak self] result in
                 guard let self else{return}
                 guard current==vault,defaults.bool(forKey:"classroom."+token)==include,defaults.string(forKey:k)==token,case let .success(json as String)=result else{running.remove(token);status[token]="正在等待课程加载，稍后重试。";return}
                 let hash=Data(SHA256.hash(data:Data(json.utf8)))
-                if digest[token]==hash {running.remove(token);lastSent[token]=version;return}
+                if labRoot == nil && digest[token]==hash {running.remove(token);lastSent[token]=version;return}
                 let rev=max(defaults.integer(forKey:k+".rev")+1,Int(Date().timeIntervalSince1970*1000))
                 status[token]="正在写入…"
                 Task{ [self] in
                     defer{self.running.remove(token)}
                     do{
-                        try await Task.detached(priority:.utility){
+                        let omitted=try await Task.detached(priority:.utility){
                             guard UserDefaults.standard.string(forKey:k)==token,UserDefaults.standard.bool(forKey:"classroom."+token)==include else{throw PocketFile.Issue.moved}
-                            try PocketFile.publish(json,token:token,parent:parent,revision:rev)
+                            let result=try PocketAssets.pack(json,root:labRoot)
+                            guard UserDefaults.standard.string(forKey:k)==token,
+                                parent || UserDefaults.standard.bool(forKey:"labs."+token)==(labRoot != nil) else {throw PocketFile.Issue.moved}
+                            try PocketFile.publish(result.json,token:token,parent:parent,revision:rev)
+                            return result.omitted
                         }.value
                         self.digest[token]=hash;self.lastSent[token]=version
                         self.defaults.set(rev,forKey:k+".rev")
-                        self.status[token]="已写入 "+Date().formatted()+" · 云端传输以访达为准"
+                        self.status[token]="已写入 "+Date().formatted()+" · 云端传输以访达为准"+(omitted>0 ? " · 未附带 "+String(omitted)+" 个演示，请在 Mac 查看":"")
                     }catch{self.status[token]="写入失败，稍后重试。"+error.localizedDescription}
                 }
             }

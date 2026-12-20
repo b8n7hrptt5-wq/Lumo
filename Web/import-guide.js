@@ -10,7 +10,7 @@ const ImportGuide=(()=>{
  }
  async function external(){
    show('<div class="agentHandoff"><h2>用 AI 智能体制作课程</h2><p>选择能读写本地文件的 AI 智能体（Agent），例如 Codex。</p>'+
-     '<ol><li>复制下方指令，粘贴到智能体的对话里，指定资料文件夹。</li><li>告诉它你的基础、学习目标、排版偏好，以及是否需要试卷和演示。</li><li>完成后，双击「双击安装.command」或「课程.lumopack」。Lumo 会校验内容，写入当前课程库。</li></ol>'+
+     '<ol><li>复制下方指令，粘贴到智能体的对话里，指定资料文件夹。</li><li>告诉它你的基础、目标、排版和试卷需求。再选普通讲义、只在几处动手试，或把合适的内容做成互动课。也能单独配实验或三维模型。</li><li>完成后，双击「双击安装.command」或「课程.lumopack」。Lumo 会校验内容，写入当前课程库。</li></ol>'+
      '<details><summary>查看完整指令</summary><pre id="skillText">正在读取…</pre></details>'+
      '<p role="status" id="skillFeedback"></p><div class="foot">'+act('import','返回','link')+'<button class="primary" id="copySkill" disabled>复制制课指令</button></div>'+
      '<small>Lumo 不会代发资料。请只运行你信任且检查过的脚本，也可以直接双击课程包。</small></div>');

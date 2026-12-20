@@ -62,11 +62,11 @@ const Demonstration=(()=>{
    if(!atoms&&!radius)bad();
    return {vertices,faces,symbols,radius:radius||1,...info};
  }
- function paint(stage,mesh){
+ function paint(stage,mesh,{angle=0,ink=false}={}){
    const {vertices,faces,symbols,radius}=mesh;
    stage.innerHTML='<canvas width="1300" height="860" tabindex="0" aria-label="三维模型，方向键旋转，加减键缩放"></canvas><div class="bar"><button>缩小</button><button>复位</button><button>放大</button></div><small></small>';
    const canvas=stage.firstChild,ctx=canvas.getContext('2d');
-   let x=0,y=0,z=1,frame=0;
+   let x=0,y=angle,z=1,frame=0;
    const atoms=symbols.length>0;
    stage.lastChild.textContent='拖动旋转 · '+(atoms?symbols.length+' 个原子，显示第一帧坐标，球径仅为示意':'共 '+faces.length+' 个三角面，仅显示几何形状');
    let names=true,chosen=-1,current=[];
@@ -110,9 +110,9 @@ const Demonstration=(()=>{
        const order=points.map((p,i)=>i).sort((a,b)=>points[a][2]-points[b][2]);
        for(const i of order){
          const [a,b]=points[i],r=Math.max(3,Math.min(96,s*(symbols[i]==='H'?0.24:0.39)));
-         const base=colors[symbols[i]]||'#9e8dde';
-         ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fillStyle=base;ctx.fill();ctx.strokeStyle='#39476155';ctx.stroke();
-         if(names&&r>=17){ctx.fillStyle=['H','S'].includes(symbols[i])?'#1b2634':'white';ctx.font='bold '+Math.min(r,38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbols[i],a,b)}
+         const base=ink?(symbols[i]==='H'?'white':'#d9dfe4'):(colors[symbols[i]]||'#9e8dde');
+         ctx.beginPath();ctx.arc(a,b,r,0,Math.PI*2);ctx.fillStyle=base;ctx.fill();ctx.strokeStyle=ink?'#232d38':'#39476155';ctx.lineWidth=ink?3:1;ctx.stroke();
+         if(names&&r>=17){ctx.fillStyle=ink||['H','S'].includes(symbols[i])?'#1b2634':'white';ctx.font='bold '+Math.min(r,38)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(symbols[i],a,b)}
        }
        if(names&&chosen>=0){
          const [a,b]=points[chosen];
@@ -126,7 +126,7 @@ const Demonstration=(()=>{
          const [[a,b,c],[d,e,g],[h,i,j]]=f.map(k=>points[k]);
          const u=(e-b)*(j-c)-(g-c)*(i-b),v=(g-c)*(h-a)-(d-a)*(j-c),w=(d-a)*(i-b)-(e-b)*(h-a);
          const light=Math.abs(0.38*u+0.48*v+0.79*w)/(Math.hypot(u,v,w)||1);
-         ctx.fillStyle='hsl(214,65%,'+(41+44*light)+'%)';ctx.strokeStyle=ctx.fillStyle;
+         ctx.fillStyle='hsl(214,'+(ink?'0%':'65%')+','+(41+44*light)+'%)';ctx.strokeStyle=ctx.fillStyle;
          ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(d,e);ctx.lineTo(h,i);ctx.closePath();ctx.fill();ctx.stroke();
        }
      }
@@ -134,8 +134,11 @@ const Demonstration=(()=>{
    function adjust(dx,dy,factor=1){
      x+=dy;y+=dx;z=Math.min(8,Math.max(.2,z*factor));if(!frame)frame=requestAnimationFrame(render);
    }
-   canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
-   canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))adjust(e.movementX*.012,e.movementY*.012)};
+   let last;
+   canvas.onpointerdown=e=>{last=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+   canvas.onpointermove=e=>{if(last&&canvas.hasPointerCapture(e.pointerId)){
+     adjust((e.clientX-last[0])*.012,(e.clientY-last[1])*.012);last=[e.clientX,e.clientY];
+   }};
    canvas.onkeydown=e=>{
      const step={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.18],ArrowDown:[0,.18],'+':[0,0,1.2],'-':[0,0,1/1.2]}[e.key];
      if(step){e.preventDefault();e.stopPropagation();adjust(...step)}
@@ -192,7 +195,7 @@ const Demonstration=(()=>{
    player.onerror=()=>{stage.textContent='文件损坏或当前系统不支持这个编码，请尝试换成 MP4（H.264）或 GIF。'};
    stage.append(player);
  }
- return {open,geometry};
+ return {open,geometry,paint};
 })();
 if(typeof module!=='undefined')module.exports=Demonstration;
 

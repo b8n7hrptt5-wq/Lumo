@@ -18,12 +18,23 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        view.setOnApplyWindowInsetsListener((v,w)->{
+        android.widget.FrameLayout host=new android.widget.FrameLayout(this);
+        host.addView(view);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            host.post(()->getWindow().getInsetsController().setSystemBarsAppearance(
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS));
+        }
+        host.setBackgroundColor(0xfff7f9fc);
+        host.setOnApplyWindowInsetsListener((v,w)->{
             v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),
                 w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());
             return w.consumeSystemWindowInsets();
         });
-        setContentView(view);
+        setContentView(host);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+            WebView.setWebContentsDebuggingEnabled(true);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

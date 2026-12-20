@@ -6,7 +6,7 @@ const Pocket=(()=>{
    for(const b of books){
      const u=state.units?.[b.id]||{};
      for(const s of b.sections){
-       topics.push({id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,
+       topics.push({id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,volume:b.volume,model:s.model,demo:s.demo,
          macDone:!!u.completed&&!u.revision,starred:!!u.stars?.includes(s.id),pageOnly:!!s.originalPage,interactive:!!(s.model||s.demo)});
      }
      for(const q of b.questions){

@@ -21,7 +21,7 @@ UTF-8。单个单元可交 .json，多个单元用 .jsonl，每行一个完整 J
 
 ## Mac 1.0.7 可选教学演示
 
-小节可含 demo 对象，字段为 format、caption、data。format 仅允许小写 xyz、pdb、obj、stl、gif、webp、mp4、mov、m4v、webm。caption 是不超过 160 字的可读说明，data 是文件原始字节的标准 Base64，不加前缀。单个文件不超过 4 MiB，计入整个单元的体积。保留资料名、位置和授权来源。只使用来源明确、可合法嵌入的资料，禁止脚本或外链。模型只显示几何面或首帧原子坐标，不能据此断定成键、比例或运动过程。旧版和手机不播放此附件，正文需独立可读。
+小节可含 demo 对象，字段为 format、caption、data。format 仅允许小写 sdf、cif、mmcif、glb、xyz、pdb、obj、stl、gif、webp、mp4、mov、m4v、webm。caption 是不超过 160 字的可读说明，data 是文件原始字节的标准 Base64，不加前缀。单个文件不超过 4 MiB，计入整个单元的体积。保留资料名、位置和授权来源。只使用来源明确、可合法嵌入的资料，禁止脚本或外链。模型只显示几何面或首帧原子坐标，不能据此断定成键、比例或运动过程。设备和版本的支持范围可能不同，正文需独立可读。
 
 ## 整包交付给 Mac 版 Lumo 1.0.14 及以后版本
 
@@ -29,7 +29,7 @@ UTF-8。单个单元可交 .json，多个单元用 .jsonl，每行一个完整 J
 
 - courses/ 放上面定义的课程 JSON 或 JSONL。所有文件和字段用 UTF-8。按学科、册次、单元顺序排列。课程主题和学科使用统一名称，目录由 Lumo 自动建立。每个单元只出现一次。
 - papers/ 每份整卷单独一个 .json，最大 48 MiB。根对象为 version 数字 1、subject、title、source、minutes 正整数 1 至 480、questions 数组 1 至 500 题。原卷未给时长时先问，不能擅定考试要求。这里的题型与单元练习不同。每题必须有唯一 id、type（single、multi 或 text）和完整 stem，可有 label、points（正分值）、png（纯 Base64 PNG）。选择题 options 为 2 至 26 个不同的非空原选项，key 为单选的零起始整数或多选的不重复整数数组。书面题用 text，原评分依据写在 rubric 字符串。只有核对原答案后才写 verified 为 true 和 evidence 出处，缺答案时省略 key、verified，登记缺项。绝不把推测答案标为核实。题面和答案必须分开，不能把解析留在题干或题图里。原卷图片用 pages、answerPages，均为按原页码递增的对象数组，每项为 page 正整数和 png。题目对应的 page 必须存在且不倒序。图片合计不超过 1.2 亿像素。页码和题面请逐项复核。
-- models/ 放 models.json 和它引用的同级文件。清单最大 1 MiB，格式如 {"version":1,"models":[{"subject":"物理","volume":"必修一","unit":"运动","section":"s01","title":"对比两次运动","file":"motion.glb"}]}。这是结构说明，禁止直接当作成品。subject、unit、section 必须精确匹配同一个课程的学科、单元标题和小节 id。册次不唯一时必须填 volume。每个条目只用 file 或 url 之一，1 至 2000 条。模型文件名不含路径或隐藏前缀，单个最多 48 MiB。支持小分子 sdf、蛋白质和核酸 cif/mmcif 或 pdb、xyz、glb、obj、stl、gif、webp、mp4、mov、m4v、webm。请实际检查文件可读、比例、方向和标签，不把示意图当实验数据。离线交互仿真限可信自包含 html/htm，最多 8 MiB，不能依赖网络或外部文件，核验调参、暂停、重置。在线仅允许 PhET 官方 HTTPS 链接，格式为 https://phet.colorado.edu/zh_CN/simulations/仿真英文短名 或 https://phet.colorado.edu/sims/html/仿真英文短名/latest/实际文件名.html，不含参数或锚点。仅在此清单中使用允许的链接。使用经核实的真实地址。
+- models/ 放 models.json 和它引用的同级文件。清单最大 1 MiB，格式如 {"version":1,"models":[{"subject":"物理","volume":"必修一","unit":"运动","section":"s01","title":"对比两次运动","file":"motion.glb"}]}。这是结构说明，禁止直接当作成品。subject、unit、section 必须精确匹配同一个课程的学科、单元标题和小节 id。册次不唯一时必须填 volume。每个条目只用 file 或 url 之一，1 至 2000 条。模型文件名不含路径或隐藏前缀，单个最多 48 MiB。支持小分子 sdf、蛋白质和核酸 cif/mmcif 或 pdb、xyz、glb、obj、stl、gif、webp、mp4、mov、m4v、webm。请实际检查文件可读、比例、方向和标签，不把示意图当实验数据。离线交互仿真限可信自包含 html/htm，建议最多 4 MiB，不能依赖网络或外部文件，核验调参、暂停、重置。在线仅允许 PhET 官方 HTTPS 链接，格式为 https://phet.colorado.edu/zh_CN/simulations/仿真英文短名 或 https://phet.colorado.edu/sims/html/仿真英文短名/latest/实际文件名.html，不含参数或锚点。仅在此清单中使用允许的链接。使用经核实的真实地址。
 - 先确认用户是否允许检索和下载。获准时优先核验 PhET、PubChem、RCSB PDB 和高校博物馆等机构原始资源及分发许可。只选能说明当前概念的模型，正文写明看哪里、调整什么、什么变化支持哪个判断。即使手机或离线环境不能展示，正文仍应独立可读。来源、编号、许可及变动另列包外说明。
 
 生成后逐行校验课程，逐卷校验试题，逐一核对模型对应关系与文件。可用项目代码时调用 Core.parse、Editions.unpack 和 Exam.parse。不得提前运行安装脚本或写入真实库。报告已校验、未验证和缺项。交付文件夹若需传输，整体压缩并保留脚本执行位，提醒先解压。

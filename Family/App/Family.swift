@@ -54,20 +54,53 @@ final class Transport:NSObject,URLSessionTaskDelegate,@unchecked Sendable {
         return Drill(id:"generated:"+UUID().uuidString,topic:d.topic,stem:item.stem,options:choices,key:result.key,reason:result.reason,detail:"",source:"AI 变式 · 不计分，请以原资料为准")
     }
 
-    static func completion(_ messages:[[String:String]],_ model:String,structured:Bool=false)async throws->String{
+    // A separate, unauthenticated session. Only the section heading goes to search.
+    static func searchHints(_ heading:String) async throws ->String {
+        var url=URLComponents(string:"https://zh.wikipedia.org/w/api.php")!
+        let params=["action":"query","format":"json","formatversion":"2","generator":"search",
+                    "gsrsearch":String(heading.prefix(96)),"gsrlimit":"2","prop":"extracts",
+                    "exintro":"1","explaintext":"1","exsentences":"3"]
+        url.queryItems=params.map{URLQueryItem(name:$0.key,value:$0.value)}
+        guard let endpoint=url.url else{throw URLError(.badURL)}
+        var request=URLRequest(url:endpoint,timeoutInterval:7)
+        request.setValue("LumoPocket/0.6.10 (https://github.com/b8n7hrptt5-wq/Lumo)",forHTTPHeaderField:"User-Agent")
+        let session=URLSession(configuration:.ephemeral,delegate:Transport(),delegateQueue:nil)
+        defer{session.invalidateAndCancel()}
+        let (data,response)=try await session.data(for:request)
+        guard (response as? HTTPURLResponse)?.statusCode==200,data.count<262144 else{throw URLError(.badServerResponse)}
+        struct Response:Decodable {
+            struct Query:Decodable {
+                struct Entry:Decodable {let title:String;let extract:String?}
+                let pages:[Entry]
+            }
+            let query:Query
+        }
+        let results=try JSONDecoder().decode(Response.self,from:data)
+        return results.query.pages.compactMap{entry -> String? in
+            guard let excerpt=entry.extract,!excerpt.isEmpty else{return nil}
+            return entry.title+" "+String(excerpt.prefix(360))
+        }.joined(separator:"\n")
+    }
+    static func completion(_ messages:[[String:String]],_ model:String,structured:Bool=false,reciting:Bool=false)async throws->String{
         guard let key=Credentials.read(),!key.isEmpty else{throw URLError(.userAuthenticationRequired)}
-        var request=URLRequest(url:URL(string:"https://api.deepseek.com/chat/completions")!,timeoutInterval:35)
+        var request=URLRequest(url:URL(string:"https://api.deepseek.com/chat/completions")!,timeoutInterval:reciting ? 80:35)
         request.httpMethod="POST"
         request.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-        var body:[String:Any]=["model":model,"messages":messages,"max_tokens":structured ? 1600:550,"stream":false,"thinking":["type":"disabled"]]
+        var body:[String:Any]=["model":model,"messages":messages,"max_tokens":reciting ? 4800:(structured ? 1600:550),"stream":false,"thinking":["type":"disabled"]]
         if structured{body["response_format"]=["type":"json_object"]}
         request.httpBody=try JSONSerialization.data(withJSONObject:body)
         let session=URLSession(configuration:.ephemeral,delegate:Transport(),delegateQueue:nil)
         defer{session.invalidateAndCancel()}
         let (bytes,response)=try await session.data(for:request)
         struct Result:Decodable {struct Choice:Decodable{struct Message:Decodable{let content:String};let message:Message;let finish_reason:String?};let choices:[Choice]}
-        guard (response as? HTTPURLResponse)?.statusCode==200,bytes.count<=1_048_576,let choice=try JSONDecoder().decode(Result.self,from:bytes).choices.first,(!structured || choice.finish_reason=="stop"),!choice.message.content.isEmpty else{throw URLError(.badServerResponse)}
+        guard (response as? HTTPURLResponse)?.statusCode==200,bytes.count<=1_048_576,let choice=try JSONDecoder().decode(Result.self,from:bytes).choices.first else{throw URLError(.badServerResponse)}
+        if reciting && choice.finish_reason=="length"{throw Recitation.Issue.truncated}
+        guard !(structured || reciting) || choice.finish_reason=="stop" else{throw URLError(.badServerResponse)}
+        if choice.message.content.isEmpty {
+            if reciting {throw Recitation.Issue.invalid}
+            throw URLError(.badServerResponse)
+        }
         return choice.message.content
     }
 }

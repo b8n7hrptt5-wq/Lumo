@@ -2,7 +2,9 @@
 
 # Lumo，你的学习搭子
 
-[English](README.en.md)　·　[☆ 给 Lumo 加星](https://github.com/b8n7hrptt5-wq/Lumo)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
+[English](README.en.md)　·　[四端安装与验证](Docs/Build.md)　·　[提问和交流](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
+
+**接力预览版**　[Windows x64 · ZIP](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Windows-x64-0.1.0.zip)　·　[Android 9+ · APK](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/Lumo-Android-0.1.0.apk)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.20/SHA256SUMS)
 
 在 Mac 上试试这个问题。你走了 12 米，怎么位移还是零？把小蓝点拖回出发的地方，看看路程和位移各是多少。想听听原因，就把页面边上的 Lumo 拖到手边，打开答疑，问一句「这两个数为什么不一样？」
 
@@ -11,6 +13,19 @@
 可以从小学数学的面积开始，在中学物理里拖动滑块，也可以带着大学微积分讲义或工作中的订单数据来学。**你决定学什么。** Lumo 提供阅读、演示、练习和回顾工具。首次打开是空白课程库，源码里附了四节演示课。
 
 [English video](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-en.mp4)　·　[中文宣传片 · 1 分 24 秒](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v1.0.18/Lumo-zh.mp4)　·　[四端源码 ZIP](https://github.com/b8n7hrptt5-wq/Lumo/archive/refs/heads/main.zip)　·　[构建指南](Docs/Build.md)
+
+## 我为什么做 Lumo
+
+我想要一个能记住上次卡在哪儿的学习搭子。翻到昨天做错的那道题，能回到讲义里拖一拖、画一画，再试一次。这也是我把复习和阅读放在一起的原因。Mac 和 iPhone 版开发了一段时间才首次公开，早期的试做过程没有收进这里的提交历史。
+
+**拿自己的讲义来学。**  [制课指令](Skills/luma-import/SKILL.md)要求标出原题出处、核对答案，不能自编题或猜评分点。题图缺页、答案冲突等问题单列在「待核对.md」。[学习指令](Skills/luma-study/SKILL.md)把答疑、复习和批改分开。规则能帮你查到出处，关键内容还要对照原件。
+
+本地阅读无需密钥。Mac 的可选 AI 识别发送录音或图片前会询问。请别把姓名、密钥和私人讲义放进公开反馈。Apple 版界面可选简体中文、繁体中文、英语和日语，课程保留原文。
+
+## 这次更新
+
+- **Mac 1.0.20**　在「课程目录 → 用 AI 智能体制作课程」复制指令。先选讲义的深度和排版，再决定要不要把难点做成互动课。比如学斜面受力时，可以让智能体做一张拖动角度就能对照力和公式的图。需要智能体实际制作并随课打包。
+- **iPhone 0.6.10**　在「讲义 → 背诵讲义」多选小节。确认后，DeepSeek 按学科重写，再查漏补写。断网会保留草稿，成品能离线遮词和打印。需要默写时，在右上角「…」勾选附加练习。[生成和打印规则](Docs/PocketRecitation.md)
 
 ## 选一台设备开始
 
@@ -23,15 +38,7 @@
 
 **电脑和手机可以混搭。** Mac 和 iPhone 可继续用 iCloud。其他组合可以在两台设备上打开[跨设备接力](Docs/Relay.md)，把讲义、笔记、收藏和练习记录打包带走。接力库独立保存，需要手动导入，无法自动合并两边的修改。只有 Windows 和 iPhone 的用户可以先看[没有 Mac 怎么用](Docs/Relay.md#safari)。
 
-Windows 和安卓目前提供中文离线阅读、路程实验、练习、错题重练和换装。整卷模考、AI 对话、语音和自动排课仍在 Apple 版范围内。这里公开源码和构建步骤，预览安装包暂不发布。旧标签 v1.0.18 只包含 Apple 版。
-
-## 我为什么做 Lumo
-
-我想要一个能记住上次卡在哪儿的学习搭子。翻到昨天做错的那道题，能回到讲义里拖一拖、画一画，再试一次。这也是我把复习和阅读放在一起的原因。Mac 和 iPhone 版开发了一段时间才首次公开，早期的试做过程没有收进这里的提交历史。
-
-**拿自己的讲义来学。** [制课指令](Skills/luma-import/SKILL.md)要求标出原题出处、核对答案，不能自编题或猜评分点。题图缺页、答案冲突等问题单列在「待核对.md」。[学习指令](Skills/luma-study/SKILL.md)把答疑、复习和批改分开。规则能帮你查到出处，关键内容还要对照原件。
-
-本地阅读无需密钥。Mac 的可选 AI 识别发送录音或图片前会询问。请别把姓名、密钥和私人讲义放进公开反馈。Apple 版界面可选简体中文、繁体中文、英语和日语，课程保留原文。
+Windows 和安卓目前提供中文离线阅读、路程实验、练习、错题重练和换装。整卷模考、AI 对话、语音和自动排课仍在 Apple 版范围内。[四端验证记录](Docs/Validation.md)列出了测过的操作和还需自行确认的环境。旧标签 v1.0.18 只包含 Apple 版。
 
 ## 在 Mac 上试试这些
 
@@ -45,7 +52,7 @@ Windows 和安卓目前提供中文离线阅读、路程实验、练习、错题
 
 1. 在 Mac 上打开演示课，选「物理 → 路程与位移」。向东走了 6 米，往回走几米，位移才会是零？把滑块拖到最右边之前，先猜猜看。
 2. 点星标收藏这一节，点小人打开画笔。做完单元练习后，可以在复习页重新做错题。
-3. 如果也用 iPhone，在 Mac 的「文件 → iCloud 同步 → 我的学习」确认范围。在手机点云朵，选取 iCloud 云盘里同编号的整个目录。等文件同步后，在手机上打开讲义、重练或查看学情。个人目录可能带有题干和笔记，请勿公开分享。
+3. 如果也用 iPhone，在 Mac 的「文件 → iCloud 同步 → 我的学习」确认范围。在手机点云朵，选取 iCloud 云盘里同编号的整个目录。想带上外部实验，在 Mac 的「我的学习」里另勾选「同步配套的外部模型与离线实验」。等文件同步后，在手机上打开讲义、重练或查看学情。个人目录可能带有题干和笔记，请勿公开分享。
 
 手机会回传部分阅读进度和重练统计。手机本地笔记、装扮和单题记录不全部回传。课后闪卡、讲解和报告中的部分能力需要配置相应模型。宣传片用的是 Apple 版、示例课程、预设对话和配音。
 

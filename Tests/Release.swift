@@ -8,6 +8,25 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             for key in ["plan","morning","ask","spoken-question","explain","review","written","variant","verifyVariant","lesson","classReport"] {
                 _ = try StudySkills.instruction(key)
             }
+            let guide = try StudySkills.handoff()
+            guard ["目标和基础","排版模板","要不要做成互动课","未经同意不加互动","适合的都做","独立模型","models.json","待核对.md","advancedSections"].allSatisfy({guide.contains($0)}) else { throw LibraryError.damage }
+            print("PASS optional interactive course prompt and original handoff")
+            let privateRoot=root.appendingPathComponent("pocket-test")
+            let files=privateRoot.appendingPathComponent("Models-"+String(repeating:"0",count:64))
+            try FileManager.default.createDirectory(at:files,withIntermediateDirectories:true)
+            let manifest=#"{"version":1,"models":[{"subject":"物理","volume":"必修一","unit":"力","section":"s05","title":"斜面","file":"slope.html"}]}"#
+            let experiment="<input type=range min=0 max=60 value=30>"
+            try Data(manifest.utf8).write(to:files.appendingPathComponent("models.json"))
+            try Data(experiment.utf8).write(to:files.appendingPathComponent("slope.html"))
+            let snapshot=#"{"student":{"topics":[{"id":"a/s05","subject":"物理","volume":"必修一","unit":"力"},{"id":"b/s05","subject":"物理","volume":"必修二","unit":"力"}]}}"#
+            let output=try PocketAssets.pack(snapshot,root:privateRoot)
+            let without=try PocketAssets.pack(snapshot,root:nil)
+            guard let payload=try JSONSerialization.jsonObject(with:Data(output.json.utf8)) as? [String:Any],
+                  let student=payload["student"] as? [String:Any],let topics=student["topics"] as? [[String:Any]],
+                  topics.count==2,let labs=topics[0]["labs"] as? [[String:String]],labs.count==1,
+                  labs[0]["data"]==Data(experiment.utf8).base64EncodedString(),labs[0]["format"]=="html",
+                  topics[1]["labs"]==nil,!without.json.contains("labs"),output.omitted==0 else{throw LibraryError.damage}
+            print("PASS opt-in lab sync, exact volume match and attachment contents")
             let assistantRequest=try TeacherRequest(type:"morning",content:#"{"brief":"测试","question":"我想看图","history":[],"preferences":["先画示意图"],"learnPreferences":true,"topics":["图解"]}"#)
             let modelTurn=try assistantRequest.answer(["choices":[["finish_reason":"stop","message":["content":#"{"reply":"好。","intent":"agenda","preference":{"topic":"图解","quote":"我想看图","text":"用图表示"}}"#]]]])
             guard modelTurn["intent"] as? String=="agenda",modelTurn["preference"] != nil else{throw LibraryError.damage}

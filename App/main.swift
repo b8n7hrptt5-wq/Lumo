@@ -884,7 +884,7 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     }
     func webView(_ webView:WKWebView,didStartProvisionalNavigation navigation:WKNavigation!) {quickGlass.hide();navGlass.hide();penGlass.hide()}
     func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!) {
-        if let vaults {pocket.sessionID=vaultSession;pocket.bind(webView,vault:vaults.active)}
+        if let vaults {pocket.sessionID=vaultSession;pocket.bind(webView,vault:vaults.active,root:library.root)}
         #if CHECK
         verify(webView, library: library)
         #elseif RELEASE_CHECK

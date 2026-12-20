@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'; script-src 'sha256-@digest@'; base-uri 'none'; form-action 'none'">
+<style>
+@css@
+:root{--paper:white;--blue:#3669cc;color:#1e2634;font:19px/1.8 -apple-system,sans-serif;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;overflow-wrap:anywhere}
+main{display:flow-root;padding:2px 0 5px}
+p,h3{margin:0 0 1em;white-space:pre-line}
+h3{font-weight:550;font-size:1.05em}
+main>*:last-child{margin-bottom:0}
+mark{color:inherit;background:linear-gradient(transparent 54%,#ffe8a1 54%)}
+.sheet,.refSheet,.traceCode{overflow-x:auto;max-width:100%;margin:12px 0 20px}
+table{font-size:.88em;line-height:1.6;border-spacing:0;width:100%}
+th,td{text-align:left;padding:10px 9px;border-bottom:1px solid #dae3ef;min-width:5.5em;vertical-align:top}
+th{background:#edf4ff;font-weight:550}
+.model,.demo{padding:14px;background:#f4f8fe;border-radius:18px;font-size:.87em;margin:16px 0}
+canvas,img,video,svg{display:block;width:100%;height:auto}
+canvas{touch-action:none}
+.bar,.controls,.hrow,.refOptions,dl{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button,select{font:inherit;color:var(--blue);border-radius:12px;min-height:44px;padding:5px 10px;background:white;border:1px solid #dae5f6}
+button:disabled{opacity:.5}
+input[type=range]{width:100%;height:36px}
+[aria-current=step],[aria-pressed=true],.destination{background:#d5e6ff}
+.origin{box-shadow:inset 0 0 0 2px var(--blue)}
+.traceCode div{white-space:pre;font:14px/2 monospace}
+.traceCode small{margin-right:8px}
+.refSheet :is(td,th){min-width:3em;padding:6px}
+dd{margin:0}
+small{color:#475666}
+.book main{padding:24px 21px 68px;line-height:1.85}
+.book section+section{margin-top:1.6em;padding-top:.25em}
+.book header small,.book main>small{color:#52698a;letter-spacing:.03em;font-size:.76em}
+.book h1{font-size:1.55rem;margin:.2em 0 1.4em;line-height:1.4}
+.book h2{font-size:1.22rem;margin:.25em 0 1em;line-height:1.45;font-weight:550}
+.book .lablinks button{display:block;width:100%;text-align:left;padding:12px 14px;margin:9px 0}
+.printing{width:595px;background:white;color:#171a20;--blue:#253c57;font:13px/1.75 -apple-system,sans-serif}
+.printing main{padding:0}
+.paper{width:595px;height:842px;padding:32px 44px 38px 54px;position:relative}
+.paper .running,.paper footer{display:flex;align-items:baseline;justify-content:space-between;gap:20px;color:#414750;letter-spacing:.03em;font-size:10px;line-height:16px}
+.paper .running{padding-bottom:6px;margin-bottom:8px}
+.running b{font-size:14px;color:#1f3853}
+.running span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper footer{position:absolute;left:54px;right:44px;bottom:20px;justify-content:flex-end;padding-top:5px}
+.paper article{display:flow-root}
+.paper h1{font-size:22px;line-height:1.42;margin:6px 0 8px}
+.paper header small{font-size:10px;color:#454c55;white-space:pre-wrap}
+.paper h2{font-size:16px;line-height:1.5;margin:2px 0 0;color:#143654}
+.paper p{margin:0;padding:0 0 8px;text-wrap:pretty}
+.paper table{font-size:11.5px;table-layout:fixed}
+.paper th,.paper td{padding:5px;min-width:0;border-bottom:1px solid #abb2bc}
+.paper th{background:#eef0f3;border-top:1px solid #747f8c}
+.paper .model,.paper .demo{background:white;padding:8px;border:1px solid #acb3be;border-radius:6px;margin:3px 0 8px}
+.paper .model svg,.paper .demo img{max-height:180px;width:100%;object-fit:contain}
+.paper .model .controls,.paper .model input,.paper .model select,.paper .demo .bar,.paper .demo small,.paper .model .refOptions{display:none}
+.paper .model button{color:#222;padding:0;background:none;min-height:0;border:0}
+.paper .refSheet td,.paper .refSheet th{min-width:0}
+.paper .lablinks{padding:3px 0 8px;line-height:1.7;font-size:11px;color:#29394d}
+.paper .lablinks strong{display:block;font-weight:500;text-decoration:underline}
+.paper mark{font-weight:600;background:none}
+.paper .lumaFormula{overflow:visible}
+/* Reading order stays identical in the book and the printed handout. */
+.book h2 span,.paper h2 span{margin-right:.65em;font-variant-numeric:tabular-nums;color:#476581;font-weight:500;font-size:.88em}
+.memoryRow{display:grid;grid-template-columns:1.55em minmax(0,1fr);padding:.32em 0;break-inside:avoid}
+.memoryRow .cue{color:#33506b;font-variant-numeric:tabular-nums;font-weight:550}
+.memoryRow .cue small{font-size:.96em}
+.memoryRow .lead{font-weight:650;margin-right:.82em}
+.memoryRow.detail{margin-left:1.6em;grid-template-columns:3.2em minmax(0,1fr);color:#293643;padding:.22em 0}
+.memoryRow.detail .lead{font-weight:550}
+.noteKind{font-weight:600;letter-spacing:.08em;font-size:.88em}
+.memoryKey{color:#172d42;font-weight:650}
+.memoryRow[data-kind="原文"] .response{display:block;font-family:"Songti SC",STSong,serif;line-height:2}
+.memoryRow[data-kind="公式"] .lumaFormula{font-size:1.08em;color:#172d42}
+.emptyLine{display:inline-block;max-width:100%;border-bottom:1px solid #394554;height:1.3em;vertical-align:-.14em;margin:0 .12em}
+.book .memoryRow{padding:.55em 0;line-height:1.78}
+.book .memoryRow.detail{margin-left:0;display:block;padding:.36em 0 .36em 1.55em;font-size:.94em}
+.book .detail .cue{float:left;margin-right:.66em}
+.book .memoryRow .lead{margin-right:.55em}
+.book .memoryKey{text-decoration:none;color:#244876;}
+.book .hideWords .memoryKey:not(.reveal){color:transparent;cursor:pointer;background:#dfebfa;border-radius:4px}
+.book .hideWords .memoryKey:not(.reveal)>*{visibility:hidden}
+.book aside{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:9px;padding:8px 0;margin-bottom:17px;background:rgba(255,255,255,.95);z-index:2;font-size:.8em}
+.book details{font-size:.82em;color:#455973;margin-top:5px}
+.book summary{color:#50627a;padding:5px 0}
+.paper .memoryRow{font:13px/1.68 "Songti SC",STSong,"Noto Serif CJK SC",serif;padding:3.5px 0}
+.paper .memoryRow.detail{font-size:12.5px;padding:2.5px 0}
+.paper .cue,.paper .lead,.paper .response b,.paper .memoryKey{font-family:-apple-system,"PingFang SC",sans-serif}
+.paper .response{text-wrap:pretty}
+.paper header{padding:10px 0 5px}
+.paper header small{font-size:10.5px;letter-spacing:.06em}
+.paper h2{font-weight:650;letter-spacing:.04em;font-size:16.5px}
+.paper .paperDiagram{margin:0;padding:11px 0 6px;break-inside:avoid}
+.paperDiagram svg{display:block;width:94%;margin:0 auto}
+.paperDiagram figcaption{font-weight:550;padding:0 0 5px}
+.paperDiagram small{display:block;color:#384350;font-size:10px}
+.paperDiagram pre{font:11px/1.55 monospace;white-space:pre-wrap}
+.twoViews{display:flex;margin-bottom:6px;text-align:center}
+.twoViews>div{flex:1;min-width:0}
+.twoViews img{height:134px;object-fit:contain}
+.paper .answers{margin-top:7px;padding-top:6px;font-size:11px}
+</style><main></main><script>@script@</script></html>

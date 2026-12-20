@@ -31,6 +31,7 @@ enum LocalCourse {
             let body:[String]
             var table:[[String]]?
             var after:[String]?
+            var model:String?,demo:LessonAttachment?
         }
         let version:Int,subject,title,source:String,sections:[Part]
         var volume:String?
@@ -59,7 +60,7 @@ enum LocalCourse {
                 }
                 let id=prefix+"/"+t.id
                 guard seen.insert(id).inserted else{throw PackProblem.duplicate}
-                items.append(Topic(id:id,subject:b.subject,unit:b.title,title:t.title,body:t.body,table:t.table,after:t.after))
+                items.append(Topic(id:id,subject:b.subject,unit:b.title,title:t.title,body:t.body,table:t.table,after:t.after,volume:b.volume,model:t.model,demo:t.demo,interactive:t.model != nil || t.demo != nil))
             }
         }
         return items

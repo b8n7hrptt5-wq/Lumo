@@ -7,12 +7,17 @@ enum ReaderRole:String,Codable,CaseIterable {
     var folder:String {self == .parent ? "Luma 家长":"Luma 自用"}
     var file:String {self == .parent ? "Family.json":"Study.json"}
 }
+struct LessonAttachment:Codable,Hashable {
+    let format,caption,data:String
+}
 struct Topic:Codable,Identifiable,Hashable {
     let id,subject,unit,title:String
-    let body:[String]
+    var body:[String]
     var macDone:Bool?
     var table:[[String]]?
     var after:[String]?
+    var volume:String?,model:String?,demo:LessonAttachment?,labs:[LessonAttachment]?
+    var recitation:[ReciteLine]?
     var starred=false,pageOnly=false,interactive=false
 }
 struct Drill:Codable,Identifiable,Hashable {

@@ -1,0 +1,147 @@
+name: Test portable readers
+on:
+  push:
+    branches: [test/portable-0.1.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: python Portable/build.py
+      - run: dotnet publish Portable/Windows/Lumo.csproj -c Release -o .build/windows
+      - run: npm install --no-save --ignore-scripts playwright@1.56.1
+      - run: node Portable/test-native.cjs
+      - name: Inspect the release executable without test flags
+        shell: pwsh
+        run: |
+          $app = Start-Process .build/windows/Lumo.exe -PassThru
+          try {
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Lumo quit on startup" }
+              if ($app.MainWindowHandle -eq 0) { continue }
+              $e = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+              $buttons = $e.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))
+              if ($buttons.Count -ge 6 -and ($buttons.Current.Name -join ' ').Contains("接力")) { $ready=$true; break }
+            }
+            if (-not $ready) { throw 'Home screen unavailable' }
+            Write-Output "PASS release window with $($buttons.Count) controls"
+          } finally { if (!$app.HasExited) { $app.Kill() } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumo-Windows-tested
+          path: .build/windows/Lumo.exe
+          retention-days: 1
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and inspect the offline APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+          bash Portable/Android/build.sh
+          bash Portable/Android/build.sh --test
+          unzip -p .build/portable/Lumo-Android.apk assets/index.html | shasum -a 256
+          unzip -p .build/portable/Lumo-Android.apk classes.dex | shasum -a 256
+      - name: Run on an isolated Android 15 emulator
+        run: |
+          sudo chown "$(whoami)" /dev/kvm
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n LumoQA -p "$ANDROID_AVD_HOME/LumoQA.avd" -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          test -s "$ANDROID_AVD_HOME/LumoQA.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/LumoQA.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/LumoQA.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd LumoQA -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >.build/emu.log 2>&1 &
+          trap 'tail -30 .build/emu.log; adb emu kill || true' EXIT
+          pid=$!
+          sleep 6
+          kill -0 "$pid"
+          timeout 120 adb wait-for-device
+          for n in {1..100}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          sleep 36
+          adb install --no-incremental .build/portable/Lumo-Android-test.apk
+          adb shell am start -W study.lumo.relay/.MainActivity
+          sleep 6
+          timeout 250 node Portable/test-native.cjs
+          adb shell am force-stop study.lumo.relay
+          adb install --no-incremental -r .build/portable/Lumo-Android.apk
+          adb shell am start -W study.lumo.relay/.MainActivity
+          sleep 5
+          adb shell uiautomator dump /sdcard/screen.xml
+          adb exec-out cat /sdcard/screen.xml >.build/screen.xml
+          if grep -Fq "Pixel Launcher isn't responding" .build/screen.xml; then
+            echo "Waiting for the emulator launcher to finish startup"
+            python3 - <<'PY'
+          import re,xml.etree.ElementTree as ET,subprocess
+          wait=next(e for e in ET.parse('.build/screen.xml').iter('node') if e.get('text')=='Wait' and e.get('package')=='android')
+          x,y,r,b=map(int,re.findall(r'[0-9]+',wait.get('bounds')))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
+            sleep 4
+            adb shell am start -W study.lumo.relay/.MainActivity
+            sleep 3
+            adb shell uiautomator dump /sdcard/screen.xml
+            adb exec-out cat /sdcard/screen.xml >.build/screen.xml
+          fi
+          adb exec-out screencap -p >.build/home.png
+          grep -q 'package="study.lumo.relay"' .build/screen.xml
+          grep -q 'android.webkit.WebView' .build/screen.xml
+          adb shell input tap 920 150
+          sleep 3
+          adb exec-out screencap -p >.build/relay.png
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image,ImageChops
+          def screen(name):
+              image=Image.open('.build/'+name+'.png').convert('RGB')
+              w,h=image.size
+              print(name,w,h)
+              header=image.crop((int(w*.75),int(h*.04),w,int(h*.10)))
+              assert sum(1 for r,g,b in header.getdata() if b-r>60 and b>160)>80, 'Missing blue Relay action'
+              return image.crop((0,int(h*.15),w,int(h*.82)))
+          a,b=screen('home'),screen('relay')
+          diff=ImageChops.difference(a,b).convert('L')
+          assert sum(diff.histogram()[35:])>0.018*a.width*a.height, 'Relay tap did not navigate'
+          print('PASS non-debug WebView launch and Relay navigation')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-screen-check
+          path: |
+            .build/home.png
+            .build/relay.png
+            .build/screen.xml
+          retention-days: 1
