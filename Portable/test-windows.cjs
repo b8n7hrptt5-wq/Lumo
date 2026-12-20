@@ -21,9 +21,13 @@ async function check(){
    const pathWV='C:/Program Files (x86)/Microsoft/EdgeWebView/Application';
    if(!fs.existsSync(pathWV))execFileSync('powershell.exe',['-NoProfile','-Command', "Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile wv.exe; Start-Process .\\wv.exe -ArgumentList '/silent /install' -Wait"]);
    console.log('WebView2 versions',fs.readdirSync(pathWV));
-   app=spawn(path.resolve('.build/windows/Lumo.exe'),[],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port}});
-  await sleep(5000);
-  console.log(execFileSync('powershell.exe',['-NoProfile','-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ForEach-Object { [regex]::Matches($_.CommandLine,'--remote-debugging-[a-z-]+=[0-9]+').Value }; Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 9331 | Select-Object LocalAddress,LocalPort | Out-String"]).toString());
+   if(process.env.GITHUB_ACTIONS!=='true')throw Error('Use a clean GitHub runner to isolate test data');
+   const project='Portable/Windows/Program.cs',orig=fs.readFileSync(project,'utf8');
+   try{
+    fs.writeFileSync(project,orig.replace('CreateAsync(null, dir)','CreateAsync(null, dir + "-test", new CoreWebView2EnvironmentOptions("--remote-debugging-port=9331"))').replace('AreDevToolsEnabled = false','AreDevToolsEnabled = true'));
+    execFileSync('dotnet',['publish','Portable/Windows/Lumo.csproj','-c','Release','--no-restore','-o','.build/testwin'],{stdio:'inherit'});
+   }finally{fs.writeFileSync(project,orig)}
+   app=spawn(path.resolve('.build/testwin/Lumo.exe'));
   app.on('exit',code=>console.log('EXE exited',code));
   }
   if(!win){
