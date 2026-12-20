@@ -87,6 +87,10 @@ jobs:
             sleep 3
           done
           adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          sleep 15
           adb install .build/portable/Lumo-Android-test.apk
           adb shell am start -W study.lumo.relay/.MainActivity
           sleep 6
@@ -97,9 +101,23 @@ jobs:
           sleep 5
           adb shell uiautomator dump /sdcard/screen.xml
           adb exec-out cat /sdcard/screen.xml >.build/screen.xml
+          if grep -Fq "Pixel Launcher isn't responding" .build/screen.xml; then
+            echo "Waiting for the emulator launcher to finish startup"
+            python3 - <<'PY'
+          import re,xml.etree.ElementTree as ET,subprocess
+          wait=next(e for e in ET.parse('.build/screen.xml').iter('node') if e.get('text')=='Wait' and e.get('package')=='android')
+          x,y,r,b=map(int,re.findall(r'[0-9]+',wait.get('bounds')))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
+            sleep 4
+            adb shell am start -W study.lumo.relay/.MainActivity
+            sleep 3
+            adb shell uiautomator dump /sdcard/screen.xml
+            adb exec-out cat /sdcard/screen.xml >.build/screen.xml
+          fi
+          adb exec-out screencap -p >.build/home.png
           grep -q 'package="study.lumo.relay"' .build/screen.xml
           grep -q 'android.webkit.WebView' .build/screen.xml
-          adb exec-out screencap -p >.build/home.png
           adb shell input tap 920 150
           sleep 3
           adb exec-out screencap -p >.build/relay.png
