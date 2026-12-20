@@ -62,6 +62,11 @@ async function check(){
     for(let i=0;i<25&&!fs.existsSync(output);i++)await sleep(300);
     assert.deepEqual(JSON.parse(fs.readFileSync(output,'utf8')),JSON.parse(saved));
     console.log('PASS native save dialog and actual exported JSON');
+    await go('import');await sleep(1500);
+    execFileSync('powershell.exe',['-NoProfile','-Command',"$w=New-Object -ComObject WScript.Shell; $w.SendKeys('^a'); Start-Sleep -Milliseconds 100; $w.SendKeys('"+output+"'); Start-Sleep -Milliseconds 200; $w.SendKeys('{ENTER}')"]);
+    await go('cancel');
+    await p.reload();await p.waitForSelector('.face');assert.deepEqual(await p.evaluate(()=>db),JSON.parse(saved));
+    console.log('PASS native file picker and reloading state');
   }
   await go('catalog');await go('manage');await go('remove:1');await go('delete:1');
   await select('state.json',saved);await go('cancel');assert.equal(await p.locator('.entry').count(),3);
@@ -79,7 +84,7 @@ async function check(){
   await go('advance');await select('read.md','# 课程\n## 小节\n文字');await go('accept');
   await select('test.txt','阅读材料');await go('accept');await go('catalog');
   assert.equal(await p.locator('.entry').count(),6);assert.deepEqual(errors,[]);
-  await go('open:1');await go('star');await go('stars');await p.waitForSelector('.empty');await go('home');
+  await go('open:1');await go('star');assert.equal(await p.getAttribute('[data-go=star]', 'aria-pressed'),'true');await go('star');await go('stars');await p.waitForSelector('.empty');await go('home');
   await select('existing.json',JSON.stringify(c));await p.waitForSelector('#error');
   await select('new.json',JSON.stringify({...c,title:'Different'}));await go('accept');
   await p.setInputFiles('#files',['one','two'].map(name=>({name:name+'.txt',mimeType:'text/plain',buffer:Buffer.from(name+' paragraph.')})));
