@@ -26,9 +26,9 @@ enum Samples{
 extension Family {
     var phoneReading:Topic?{shelf.topics.first{$0.id==shelf.recent} ?? student?.topic(progress.topic)}
     func resumeTopic(_ subject:String?)->Topic?{
-        topics.first{(subject==nil || $0.subject==subject) && !isFinished($0)}
+        topics.first{(subject==nil || $0.subject==subject) && !isFinished($0) && !isPaused($0)}
     }
-    var currentTopic:Topic?{resumeTopic(phoneReading?.subject) ?? resumeTopic(nil) ?? phoneReading ?? topics.first}
+    var currentTopic:Topic?{resumeTopic(phoneReading?.subject) ?? resumeTopic(nil) ?? phoneReading.flatMap{isPaused($0) ? nil:$0} ?? topics.first{!isPaused($0)}}
     func studentReply(_ text:String)->String{
         if text.contains("错题"){return "共 \(reviewDrills.count) 道可重练的题。手机最近答对 \(reviewDrills.filter{progress.scores[$0.id]==true}.count) 道。"}
         if text.contains("接着读"){return currentTopic.map{"可以从「\($0.title)」继续。"} ?? "还没有阅读位置。"}
@@ -133,6 +133,8 @@ struct CountdownPage:View{
 }
 
 struct PocketLibrary:View{
+    @State private var showPauses=false
+    @State private var pauseSubject=""
     @State private var showGuide=false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject var f:Family
@@ -145,7 +147,47 @@ struct PocketLibrary:View{
     @State private var loading=false
     @State private var batch=[Topic]()
     @State private var confirm=false
-    @State private var remove=false
+    private struct Removal {
+        let workspace:String
+        let subject:String?
+        let topics:[Topic]
+        var title:String{subject.map{"删除「\($0)」的本机讲义？"} ?? "移除所有本机导入的讲义？"}
+    }
+    @State private var pendingRemoval:Removal?
+    private func requestRemoval(_ name:String?){
+        let items=f.shelf.topics.filter{name==nil || $0.subject==name}
+        guard !items.isEmpty else{return}
+        pendingRemoval=Removal(workspace:f.workspaceID,subject:name,topics:items)
+    }
+    private func remove(_ request:Removal){
+        let name=request.subject
+        let affected=f.shelf.topics.filter{name==nil || $0.subject==name}
+        guard f.workspaceID==request.workspace,affected==request.topics else{
+            f.error="课程已变化，请重新选择学科。"
+            return
+        }
+        var next=f.shelf
+        next.topics.removeAll{name==nil || $0.subject==name}
+        do{
+            try f.replaceCourses(next)
+            opened.subtract(affected.map(\.id))
+            if name==nil || subject==name{subject="";filter=0;search=""}
+        }catch{f.error="删除失败，本机讲义已保留。"}
+    }
+    @ViewBuilder private var removalMenu:some View{
+        let names=Set(f.shelf.topics.map(\.subject)).sorted()
+        if !names.isEmpty{
+            Divider()
+            Menu{
+                ForEach(names,id:\.self){name in
+                    Button(name,role:.destructive){requestRemoval(name)}
+                }
+            }label:{Label("删除学科",systemImage:"trash")}.disabled(loading)
+            if names.count>1{
+                Button("移除本机导入的讲义",role:.destructive){requestRemoval(nil)}.disabled(loading)
+            }
+        }
+    }
     private func load(_ urls:[URL]){
         loading=true
         Task{
@@ -215,6 +257,8 @@ struct PocketLibrary:View{
     var body:some View{
         NavigationStack(path:$f.readingPath){
             let items=f.topics
+            let paper=f.paperIndex
+            let physical=filter==0 ? paper?.filter(subject,search):nil
             let rows=items.filter(visible)
             let groups=grouped(rows)
             let current=f.currentTopic
@@ -249,14 +293,14 @@ struct PocketLibrary:View{
                             Image(systemName:"chevron.right").font(.caption)
                         }.frame(minHeight:44).padding(.horizontal,14).background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                     }
-                    if items.isEmpty{
+                    if items.isEmpty && paper==nil{
                         Buddy().frame(height:146)
                         Text("从第一份讲义开始").font(.title2)
                         Text("打开 Lumo 课程包（JSON 或 JSONL），可以一次选多份。").foregroundStyle(Color.muted)
                         Button("打开课程包"){picker=true}.disabled(loading)
                     }else{
                         HStack{
-                            Menu{Button("全部学科"){subject=""};ForEach(Set(items.map(\.subject)).sorted(),id:\.self){s in Button(s){subject=s}}}label:{
+                            Menu{Button("全部学科"){subject=""};ForEach(Set(items.map(\.subject)+(paper?.subjects ?? [])).sorted(),id:\.self){s in Button(s){subject=s}}}label:{
                                 HStack{Text(subject.isEmpty ? ui("全部学科"):subject);Image(systemName:"chevron.down").font(.caption)}
                             }.frame(minHeight:44)
                             Spacer()
@@ -264,19 +308,29 @@ struct PocketLibrary:View{
                                 Text("全部").tag(0);Text("收藏").tag(1);Text("笔记").tag(2)
                             }.pickerStyle(.segmented).frame(maxWidth:205)
                         }
-                        if rows.isEmpty{Text("没有匹配的小节。")}
+                        if !subject.isEmpty{
+                            let rule=f.pauseRules["subject:"+subject] ?? ""
+                            Button{
+                                pauseSubject=subject;showPauses=true
+                            }label:{
+                                Label(rule > Family.dayKey.string(from:.now) ? "整科已暂停 · "+(rule=="manual" ? "手动恢复":rule+" 恢复"):"暂停整科",systemImage:"pause.circle")
+                                    .font(.subheadline).frame(minHeight:44)
+                            }.accessibilityHint("调整"+subject+"全部课程的排课")
+                        }
+                        if let index=physical{PaperShelf(index:index,search:search)}
+                        if rows.isEmpty && physical==nil{Text("没有匹配的小节。")}
                         ForEach(groups,id:\.start){g in
                             chapter(g,current:current?.id)
                         }
                     }
                     if loading{ProgressView("正在读取讲义…")}
-                    if !f.shelf.topics.isEmpty{Button("移除本机导入的讲义",role:.destructive){remove=true}.font(.footnote).frame(minHeight:44)}
                 }.padding(.horizontal,20).padding(.bottom,32)
-            }.background(Sky()).navigationTitle("讲义").searchable(text:$search,prompt:"搜正文、标题或笔记")
+            }.background(Sky()).navigationTitle("讲义").searchable(text:$search,prompt:"搜索书名、单元、正文或笔记")
             #if DEBUG && targetEnvironment(simulator)
             .onAppear{if f.demo && CommandLine.arguments.contains("-guide-preview"){showGuide=true}}
             #endif
             .sheet(isPresented:$showGuide){CourseGuide()}
+            .sheet(isPresented:$showPauses){StudyPausesView(subject:pauseSubject).environmentObject(f)}
             .fullScreenCover(isPresented:$lists){MemoryLists(job:f.recitationJob).environmentObject(f)}
             .navigationDestination(for:String.self){id in Reading(start:id)}
             .toolbar{
@@ -286,6 +340,8 @@ struct PocketLibrary:View{
                     Menu{
                         Button{f.roomRequest="find"}label:{Label("查原文",systemImage:"text.magnifyingglass")}
                         Button{f.dress=true}label:{Label("衣橱",systemImage:"tshirt")}
+                        Button{pauseSubject="";showPauses=true}label:{Label("暂停与恢复",systemImage:"pause.circle")}
+                        removalMenu
                     }label:{Image(systemName:"ellipsis")}.accessibilityLabel("更多讲义操作")
                     CloudButton()
                 }
@@ -303,11 +359,13 @@ struct PocketLibrary:View{
                     batch=[]
                 }
                 Button("取消",role:.cancel){batch=[]}
-            }message:{Text("读取基础讲义、表格与内嵌演示。同科、同册、同名单元会更新，保留同编号小节的笔记。本机导入不包含整卷和外部模型文件夹。")}
-            .alert("移除所有本机导入的讲义？",isPresented:$remove){
-                Button("移除",role:.destructive){do{var next=f.shelf;next.topics=[];try f.replaceCourses(next);subject=""}catch{f.error="未能移除本机讲义。"}}
+            }message:{Text("读取讲义、表格与内嵌演示。同科、同册、同名单元会更新，保留同编号小节的笔记。本机导入不包含整卷和外部模型文件夹。")}
+            .alert(pendingRemoval?.title ?? "",isPresented:Binding(get:{pendingRemoval != nil},set:{if !$0{pendingRemoval=nil}}),presenting:pendingRemoval){request in
+                Button("删除",role:.destructive){remove(request)}
                 Button("取消",role:.cancel){}
-            }message:{Text("保留本机笔记和收藏。不会删除云盘或原件。")}
+            }message:{request in
+                Text("将删除本机导入的 \(request.topics.count) 节讲义，包括筛选后没显示的内容。保留笔记、收藏、学习记录、实体书计划和 Mac 同步的讲义。")
+            }
 
         }
     }
@@ -330,7 +388,7 @@ struct Reading:View{
         if let i=topics.firstIndex(where:{$0.id==(here ?? start)}){
             let t=topics[i]
             let group=f.chapter(endingAt:t)
-            let pending=group.first{!f.isFinished($0)}
+            let pending=group.first{!f.isFinished($0) && !f.isPaused($0)}
             let finished=f.isFinished(t)
             let generate=f.book.automatic ?? autoCards
             let key=f.shelf.key(t,workspace:f.workspaceID)
@@ -360,6 +418,8 @@ struct Reading:View{
                                 .accessibilityLabel("确认学完本节")
                         }else if let pending{
                             Button("补学前节"){move(pending)}.frame(minHeight:44)
+                        }else if group.contains(where:{!f.isFinished($0)}){
+                            Text("本节已完成").font(.subheadline)
                         }else{
                             Label("已学完",systemImage:"checkmark.circle.fill").foregroundStyle(.secondary)
                         }
@@ -556,3 +616,112 @@ struct PocketNote:View{
     }
 }
 
+
+struct StudyPausesView:View {
+    var subject=""
+    var paper=false
+    @EnvironmentObject var f:Family
+    @Environment(\.dismiss) private var dismiss
+    @State private var items=[StudyPauseTarget]()
+    @State private var search=""
+    @State private var scope="学科"
+    @State private var path=[StudyPauseTarget]()
+    @State private var result=""
+    private var visible:[StudyPauseTarget]{
+        items.filter { item in
+            let matches=scope=="已暂停" ? !item.until.isEmpty : scope=="实体书" ? item.kind.contains("书"):scope==item.kind
+            return matches && (search.isEmpty || (item.subject+item.unit+item.title).localizedCaseInsensitiveContains(search))
+        }
+    }
+    var body:some View {
+        NavigationStack(path:$path){
+            List {
+                Picker("范围",selection:$scope){
+                    ForEach(["学科","小节","实体书","已暂停"],id:\.self){Text($0)}
+                }.pickerStyle(.segmented).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if !result.isEmpty{Text(result).font(.callout).foregroundStyle(.secondary).accessibilityAddTraits(.isStaticText)}
+                let rows=visible
+                Section {
+                    if rows.isEmpty{Text(search.isEmpty ? (scope=="已暂停" ? "没有暂停的课程":"暂无可选课程"):"没有匹配的课程").foregroundStyle(.secondary)}
+                    ForEach(rows){item in
+                        NavigationLink(value:item){
+                            VStack(alignment:.leading,spacing:4){
+                                if !item.subtitle.isEmpty{Text(item.subtitle).font(.caption).foregroundStyle(.secondary)}
+                                Text(item.title)
+                                if !item.status.isEmpty{Label(item.status,systemImage:"pause.circle").font(.subheadline).foregroundStyle(Color.accentColor)}
+                            }
+                        }
+                    }
+                } footer:{Text("暂停期间保留学习记录。恢复整科后，单独暂停的小节仍按各自的设置执行。")}
+            }
+            .navigationTitle("暂停与恢复").navigationBarTitleDisplayMode(.inline)
+            .searchable(text:$search,prompt:"搜索学科、书名或小节")
+            .toolbar{ToolbarItem(placement:.confirmationAction){Button("完成"){dismiss()}}}
+            .navigationDestination(for:StudyPauseTarget.self){item in
+                PauseOptions(item:item){message in
+                    items=f.pauseTargets();result=message;path=[]
+                }
+            }
+        }.onAppear{
+            f.openBook();items=f.pauseTargets()
+            if paper{scope="实体书"}
+            if let item=items.first(where:{$0.key=="subject:"+subject}){path=[item]}
+        }
+    }
+}
+private struct PauseOptions:View {
+    @EnvironmentObject var f:Family
+    let item:StudyPauseTarget
+    let saved:(String)->Void
+    private static var tomorrow:Date{Calendar.current.date(byAdding:.day,value:1,to:Calendar.current.startOfDay(for:.now))!}
+    @State private var date=tomorrow
+    @State private var prompt=false
+    @State private var message=""
+    @State private var token:UUID?
+    private func choose(_ until:String){
+        let old=f.pendingCalendar?.id
+        let response=f.proposePause("",choice:["key":item.key,"until":until])
+        if let p=f.pendingCalendar,p.id != old{message=p.detail;token=p.id}
+        else{message=response;token=nil}
+        prompt=true
+    }
+    private func cancel(){
+        if let token,token==f.pendingCalendar?.id{_ = f.finishCalendar(false)}
+    }
+    var body:some View{
+        Form{
+            Section {
+                if !item.subtitle.isEmpty{Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)}
+                Text(item.title+(item.kind=="学科" ? " · 整科":"")).font(.headline)
+                if item.kind=="学科"{Text("同时调整本科目的讲义和实体书。").font(.subheadline).foregroundStyle(.secondary)}
+                if !item.status.isEmpty{
+                    Text(item.status).foregroundStyle(.secondary)
+                    Button("立即恢复"){choose("")}
+                }
+            }
+            Section("暂停后自动恢复"){
+                ForEach([1,7,30],id:\.self){n in
+                    Button(n==1 ? "明天恢复":n==7 ? "一周后恢复":"一个月后恢复"){
+                        let target=Calendar.current.date(byAdding:n==30 ? .month:.day,value:n==30 ? 1:n,to:.now)!
+                        choose(Family.dayKey.string(from:target))
+                    }
+                }
+                DatePicker("恢复日期",selection:$date,in:Self.tomorrow...,displayedComponents:.date)
+                Button("按所选日期恢复"){choose(Family.dayKey.string(from:date))}
+            }
+            Section{
+                Button("暂停，等我说再恢复"){choose("manual")}
+            }footer:{Text("可告诉 Lumo「恢复"+item.title+"排课」，也可以回到这里恢复。")}
+        }.navigationTitle("排课设置")
+        .alert(token==nil ? "提示":"确认调整排课？",isPresented:$prompt){
+            if let token {
+                Button("取消",role:.cancel){cancel()}
+                Button("确认"){
+                    guard token==f.pendingCalendar?.id else{saved("安排已变化，请重新选择。");return}
+                    saved(f.finishCalendar(true))
+                }
+            }else{Button("知道了",role:.cancel){}}
+        }message:{Text(message)}
+        .onDisappear{cancel()}
+    }
+}

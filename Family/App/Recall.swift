@@ -84,6 +84,12 @@ struct RecallBook:Codable,Equatable{
         var paper:Bool?
         var empty:Bool {learn==nil && review==nil && exam==nil}
     }
+    struct DeferredStudy:Codable,Equatable {
+        let from,target:String
+        let tasks:[Assignment]
+    }
+    var studyPauses:[String:String]?
+    var deferredStudy:DeferredStudy?
     var replanDay:String?
     var subjectDates:[String:Dates]?
     var dailyMinutes:Int?

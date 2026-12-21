@@ -42,6 +42,7 @@ const StudyDialogue=(()=>{
  }
  function start(text){
    const q=text.normalize('NFKC').replace(/[\s，。！、,!]/g,'');
+   if(/^(?:请|帮我|那就|我想|我要|我们|现在|直接)*(?:接着|继续|从)(?:昨天|上次|刚才|之前)(?:的)?(?:进度|位置|内容|课件|那一节|地方)?(?:继续|接着|往下)?(?:学|学习|上课|读|看|听)(?:吧|下去)?$/.test(q))return true;
    return /^(?:嗯|啊|好[的啊]?|行|那|现在|直接|请|帮我|给我|我们|我要|我想|来|就)*(?:开始|继续|接着|进入|去|打开|回到|学习|读|上课|看|学|课件|讲义|新课|课程|上次的|今天的|下一节课)+(?:一下|吧|了|啦|啊|呀|起来|吧好)?$/.test(q)&&/学|上课|课件|讲义|新课|课程/.test(q)&&!/^课程$/.test(q);
  }
  function informational(text){
@@ -51,9 +52,14 @@ const StudyDialogue=(()=>{
  function direct(text,labels){
    if(informational(text)||/怎么|如何|能否教|告诉我|在哪|哪里|不要|先别|别再|不想|别带|别去|别打开|不需要/.test(text))return null;
    const q=text.normalize('NFKC').replace(/[\s，。！、,!]/g,'')
-     .replace(/^(?:嗯|好[的啊]?|行|对了|那|现在|直接|麻烦你|请你?|帮我|给我|能不能|带我|我想|我要|先|就)+/,'')
+     .replace(/^(?:嗯|好[的啊]?|行|对了|那|现在|直接|麻烦你?|请你?|帮我|给我|能不能|带我|让我|我想|我要|先|就)+/,'')
      .replace(/(?:一下|看看|好吗|好不好|吧|啦|谢谢|页面|界面)+$/,'');
-   const match=q.match(/^(?:打开|去|转到|进到|进入|跳到|切到|切换到|看看|看一下|带我去|带我看|查看|回到|调出|调出来|帮我找一下)(?:一下|我的)?(.+)$/);
+   if(/^(?:看|看看|看一下|打开|找|找到|回到)(?:刚才|上一道|之前)(?:那道|的|那道做错的)?错题$/.test(q)&&labels.includes('复习与错题'))return {page:'复习与错题'};
+   if(/^(?:想|我要|我想|去|再|去再|重新|带我去)*(?:练(?:一?下)?|重做|重练|做一遍|复习)(?:刚才|之前|上次|以前|今天|曾经|我|的)*(?:答错|做错|错)(?:过|了)?的?(?:题目|题|错题)(?:带我去)?$/.test(q)&&labels.includes('复习与错题'))return {page:'复习与错题'};
+   if(/^(?:看|看下|看看|查看)?(?:今天|今日)(?:我)?(?:还)?(?:有|要|该|需要|还要|还有|得)?(?:学|做|上|安排了)(?:些|点)?(?:什么|哪些)(?:课|任务|内容|安排)?[?？]?$/.test(q)){
+     if(labels.includes('今日安排')||labels.includes('今天'))return {agenda:true};
+   }
+   const match=q.match(/^(?:打开|去|转到|进到|进入|跳到|切到|切换到|看看|看一下|看下|带我去|带我看|查看|回到|调出|调出来|帮我找一下)(?:一下|我的)?(.+)$/);
    if(match){
      const label=labels.find(x=>x.replace(/\s/g,'')===match[1])||labels.find(x=>x.replace(/\s/g,'')===('我的'+match[1]));
      if(label)return {page:label};
@@ -71,9 +77,25 @@ const StudyDialogue=(()=>{
    if(index)return {index:Number(index[1])||({一:1,二:2,两:2,三:3})[index[1]]};
    return null;
  }
- function claims(text){
-   return /(?:带你|领你|陪你)(?:直接|马上|现在|这就)?(?:去|到|进)(?!理解|分析|思考)|(?:我(?:来|这就|已|刚|现在|会|马上|准备|正在|要|先)|已|帮你|为你|正[在要]|马上|这就|已经|刚刚|即将|给你).{0,10}(?:打开|跳转|切换|进入|设置|安排好|登记|排课|修改|调整|添加|加入|保存|换上|启动|删除|更新|记录了)|(?:操作|添加|保存|设置|修改|更新|调整|跳转|登记)(?:完成|成功)|(?:已|正在|这就|准备|我会).{0,6}(?:重排|去排|安排课程)|请(?:点击|说).{0,6}确认/.test(text);
+ // Use the active catalogue for subjects and leave open-ended lesson questions
+ // to the teacher. A topic search never marks the displayed lesson as complete.
+ function lessonRequest(text,names){
+   if(informational(text)||/[?？]|别|不想|不要|不用|或者|还是|然后|再帮|顺延|延顺|考试|倒计时|试卷|课表|错题|进度|复习|计划/.test(text))return null;
+   const q=text.normalize('NFKC').replace(/[\s，。！、,!《》「」]/g,'').replace(/^(?:那|好|请你?|帮我|给我|我想|我要|直接|麻烦你?)+/,'').replace(/(?:吧|了|呀|谢谢)$/,'');
+   const match=q.match(/^(?:打开|带我去|跳到|学习|开始学|继续学|学|接着学|读)(.{1,40}?)(?:的?(?:这|那)一?节(?:课)?|的?(?:讲义|课件))?$/);
+   const quote=q.match(/(?:带我到|定位到|跳到|打开|带我看)(?:对应的)?(?:原文|原来的讲义)$/);
+   if(!match&&!quote)return null;
+   const raw=quote?q.slice(0,quote.index).replace(/^(?:了解|看看|看一下)/,'').replace(/(?:是怎么回事|在讲什么|这一块|这部分|那个)?(?:直接)?$/,''):match[1];
+   const subject=names.filter(n=>n&&raw.startsWith(n)).sort((a,b)=>b.length-a.length)[0];
+   const word=raw.slice(subject?.length||0).replace(/^(?:里(?:面)?|的|那[个节]|这[个节])+/,'');
+   if(!word&&subject)return {subject};
+   if(word.length<2||/^(今天|开始|学习|上课|继续|接着|开始学习|一下|目录|讲义|课件|课程|设置|备考)$/.test(word))return null;
+   if(!subject&&!quote&&!/(?:那|这)一?节|(?:的|本节)(?:原文|课件|讲义)|《/.test(text))return null;
+   return {...(subject?{subject}:{}),keyword:word};
  }
- return {cue,speech,start,decision,informational,direct,claims};
+ function claims(text){
+   return /(?:带你|领你|陪你)(?:直接|马上|现在|这就)?(?:去|到|进)(?!理解|分析|思考)|(?:我(?:来|这就|已|刚|现在|会|马上|准备|正在|要|先)|已|帮你|为你|正[在要]|马上|这就|已经|刚刚|即将|给你).{0,10}(?:打开|跳转|切换|进入|设置|安排好|登记|排课|修改|调整|添加|加入|保存|换上|启动|删除|更新|记录了)|(?:操作|添加|保存|设置|修改|更新|调整|跳转|登记)(?:完成|成功)|(?:已|正在|这就|准备|我会|已经|帮你).{0,10}(?:重排|去排|安排课程|顺延|延顺|挪到明天|推迟到明天)|请(?:点击|说).{0,6}确认/.test(text);
+ }
+ return {cue,speech,start,decision,informational,direct,claims,lessonRequest};
 })();
 if(typeof module!=='undefined')module.exports=StudyDialogue;

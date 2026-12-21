@@ -64,6 +64,9 @@ extension Family {
             role=family || (!study && folder.lastPathComponent.hasPrefix("Luma 家长")) ? .parent:.student
         }else if let link{role=link.role}else{return}
         syncing=true;status=""
+        let fresh = folder==nil && role == .student && blockConflict==nil && blockRevision==snapshot?.revision && snapshot?.payload.student?.bookBlocks != nil
+        let packet = fresh ? blockCall("packet")["packet"] as? String:nil
+        let changes = packet==sentBlocks ? nil:packet
         Task{
             defer{syncing=false}
             do{
@@ -71,7 +74,7 @@ extension Family {
                 var retries=0
                 while true {
                     do {
-                        result=try await Drive.shared.update(folder:folder,role:role,link:folder==nil ? link:nil,current:folder==nil ? snapshot:nil,progress:progress.edited>synced ? progress:nil,force:force)
+                        result=try await Drive.shared.update(folder:folder,role:role,link:folder==nil ? link:nil,current:folder==nil ? snapshot:nil,progress:progress.edited>synced ? progress:nil,force:force,blocks:changes)
                         break
                     } catch let issue as SyncIssue where (issue == .download || issue == .pending) && retries < 4 && folder != nil {
                         retries += 1
@@ -85,6 +88,8 @@ extension Family {
                 UserDefaults.standard.set(role.rawValue,forKey:"pocket.role")
                 link=result.link
                 if let next=result.book {apply(next,first:folder != nil || snapshot==nil)}
+                else if let changes {sentBlocks=changes}
+                if role == .student,bookOwner==workspaceID {refreshBlocks()}
                 if let previous,previous.role==role,previous.token != link?.token{try? LocalPocket.clear(previous.token)}
                 if folder != nil{
                     readingPath=[];weekly=false

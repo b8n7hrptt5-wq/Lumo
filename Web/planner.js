@@ -140,9 +140,24 @@ const Planner=(()=>{
     const rest=words*(1-bounded(number(fraction),0,1));
     return {count,minutes:Math.ceil((rest+count*2)*scale)};
   }
-  function remaining(b,u,pace){
+  function held(st,key,d){
+    const rule=st?.studyPauses?.[key];
+    return rule==='manual'||valid(rule)&&rule>d;
+  }
+  function allowed(st,b,s,d){
+    return !held(st,'subject:'+b.subject,d)&&!held(st,'lesson:'+b.id+'/'+s.id,d);
+  }
+  function schedulable(b,st,d){
+    if(held(st,'subject:'+b.subject,d))return false;
+    if(!st?.studyPauses||!b.sections?.some(s=>!allowed(st,b,s,d)))return true;
+    const u=unit(st,b);
+    return (typeof module==='undefined'?Core:require('./core.js')).sections(b,u)
+      .some(r=>(u.completed||!r.done)&&allowed(st,b,r.s,d));
+  }
+  function remaining(b,u,pace,st,day){
     const estimate=Math.round(lengthOf(b)*pace);
     const rows=(typeof module==='undefined'?Core:require('./core.js')).sections(b,u);
+    if(st?.studyPauses)for(const r of rows)if(!allowed(st,b,r.s,day))r.done=true;
     let fraction=rows.filter(r=>!r.done).length/Math.max(1,rows.length);
     if(!u.completed&&Array.isArray(u.revision?.sections)){
       // The prior edition has already been read. Its scroll anchor may refer
@@ -165,7 +180,8 @@ const Planner=(()=>{
       available=Math.min(available,Math.floor(left*.85));
     }
     if(Number.isFinite(opts.remainingMinutes))available=Math.min(available,Math.floor(opts.remainingMinutes));
-    const paper=st.paperStudy&&typeof StudySchedule!=='undefined'?StudySchedule.paperDays(st.paperStudy,day,s.core,st.studyLimits||{},StudySchedule.fixedRows(st.fixedStudy),used,1).days[day]||[]:[];
+    const schedule=typeof StudySchedule!=='undefined'?StudySchedule:typeof require==='function'?require('./schedule.js'):null;
+    const paper=st.paperStudy&&schedule?schedule.paperDays(st.paperStudy,day,s.core,st.studyLimits||{},schedule.fixedRows(st.fixedStudy),used,1,st.studyPauses).days[day]||[]:[];
     const reserved=paper.reduce((n,p)=>n+p.minutes,0)+(Array.isArray(st.fixedStudy)?st.fixedStudy:[]).reduce((n,x)=>n+(x?.day===day&&Number.isInteger(x.minutes)&&x.minutes>0&&x.minutes<=480?x.minutes:0),0);
     const manual=reserved?Math.max(0,(st.studyLimits?.[day]??s.core)-reserved):st.studyLimits?.[day];
     if(Number.isInteger(manual))available=Math.min(available,Math.max(0,manual-used));
@@ -173,9 +189,10 @@ const Planner=(()=>{
     const extra=Math.max(0,Math.min(available-core,s.extra,s.core+s.extra-used-core-reserved));
     return {used,core,extra};
   }
-  function histories(b,u,day){
+  function histories(b,u,day,st){
     const rows=[];
     for(const q of b.questions){
+      if(st?.studyPauses&&!allowed(st,b,{id:q.section},day))continue;
       const a=u.answers?.[q.id],review=u.reviews?.[q.id];
       if(!a?.first||!a.done||a.removedFromReview||a.flagged||q.flagged)continue;
       const written=q.kind==='written';
@@ -199,6 +216,7 @@ const Planner=(()=>{
     const all=new Map();
     books.forEach((b,i)=>{
       const name=b.subject,u=unit(st,b);
+      if(!schedulable(b,st,day))return;
       if(!all.has(name)){
         const plan=subjectPlan(s,name,day,opts);
         if(!plan.enabled||plan.finished)return;
@@ -206,8 +224,8 @@ const Planner=(()=>{
         all.set(name,{name,deadline:plan.learn,review:plan.review,exam:plan.exam,window,left:[],past:[],last:0,weak:0});
       }
       const g=all.get(name);
-      const rows=histories(b,u,day);
-      const info={b,n:i+1,sequence:g.left.length+g.past.length+1,minutes:remaining(b,u,pace),rows};
+      const rows=histories(b,u,day,st);
+      const info={b,n:i+1,sequence:g.left.length+g.past.length+1,minutes:remaining(b,u,pace,st,day),rows};
       g.weak+=rows.filter(r=>r.weak).length;
       if(u.completed){
         g.past.push(info);
@@ -314,11 +332,25 @@ const Planner=(()=>{
       }
     }
     // Topics come from an explicit check-in, never from unvalidated AI tasks.
-    const wanted=st.days?.[day]?.strengthen;
+    // Rebuild postponed tasks from current records. A completion, a changed
+    // question bank or a new prerequisite since yesterday takes precedence.
+    const carried=st.deferredStudy?.target===day&&st.studyLimits?.[st.deferredStudy.from]===0&&Array.isArray(st.deferredStudy.tasks)?st.deferredStudy.tasks:[];
+    for(const item of carried){
+      const g=groups.get(item?.subject);
+      if(!g||item.optional||Number.isFinite(g.window))continue;
+      const info=(item.kind==='learn'?g.left:g.past.concat(g.left)).find(x=>x.b.id===item.bookId);
+      if(!info)continue;
+      if(item.kind==='learn')take(task(info,'learn',0,g.deadline));
+      if(item.kind==='review'){
+        const rows=info.rows.filter(r=>item.questionIds?.includes(r.id));
+        if(rows.length)take(task(info,'review',0,g.review,rows));
+      }
+    }
+    const wanted=[...(Array.isArray(st.days?.[day]?.strengthen)?st.days[day].strengthen:[]),...carried.filter(x=>x?.kind==='focus')];
     if(Array.isArray(wanted))for(const request of wanted){
       const b=books.find(b=>b.id===request?.bookId),g=groups.get(b?.subject);
       if(!g||!b||Number.isFinite(g.window)||!Array.isArray(request.sections))continue;
-      const sections=b.sections.filter(x=>request.sections.includes(x.id));
+      const sections=b.sections.filter(x=>request.sections.includes(x.id)&&allowed(st,b,x,day));
       const n=books.indexOf(b)+1;
       if(!sections.length||seen.has('F'+n))continue;
       // Reviewing a preview must not displace the actual unfinished lesson.
@@ -468,15 +500,15 @@ const Planner=(()=>{
       }
     }
     if(!cap.core&&(learning.length||timed.some(g=>g.left.length)))risks.push('今天的核心时间已用完，可以休息或自行调整剩余时间。');
-    return {day,settings:s,tasks,risks,source:'local',change:'',used:cap.used,
+    return {day,pauseKey:JSON.stringify(st.studyPauses||{}),settings:s,tasks,risks,source:'local',change:'',used:cap.used,
       ...(st.plan?.day===day&&st.plan.morningSeen===true?{morningSeen:true}:{}),
       coreBudget:cap.core,extraBudget:cap.extra,shortfall,calibration:pace,
       completedAtPlan:carry.map(t=>t.id),catalogue:books.map(b=>b.id),writtenPool:writtenPool(books,st,day)};
   }
-  function followsCourse(tasks,books,st){
+  function followsCourse(tasks,books,st,day=st.plan?.day){
     const waiting=new Map();
     for(const b of books){
-      if(previous(st,b))continue;
+      if(previous(st,b)||!schedulable(b,st,day))continue;
       if(!waiting.has(b.subject))waiting.set(b.subject,[]);
       waiting.get(b.subject).push(b.id);
     }
@@ -492,7 +524,7 @@ const Planner=(()=>{
     return true;
   }
   function compatible(p,books,day,st,pool){
-    return p?.day===day&&Array.isArray(p.tasks)&&Array.isArray(p.catalogue)&&p.catalogue.length===books.length&&
+    return p?.day===day&&(p.pauseKey||'{}')===JSON.stringify(st.studyPauses||{})&&Array.isArray(p.tasks)&&Array.isArray(p.catalogue)&&p.catalogue.length===books.length&&
       Array.isArray(p.completedAtPlan)&&Array.isArray(p.risks)&&
       [p.coreBudget,p.extraBudget,p.used,p.settings?.core,p.settings?.extra].every(x=>Number.isFinite(x)&&x>=0)&&
       books.every((b,i)=>b.id===p.catalogue[i])&&(p.writtenPool??'')===(pool??writtenPool(books,st,day))&&new Set(p.tasks.map(t=>t?.id)).size===p.tasks.length&&
@@ -500,7 +532,7 @@ const Planner=(()=>{
         if(!t||typeof t.id!=='string'||!Array.isArray(t.questionIds)||!Number.isInteger(t.minutes)||t.minutes<=0||
           typeof t.optional!=='boolean'||!Number.isInteger(t.phase)||!(valid(t.deadline)||custom(p.settings)&&t.deadline===''))return false;
         const n=Number(t.id.slice(1)),b=books[n-1];
-        if(!b||b.id!==t.bookId||b.subject!==t.subject)return false;
+        if(!b||b.id!==t.bookId||b.subject!==t.subject||!schedulable(b,st,day))return false;
         if(t.kind==='focus')return t.id==='F'+n&&Array.isArray(t.sections)&&t.sections.length>0&&
           t.sections.every(k=>b.sections.some(s=>s.id===k))&&!t.questionIds.length;
         if(t.kind==='learn')return t.id==='L'+n&&!t.questionIds.length;
@@ -510,7 +542,7 @@ const Planner=(()=>{
           const q=entries.get(id),a=st.units?.[b.id]?.answers?.[id];
           return entries.delete(id)&&a?.done&&(q.kind!=='written'||needsWrittenReview(q,a));
         });
-      })&&(p.userOrder?.length||followsCourse(p.tasks,books,st));
+      })&&(p.userOrder?.length||followsCourse(p.tasks,books,st,day));
   }
   function dueIds(st,day,t){
     const u=st.units?.[t.bookId];
@@ -598,14 +630,14 @@ const Planner=(()=>{
     const s=settings(st);
     const enabled=books.filter(b=>{
       const cfg=subjectPlan(s,b.subject,day,opts);
-      return cfg.enabled&&!cfg.finished&&(!custom(s)||cfg.exam.slice(0,10)!==day||examMinute(cfg.exam)>=minute(opts)+3);
+      return schedulable(b,st,day)&&cfg.enabled&&!cfg.finished&&(!custom(s)||cfg.exam.slice(0,10)!==day||examMinute(cfg.exam)>=minute(opts)+3);
     });
     const done=enabled.filter(b=>previous(st,b)).sort((a,b)=>String(previous(st,b)).localeCompare(previous(st,a)));
     const b=done[0]||enabled.find(b=>b.id===st.current)||enabled[0];
     if(!b)return null;
     const u=unit(st,b);
     return {id:'warmup',kind:'warmup',subject:b.subject,bookId:b.id,title:b.title,
-      sectionId:previous(st,b)?b.sections[0].id:(u.positions?.book?.section||b.sections[0].id),minutes:3,optional:true,questionIds:[],done:false};
+      sectionId:(b.sections.find(s=>!previous(st,b)&&s.id===u.positions?.book?.section&&allowed(st,b,s,day))||b.sections.find(s=>allowed(st,b,s,day))).id,minutes:3,optional:true,questionIds:[],done:false};
   }
   function completedMinutes(p,optional){
     return sum(p.tasks.filter(t=>t.done&&t.optional===optional&&!p.completedAtPlan.includes(t.id)));
@@ -699,6 +731,12 @@ const Planner=(()=>{
       p.changeReason=reason;
       p.change=describe(old,p,reason);
     }else delete st.previousPlan;
+    if(st.deferredStudy?.from===day&&st.studyLimits?.[day]===0){
+      // A plain plan undo would leave the date override and paper moves behind.
+      delete st.previousPlan;
+      p.change='今天未完成的任务已顺延，从 '+st.deferredStudy.target+' 继续。';
+      p.changeReason='顺延';
+    }
     return st.plan=sync(st,p,opts);
   }
   function undo(st,books,opts={}){
@@ -793,6 +831,6 @@ const Planner=(()=>{
     st.plan=updated;
     return true;
   }
-  return {remaining,calibration,completed,readingEstimate,settings,subjectPlan,histories,ensure,next,agenda,finish,warmup,summary,applyAI,arrange,replan,undo,needsReplan,changes};
+  return {allowed,held,schedulable,remaining,calibration,completed,readingEstimate,settings,subjectPlan,histories,ensure,next,agenda,finish,warmup,summary,applyAI,arrange,replan,undo,needsReplan,changes};
 })();
 if(typeof module!=='undefined')module.exports=Planner;

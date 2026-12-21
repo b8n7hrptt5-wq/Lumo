@@ -49,6 +49,25 @@ enum PocketFile {
         if let e=error {throw e}
         if let e=failure{throw e}
     }
+    static func reading(_ token:String,root:URL=drive)throws->String?{
+        let folder=try folder(token,false,root:root)
+        let url=folder.appendingPathComponent("Reading.json")
+        guard FileManager.default.fileExists(atPath:url.path) else{return nil}
+        let info=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey,.ubiquitousItemHasUnresolvedConflictsKey,.ubiquitousItemDownloadingStatusKey])
+        guard info.isRegularFile==true,info.isSymbolicLink != true,info.ubiquitousItemHasUnresolvedConflicts != true,
+              (info.fileSize ?? Int.max)<=8_388_608,try String(contentsOf:folder.appendingPathComponent("Luma.id"),encoding:.utf8)==token else{throw Issue.conflict}
+        if let status=info.ubiquitousItemDownloadingStatus,status != .current{
+            try FileManager.default.startDownloadingUbiquitousItem(at:url);return nil
+        }
+        var failure:NSError?,result:String?
+        NSFileCoordinator().coordinate(readingItemAt:url,options:.withoutChanges,error:&failure){file in
+            if let bytes=try? Data(contentsOf:file),let value=try? JSONDecoder().decode([String:String].self,from:bytes),
+               value["token"]==token,let raw=value["blocks"],raw.utf8.count<=4_194_304 {result=raw}
+        }
+        if let failure {throw failure}
+        guard let result else{throw Issue.invalid}
+        return result
+    }
     struct Phone:Decodable{
         let token:String
         let topic:String?
@@ -197,8 +216,28 @@ enum PocketFile {
             }
         }
     }
+    private var receivingBlocks=false
+    private var receivedBlocks=[String:Data]()
+    private func pullBlocks(_ web:WKWebView){
+        let vault=current,k=key(false,current),session=sessionID
+        guard !receivingBlocks,let token=defaults.string(forKey:k) else{return}
+        receivingBlocks=true
+        Task { [weak self] in
+            guard let self else{return}
+            defer {receivingBlocks=false}
+            do{
+                guard let raw=try await Task.detached(priority:.utility,operation:{try PocketFile.reading(token)}).value,
+                      current==vault,session==sessionID,defaults.string(forKey:k)==token else{return}
+                let hash=Data(SHA256.hash(data:Data(raw.utf8)))
+                guard receivedBlocks[token] != hash else{return}
+                let ok=try await web.callAsyncJavaScript("await window.ready;if(session!==vaultSession)return false;return await StudyDesk.receiveBlocks(raw)",arguments:["session":session,"raw":raw],in:nil,contentWorld:.page)
+                if ok as? Bool==true {receivedBlocks[token]=hash}
+            }catch{status[token]="手机纸书进度未合并。"+error.localizedDescription}
+        }
+    }
     private func publish(){
         guard !current.isEmpty,let web else{return}
+        pullBlocks(web)
         let today=Calendar.current.startOfDay(for:Date()).description
         if today != lastDay{lastDay=today;changed()}
         for parent in [true,false] {

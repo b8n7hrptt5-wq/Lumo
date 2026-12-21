@@ -7,6 +7,8 @@ func verifyRelease(_ web: WKWebView, root: URL) {
     Task { @MainActor in
         do {
             try verifyDeletedRestore(root)
+            try verifyPaperBackup(root)
+            try verifySubjectRemoval(root)
             print("PASS section confirmations, changed lessons, local and external backups, deleted attempts, separate paused paper, local-only study data")
             let service=AnswerImport(frame:.zero)
             var photo=false,scan=false
@@ -136,7 +138,9 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             check(panel.querySelector('[data-act=paperPlans]'),'paper plans in catalog');
             panel.querySelector('[data-act=paperPlans]').click();
             await pressPaper('erase:');await pressPaper('drop:');await pressPaper('exit');
-            check(!books.length&&!(await host('load')).state.paperStudy.plans.length&&!st.paperStudy.active,'standalone paper delete');
+            const deletedPaper=(await host('load')).state.paperStudy;
+            check(!books.length&&deletedPaper.plans.length===1&&deletedPaper.plans[0].removed&&!deletedPaper.active&&
+                !BookBlocks.catalog(deletedPaper).ordinary.length&&!Object.keys(StudySchedule.paperDays(deletedPaper,day(),300).days).length,'standalone paper delete');
             panel.close();
             await new Promise(r=>setTimeout(r,380));
             Records.open([],st,day());
@@ -177,6 +181,27 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             fixture.source='本机测试';
             const rec=Core.unit(st,fixture.id);
             books=[fixture];
+            {
+              const backup=structuredClone(st);
+              st.planSettings={core:60,extra:0,subjects:{'信息技术':{enabled:true,exam:day(10)}}};
+              st.studyLimits={[day()]:50,[day(1)]:80};
+              const oldClock=window.checkClock;
+              window.checkClock=660;
+              await Today.replan(false,false);
+              const before=st.plan.tasks.filter(t=>!t.done);
+              check(before.length>0,'postpone fixture');
+              const proposal=await StudyDesk.command('把今天要学的内容延顺到明天',true);
+              check(proposal.includes(day(1))&&StudyDesk.awaiting()&&st.studyLimits[day()]===50,'postpone preview');
+              await StudyDesk.command('确认',true);
+              const moved=(await host('load')).state;
+              check(!moved.plan.tasks.some(t=>!t.done)&&moved.studyLimits[day()]===0&&moved.studyLimits[day(1)]===80,'postpone saved');
+              check(Planner.ensure(books,structuredClone(st),day(1),{nowMinutes:660}).tasks[0]?.bookId===before[0].bookId,'postpone resume');
+              await StudyDesk.command('撤销顺延',true);
+              await StudyDesk.command('确认',true);
+              check(st.studyLimits[day()]===50&&st.plan.tasks.some(t=>!t.done),'postpone undone');
+              for(const field of ['planSettings','studyLimits','deferredStudy','plan','previousPlan'])st[field]=backup[field];
+              window.checkClock=oldClock;
+            }
             CourseTransfer.open();
             check(panel.querySelector('.chapterTransfer select')?.value==='lesson'&&!panel.querySelector('iframe'),'transfer chapter picker');
             check(CourseTransfer.decode(CourseTransfer.pack(fixture,rec)).rows[0].b.title===fixture.title,'chapter roundtrip');
@@ -281,6 +306,12 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             if(rail)Sidebar.toggle();
             Courses.open();
             check(panel.querySelectorAll('[data-act^="deleteCourse:"]').length===2,'catalog removal');
+            $('#courseSubject').value='物理';
+            await action('studio');
+            check($('#studioSubject').value==='物理' && !!$('#studio [data-do="deleteSubject"]'),'subject removal');
+            check(!$('#studio [data-level]') && !$('#studio').textContent.includes('拔高'),'no level selection');
+            $('#studio [data-do="edit"]').click();
+            check(!!$('#manuscript textarea')&&!$('#sourceEdition')&&!$('#edition [data-level]'),'single editor');
             Workspace.dismiss();if(panel.open)panel.close();
             MeetLuma.home();await wait(()=>CheckIn.active()&&$('#morning form'));
             const speak=text=>{const input=$('#morning input');input.value=text;input.form.requestSubmit()};
@@ -330,8 +361,8 @@ func verifyRelease(_ web: WKWebView, root: URL) {
             breakInput.value='计时5分钟';breakInput.form.requestSubmit();
             check($('.lumoClock time')?.textContent==='05:00','break command');LumoAssistant.cancel();
             panel.close();Today.resume();
-            speak('每天学习两小时');check(said().includes('确认'),'budget confirmation '+said());
-            speak('好的');check(st.planSettings.core===120,'confirmed study budget');
+            speak('每天学习两小时');await wait(()=>said().includes('确认'));check(said().includes('确认'),'budget confirmation '+said());
+            speak('好的');await wait(()=>st.planSettings.core===120&&!StudyDesk.awaiting());check(st.planSettings.core===120,'confirmed study budget');
             speak('还不想开始学习');check(CheckIn.active(),'false positive');
             speak('今天学什么');const offered=Today.currentAgenda().next||Today.currentAgenda().extra;
             speak('好的');await wait(()=>book.id===offered.bookId&&st.route==='book');
@@ -491,4 +522,64 @@ private func verifyDeletedRestore(_ root:URL)throws{
               rows.last?["status"] as? String=="paused",rows.first?["ended"] as? Int==800,
               saved["fixedStudy"] != nil else{throw LibraryError.damage}
     }
+}
+
+
+// Exercise the same file boundary used on first launch, with no user vaults.
+private func verifyPaperBackup(_ root:URL)throws{
+    typealias Row=[String:Any]
+    let base=root.appendingPathComponent("book-migration")
+    let library=try Library(at:base,resources:nil)
+    _=try library.load()
+    let plan:Row=["id":String(repeating:"a",count:24),"subject":"英语","name":"A","start":"2026-12-23","days":1,"once":true,"minutes":15]
+    var paper:Row=["plans":[plan],"logs":[]]
+    func save() throws{
+        let state:Row=["version":1,"route":"start","units":[:],"days":[:],"paperStudy":paper]
+        try library.write(String(decoding:try JSONSerialization.data(withJSONObject:state),as:UTF8.self))
+    }
+    try save()
+    let file=base.appendingPathComponent("progress-v1.json")
+    let raw=try Data(contentsOf:file)
+    let seed=#"{"tasks":[{"planId":"aaaaaaaaaaaaaaaaaaaaaaaa"}],"version":1}"#
+    try Data(seed.utf8).write(to:base.appendingPathComponent("paper-blocks-v1.json"))
+    guard try library.load()["bookBlocks"] as? String==seed else{throw LibraryError.damage}
+    let newer=base.appendingPathComponent("paper-blocks-v2.json")
+    try Data(#"{"tasks":[{"planId":"bbbbbbbbbbbbbbbbbbbbbbbb"}],"version":2}"#.utf8).write(to:newer)
+    guard try library.load()["bookBlocks"] as? String==seed else{throw LibraryError.damage}
+    let seed2=#"{"tasks":[{"planId":"aaaaaaaaaaaaaaaaaaaaaaaa"}],"version":2}"#
+    try Data(seed2.utf8).write(to:newer)
+    guard try library.load()["bookBlocks"] as? String==seed2 else{throw LibraryError.damage}
+    paper["chain"]=["v":1,"zone":"Asia/Shanghai"] as Row
+    try save()
+    let after=try library.load()
+    let archive=base.appendingPathComponent("progress-original-"+CourseProof.digest(raw)+".json")
+    guard after["bookBlocks"]==nil,try Data(contentsOf:archive)==raw,
+          try Data(contentsOf:base.appendingPathComponent("progress-v1.previous.json"))==raw,
+          let value=(after["state"] as? Row)?["paperStudy"] as? Row,value["chain"] != nil else{throw LibraryError.damage}
+    try save()
+    guard try Data(contentsOf:archive)==raw else{throw LibraryError.damage}
+    print("PASS per-vault paper attachment, first-save backup and idempotent reload")
+}
+
+private func verifySubjectRemoval(_ root:URL)throws{
+    let base=root.appendingPathComponent("subject-removal")
+    let library=try Library(at:base,resources:nil)
+    let fm=FileManager.default
+    let output=base.appendingPathComponent("test-trash")
+    func add(_ subject:String,_ title:String)throws->String{
+        let raw=String(decoding:try JSONSerialization.data(withJSONObject:["subject":subject,"title":title]),as:UTF8.self)
+        let id=CourseProof.digest(Data(raw.utf8))
+        try library.commit(["id":id,"name":title,"ext":"json","raw":raw])
+        return id
+    }
+    func present(_ id:String)->Bool{fm.fileExists(atPath:base.appendingPathComponent("Units/"+id+".json").path)}
+    let a=try add("物理","速度"),b=try add("物理","加速度"),c=try add("化学","速度")
+    var touched=false
+    do{try library.removeImported([a,c],subject:"物理"){_ in touched=true}}catch LibraryError.changed{}
+    guard !touched,[a,b,c].allSatisfy(present) else{throw LibraryError.damage}
+    do{try library.removeImported([a,b],subject:"物理"){_ in touched=true;throw LibraryError.damage}}catch LibraryError.damage{}
+    guard touched,[a,b,c].allSatisfy(present) else{throw LibraryError.damage}
+    try library.removeImported([a,b],subject:"物理"){try fm.moveItem(at:$0,to:output)}
+    guard !present(a),!present(b),present(c),try fm.contentsOfDirectory(atPath:output.path).count==2 else{throw LibraryError.damage}
+    print("PASS isolated subject deletion, wrong subject rejected and failed move rolled back")
 }

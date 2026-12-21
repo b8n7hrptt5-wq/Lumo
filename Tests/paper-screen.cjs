@@ -47,6 +47,8 @@ try{
   await p.fill('[name=days]','7');await p.fill('[name=minutes]','15');
   await shot('edit');
   if(device==='iphone'||device==='mac'){
+    await click('.paperOutline summary');
+    await p.fill('[name=outline]','横与竖\n点与捺\n偏旁');
     await p.evaluate(()=>window.fail=true);await submit();
     assert.match(await p.innerText('.paperSession .roomNotice'),/未成功/);
     await p.evaluate(()=>window.fail=false);
@@ -56,6 +58,19 @@ try{
   await p.fill('[name=days]','3');await submit();await ps('exit');
   await open('home');
   assert.match(await p.innerText('.paperSession'),/书法 · 临帖 · 楷书/);
+  if(device==='iphone'||device==='mac'){
+    await ps('outline:');await click('[data-outline="0"]');
+    assert.match(await p.innerText('.paperSession'),/已完成 1 \/ 3 节/);
+    await ps('exit');await p.reload();await open('home');await ps('outline:');
+    assert.equal(await p.isChecked('[data-outline="0"]'),true);
+    await click('[data-outline="0"]');await ps('manage');await ps('outline:');
+    assert.equal(await p.isChecked('[data-outline="0"]'),false);await ps('manage');
+    await ps('seq-directory');await ps('seq-select');await click('.paperSession [data-volume="0"]');
+    await ps('seq-review');await ps('seq-commit');assert.equal(await p.locator('.paperSession .bookOrdinary').count(),0);
+    await ps('seq-recycle');await click('.paperSession [data-volume="0"]');await ps('seq-review');await ps('seq-commit');
+    assert.match(await p.innerText('.paperSession .bookOrdinary'),/横与竖/);await ps('home');
+    console.log('PASS',device,'custom outline, edits, reload, check, undo, remove and restore');
+  }
   await ps('study:');
   if(device==='iphone'){
     await p.waitForFunction(()=>window.handoff===JSON.parse(localStorage.paper).plans[0].id);

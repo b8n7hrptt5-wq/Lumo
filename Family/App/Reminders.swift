@@ -4,7 +4,8 @@ import WidgetKit
 
 extension Family {
     var tile:DailyTile{
-        let required=student?.tasks.filter{!$0.optional} ?? [],pending=required.filter{!$0.done}
+        let rows=calendarSnapshot?.tasks ?? retainedTasks
+        let required=rows.filter{!$0.optional},pending=required.filter{!$0.done}
         var tile=DailyTile(day:student?.date ?? "",total:required.count,left:pending.count,minutes:pending.reduce(0){$0+$1.minutes},streak:student?.streak ?? 0,look:wearing,next:pending.first.map{$0.kind=="review" ? "复习":"阅读"} ?? "")
         guard bookOwner==workspaceID else{return .blank}
         if let next=upcomingExam{tile.exam=next.date;tile.subject=next.name}

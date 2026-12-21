@@ -8,6 +8,9 @@ extension Family {
         let drills=Dictionary(uniqueKeysWithValues:(student?.drills ?? []).map{($0.id,$0)})
         guard bookOwner==workspaceID else{return Classroom(report)}
         var local=[ClassFact]()
+        for row in paperIndex?.studyDays ?? []{
+            local.append(.init(date:row.day,topic:"英语 · 实体书",fact:"完成 \(row.parts) 段，实际计时 \(row.seconds) 秒。"))
+        }
         for (day,ids) in (book.opened ?? [:]).sorted(by:{$0.key<$1.key}) {
             for id in ids.sorted(){
                 if let t=titles[id]{local.append(.init(date:day,topic:t,fact:"在手机打开讲义，未据此判断掌握。"))}

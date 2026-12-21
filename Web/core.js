@@ -188,8 +188,12 @@ const Core = (() => {
   function nextSection(b,rec){
     return sections(b,rec).find(r=>!r.done)?.s;
   }
-  function resumePath(b,rec={}){
-    const row=sections(b,rec).find(r=>!r.done);
+  function resumePath(b,rec={},allow=()=>true){
+    const row=sections(b,rec).find(r=>!r.done&&allow(r.s));
+    if(!row&&b.sections.some(s=>!allow(s))){
+      const first=b.sections.find(allow);
+      if(first)return [b.id,'book','s-'+first.id];
+    }
     if(!row)return [b.id,'book'];
     const pos=rec.positions?.book;
     if(rec.route==='quiz'&&row.open&&(row.answered||rec.answers?.[row.open.id]?.first))return [b.id,'quiz','q-'+row.open.id];

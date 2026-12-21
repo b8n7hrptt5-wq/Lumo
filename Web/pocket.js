@@ -7,7 +7,7 @@ const Pocket=(()=>{
    for(const b of books){
      const u=state.units?.[b.id]||{};
      for(const {s,done,total} of core.sections(b,u)){
-       if(!done&&!pending.has(b.id))pending.set(b.id,b.id+'/'+s.id);
+       if(!done&&!pending.has(b.id)&&(!state.studyPauses||(typeof module==='undefined'?Planner:require('./planner.js')).allowed(state,b,s,date)))pending.set(b.id,b.id+'/'+s.id);
        topics.push({edition:b.editionLevel||"基础",id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,volume:b.volume,model:s.model,demo:s.demo,
          localQuestions:b.questions.filter(q=>q.section===s.id&&q.kind==='written'&&!q.material&&!q.sealed&&!q.flagged&&!q.simulation&&!q.quarantine),
          macDone:done,sectionQuestionCount:total,starred:!!u.stars?.includes(s.id),pageOnly:!!s.originalPage,interactive:!!(s.model||s.demo)});
@@ -33,7 +33,9 @@ const Pocket=(()=>{
      const info=Object.hasOwn(settings,subject)&&settings[subject];
      return info&&info.enabled!==false&&/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(info.exam)?[{subject,date:info.exam.slice(0,10),clock:info.exam.slice(11),learn:info.learn,review:info.review}]:[];
    }).sort((a,b)=>a.date.localeCompare(b.date));
-   return {date,exams,topics,drills,tasks,...(state.plan?.userOrder?.length?{manualOrder:true}:{}),resume:resume?.id,streak:reward.streak,unlocked:closet.names.slice(0,reward.count)};
+   const sequence=state.paperStudy?.chain?StudySchedule.chain.packet(state.paperStudy):null;
+   const deferred=state.deferredStudy?.from===date&&state.studyLimits?.[date]===0;
+   return {date,exams,topics,drills,tasks,...(state.studyPauses?{studyPauses:state.studyPauses}:{}),...(deferred?{deferredToday:true}:{}),...(sequence?{bookBlocks:JSON.stringify(sequence)}:{}),...(state.plan?.userOrder?.length?{manualOrder:true}:{}),resume:resume?.id,streak:reward.streak,unlocked:closet.names.slice(0,reward.count)};
  }
  function build(role,books,state,date,lookup,longHistory=false,includeClassroom=false){
    const report=FamilyReport.make(books,state,date,lookup,longHistory);

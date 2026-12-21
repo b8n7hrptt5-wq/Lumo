@@ -143,23 +143,22 @@
 #cardDesk form select{border:1px solid var(--edge);color:inherit;background:var(--paper);flex:1 1 200px}
 #cardDesk #deckSubject{flex:0 1 145px}
 #cardDesk .primary{background:var(--tint);color:#fff}
-.records .recordPage:has(.recordSubject){height:auto;overflow:visible;scrollbar-gutter:auto;padding-right:0}
-
-.records .progressTiles:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(264px,100%),1fr));gap:16px;align-items:start;margin:20px 0 24px}
-.records .progressTile{background:color-mix(in srgb,var(--dim) 6%,transparent);padding:19px 21px;border-radius:21px;min-width:0;line-height:1.5}
-.records .progressTop{display:flex;justify-content:space-between;align-items:center;font-size:17px}
-.records .progressTop span{color:var(--dim);font-weight:500;font-size:14px}
-.records .progressCount{display:flex;align-items:baseline;gap:.45em;margin-top:9px;font-size:14px;color:var(--dim)}
+ .records .recordPage:has(.progressTiles){height:auto;overflow:visible;scrollbar-gutter:auto;padding-right:0}
+.records .progressTiles:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(264px,100%),1fr));gap:16px;margin:20px 0 24px}
+.records .progressTiles:empty{display:none}
+.records .progressTile{background:color-mix(in srgb,var(--dim) 6%,transparent);padding:18px 20px;border-radius:21px;min-width:0;line-height:1.5;text-align:left;display:flex;flex-direction:column;align-items:stretch;color:var(--text);white-space:normal}
+.records .progressTile:is(:hover,:focus-visible){background:color-mix(in srgb,var(--blue) 9%,transparent)}
+.records .progressTile:active{background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.records .progressTop{display:flex;gap:10px;align-items:center;font-size:17px;overflow-wrap:anywhere}
+.records .progressTop .mood{width:32px;height:32px;flex:none}
+.records .progressTop span{color:var(--dim);font-weight:500;font-size:14px;margin-left:auto}
+.records .progressCount{display:flex;align-items:baseline;gap:.45em;margin-top:12px;font-size:14px;color:var(--dim)}
 .records .progressCount strong{color:var(--text);font-size:25px;font-weight:580;line-height:1.3}
-.records .progressTile .progressChapter{font-size:14px;color:var(--dim);line-height:1.55;min-height:3.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:7px 0}
-.records .progressLinks{position:relative}
-.records .progressLinks>button{position:absolute;right:0;top:0;padding:6px 0;font-size:14px;line-height:22px}
-.records .progressTile .recordSubject{border:0;padding:0}
-.records .progressTile .recordSubject>summary{display:block;min-height:34px;width:fit-content;box-sizing:border-box;padding:6px 0;line-height:22px;color:var(--dim);font-size:14px}
-.records .progressTile .recordSubject>summary:hover{color:var(--blue)}
-.records .progressTile .evidence,.records .progressTile .recordUnits{margin:10px 0}
-.records .progressTile .row{white-space:normal;align-items:start;flex-wrap:wrap;margin:0}
-.records .progressTile .recordUnits .row span{white-space:normal;overflow-wrap:anywhere}
+.records .progressChapter{font-size:14px;color:var(--dim);line-height:1.55;min-height:3.1em;margin:6px 0 0;overflow-wrap:anywhere}
+.records .subjectPage .backToSubjects{min-height:42px;padding:4px 0;font-size:15px}
+.records .subjectPage .unitScore{display:block;padding:4px 12px 12px 42px}
+.records .subjectResults .row{white-space:normal;align-items:start;flex-wrap:wrap;margin:0}
+@media(prefers-reduced-motion:no-preference){.records .progressTile{transition:background-color .15s}}
 #scroll .arrivalStage .checkIn>.bear[role=button]{cursor:pointer;outline:none;border-radius:0;overflow:visible;filter:none;transform-origin:50% 80%;width:clamp(106px,26cqh,210px);margin-bottom:0}
 #scroll .arrivalStage .checkIn>.bear>circle,.portraitShow>.bear>circle{fill:transparent;stroke:none}
 #scroll .arrivalStage .checkIn>.bear:focus-visible .sparks{stroke-width:15;stroke:var(--blue);filter:drop-shadow(0 0 4px #5284ff88)}
@@ -194,3 +193,25 @@ dialog.lumoChange.proposal{position:fixed;inset:clamp(20px,8vh,76px) auto auto m
 .lumoChange footer {display:flex;gap:8px}
 .lumoChange footer button {flex:1;min-height:38px;border-radius:11px;background:#8882;color:inherit}
 .lumoChange footer .primary {background:#2759d6;color:white}
+
+#pauseDesk{max-width:795px;margin:0 auto;padding:12px 24px;color:var(--text)}
+#pauseDesk h2{margin:20px 0 16px;overflow-wrap:anywhere}
+#pauseDesk p,#pauseDesk small{color:var(--dim);font-size:14px;line-height:1.6}
+#pauseDesk button,#pauseDesk input{font:inherit;border-radius:10px;min-height:38px;padding:7px 13px}
+#pauseDesk button{cursor:pointer;color:var(--blue);background:var(--soft)}
+#pauseDesk button:focus-visible,#pauseDesk input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#pauseDesk button.link{background:none;padding-inline:0}
+#pauseDesk .pauseTools,#pauseDesk .pauseCard>div,#pauseDesk form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#pauseDesk .pauseTools,#pauseDesk form{justify-content:space-between;margin:12px 0 20px}
+#pauseDesk [role=group]{display:flex;background:var(--soft);padding:3px;border-radius:12px}
+#pauseDesk [aria-pressed]{color:var(--dim);font-size:15px}
+#pauseDesk [aria-pressed=true]{color:var(--text);background:var(--paper);box-shadow:0 1px 4px #0002}
+#pauseDesk input{border:1px solid var(--rule);background:var(--paper);color:var(--text);min-width:0;max-width:100%;font-size:15px}
+#pauseDesk .pauseRows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:12px}
+#pauseDesk .pauseRows button{display:flex;align-items:center;justify-content:space-between;min-height:70px;text-align:left;gap:14px;padding:14px 18px;border-radius:16px}
+#pauseDesk .pauseRows b{display:block;color:var(--text);font-weight:550;overflow-wrap:anywhere}
+#pauseDesk .pauseRows span:last-child{white-space:nowrap;font-size:14px}
+#pauseDesk .pauseCard{padding:22px;border:1px solid var(--rule);border-radius:18px}
+#pauseDesk .pauseCard h3{font-size:16px;margin:14px 0}
+#pauseDesk button.primary{color:white;background:var(--blue)}
+#pauseDesk button:hover:not(.primary){background:color-mix(in srgb,var(--blue) 10%,var(--paper))}

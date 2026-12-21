@@ -42,12 +42,12 @@ const Tutor=(()=>{
    const assistant=globalThis.LumoAssistant,library=st,route=st.route,date=day(),sent=Date.now();
    const spoken=payload.input==='speech',history=payload.history||[];
    const q=spoken&&typeof StudyDialogue!=='undefined'?StudyDialogue.speech(payload.question,typeof Subjects==='undefined'?[]:Subjects.names(),/哪门课加考试|哪天考试/.test(history.at(-1)?.reply)):payload.question;
-   const local=live(true)&&globalThis.StudyDesk?.command(q,true);
+   const local=live(true)&&globalThis.StudyDesk?.command(q,true,history);
    if(local){const reply=await local;return {operation:true,reply,handled:!reply}}
    const dialog=typeof StudyDialogue!=='undefined'?StudyDialogue:null;
    if(dialog&&assistant&&live(true)&&!dialog.informational(q)){
      const hit=assistant.direct?.(q);
-     if(hit)return {operation:true,reply:hit.line,handled:hit.handled};
+     if(hit)return {operation:true,reply:hit.line,handled:hit.handled,offer:hit.offer};
    }
    if(dialog?.start(q)&&live(true)&&assistant){
      const openLesson=/课件|讲义/.test(q)&&typeof book!=='undefined'&&book;
@@ -77,7 +77,7 @@ const Tutor=(()=>{
      if(Date.now()-sent>=90000)return {operation:true,reply:'这条请求等得太久，操作已取消。'};
      const steps=result.program;
      const call=result.tool||(steps?.length===1||steps?.length===2&&steps[0]?.name==='examDate'&&steps[1]?.name==='replan'?steps[0]:null);
-     if(globalThis.StudyDesk?.calendarTool&&['goalDate','fallback','examDate','replan','dailyTime'].includes(call?.name)){
+     if(globalThis.StudyDesk?.calendarTool&&['goalDate','fallback','examDate','replan','deferToday','dailyTime'].includes(call?.name)){
        return {operation:true,reply:await StudyDesk.calendarTool(call,q,history)};
      }
      const hit=result.program?assistant?.program(result.program,payload.question):assistant?.tool(result.tool,payload.question,Date.now()-sent<90000?offer:null);
@@ -85,7 +85,7 @@ const Tutor=(()=>{
        const job=StudyDesk.confirmChange('调整今天的顺序？',hit.line).then(yes=>yes?assistant.confirm(hit.offer).line:'已保留原顺序。');
        return {operation:true,reply:await StudyDesk.present(job)};
      }
-     return {operation:true,reply:hit?.line||'这次没有执行操作。',handled:hit?.handled,offer:hit?.offer};
+     return {operation:true,reply:hit?.handled?'':hit?.line||'这次没有执行操作。',handled:hit?.handled,offer:hit?.offer};
    }
    if(!result.intent&&dialog?.claims(result.reply||'')&&!dialog.informational(q)){
      return {operation:true,reply:'没有执行操作。你可以说出要打开的页面，或说明想改哪项设置。'};

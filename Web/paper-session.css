@@ -22,3 +22,113 @@
 @media(max-width:600px){.paperSession[open]{width:100vw;height:100dvh}.paperSession .paperAsk input{font-size:16px}}
 
 #paperToday:empty{display:none}.paperDue{max-width:100%;min-height:44px;padding:10px 16px;border-radius:14px;background:#edf3ff;color:#285cc4;overflow-wrap:anywhere;white-space:normal}
+
+/* The reading surface shares the paper dialog with plan management. */
+.practiceRoom.paperSession:has(.chainBody){width:min(94vw,634px);height:auto;max-height:92dvh;border-radius:24px;overflow:hidden}
+.paperSession:has(.chainBody)>header{border:0;padding:14px 24px 0;color:var(--r-sub)}
+.paperSession:has(.chainBody)>header b{font-size:14px;font-weight:500}
+.paperSession .roomBody:has(.chainBody){padding:10px 26px 25px}
+.chainBody .chainDate,.chainPart,.chainEmpty{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chainBody .chainDate{margin-bottom:14px}
+.chainDate button,.chainEmpty button{flex:none}
+.chainBody .chainDate h2{font-size:clamp(18px,3.6vw,22px);letter-spacing:0;line-height:1.45}
+.chainBody .chainRows{display:grid;gap:3px}
+.chainBody .chainRow{border:0;border-radius:15px;line-height:1.55;overflow-wrap:anywhere}
+.chainRow.here{background:color-mix(in srgb,#64afff 15%,var(--r-bg))}
+.chainRow label{display:flex;align-items:flex-start;gap:14px;padding:17px 14px;font-size:17px;cursor:pointer;user-select:none}
+.chainRow label:has(input:disabled){cursor:default}
+.chainRow label:has(input:checked){color:var(--r-sub)}
+.paperSession .chainRow input[type=checkbox]{flex:none;width:21px;height:21px;margin:3px 0 0;accent-color:var(--r-link);cursor:inherit}
+.chainPart{padding:0 12px 10px 49px;color:var(--r-link);font-size:.91em}
+.chainPart button{flex:none}
+.chainBody .chainControls{display:flex;justify-content:center;margin:20px 0 0}
+.paperSession .chainBody .chainControls button{min-width:146px;min-height:46px;border-radius:24px}
+.chainWarning,.chainEmpty{padding:16px;border-radius:16px;background:var(--r-soft);margin-bottom:12px;line-height:1.6}
+.chainWarning button{margin-top:10px}
+.chainNotice{font-size:14px;color:var(--r-sub);text-align:center}
+.chainNotice:not(:empty){margin-top:12px}
+.chainOptions nav{margin-top:14px}
+.paperSession:is(:has(.chainBody),:has(.chainOptions)) button{min-height:44px}
+.todayBooks{display:grid;gap:6px;width:100%;text-align:left;margin:14px 0;padding:16px;border:0;border-radius:16px;background:color-mix(in srgb,#64afff 11%,transparent)}
+.todayBooks span{white-space:normal;overflow-wrap:anywhere}
+.schedule .bookSlot>span{display:grid;gap:5px;text-align:left;min-width:0}
+.schedule .bookSlot .bookLine{font-size:.93em;white-space:normal;overflow-wrap:anywhere;color:inherit}
+@media(max-width:540px){
+ .practiceRoom.paperSession:has(.chainBody){max-width:100%;width:100%;max-height:100dvh;border-radius:0;height:100dvh;border:0}
+ .paperSession:has(.chainBody)>header{padding:12px 18px 0}
+ .paperSession .roomBody:has(.chainBody){padding:12px 14px calc(18px + env(safe-area-inset-bottom))}
+ .chainRow label{padding:14px 10px;gap:12px;font-size:16px}
+ .chainPart{padding-left:43px}
+ .chainBody .chainDate{padding-left:6px}
+}
+
+.paperSession:has(.chainBody)>header{display:flex;gap:8px;align-items:center}
+.paperSession:has(.chainBody)>header b{margin-right:auto;flex:1;text-align:left}
+.paperSession [data-ps="seq-directory"]{font-size:14px}
+.paperSession [data-paper-plan]:focus{outline:2px solid var(--r-link);outline-offset:2px}
+.bookShelf{--book-ink:var(--text,var(--r-ink,#233047));--book-blue:var(--blue,var(--r-link,#205fc4));--book-muted:var(--dim,var(--r-sub,#516681));margin:8px 0 16px;text-align:left;color:var(--book-ink);font-size:15px;font-variant-numeric:tabular-nums;line-height:1.45;overflow-wrap:anywhere}
+.bookShelf .bookOverview,.bookShelf .bookOrdinary{padding:16px 18px;border-radius:18px;background:color-mix(in srgb,#77aeef 10%,transparent)}
+.bookShelf .bookOverview>div,.bookShelf .bookEdition>summary,.bookShelf .bookContinue,.bookShelf .bookUnit{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.bookShelf progress{display:block;width:100%;height:7px;margin:10px 0 6px;accent-color:var(--book-blue);border:0;border-radius:6px;overflow:hidden}
+.bookShelf progress::-webkit-progress-bar{background:color-mix(in srgb,var(--book-blue) 14%,transparent)}
+.bookShelf progress::-webkit-progress-value{background:var(--book-blue)}
+.bookShelf small{font-size:13px;color:var(--book-muted);line-height:1.5}
+.bookShelf button,.bookShelf summary{min-height:44px;cursor:pointer;font:inherit;background:transparent;white-space:normal;text-align:left;border:0;border-radius:10px;color:inherit;letter-spacing:normal}
+.bookShelf button{padding:7px 8px;width:100%}
+.bookShelf .bookContinue{margin:10px 0 2px;color:var(--book-blue);background:var(--paper,var(--r-bg,white));padding-inline:12px}
+.bookShelf .bookOrdinary{display:grid;gap:4px;margin-top:8px}
+.bookShelf summary{display:flex;align-items:center;gap:9px;padding:6px 4px;list-style:none;font-weight:550}
+.bookShelf summary::-webkit-details-marker{display:none}
+.bookShelf summary::before{content:"";width:6px;height:6px;flex:none;margin:0 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.bookShelf details[open]>summary::before{transform:rotate(45deg)}
+.bookShelf .bookEdition>summary span{flex:1}
+.bookShelf .bookUnit,.bookShelf .bookEdition>summary{padding-left:20px}
+.bookShelf .bookUnit{padding-left:41px;font-size:.95em}
+.bookShelf .bookUnit small{flex:none}
+.bookShelf :is(summary,button):hover{background:color-mix(in srgb,#77aeef 13%,transparent)}
+.bookShelf :is(summary,button):focus-visible{outline:2px solid var(--book-blue);outline-offset:1px}
+@media(max-width:540px){
+ .bookShelf .bookUnit{display:grid;gap:3px;padding-left:26px}
+ .bookShelf .bookEdition>summary{padding-left:8px}
+ .bookShelf .bookOverview{padding:14px}
+}
+@media(forced-colors:none){
+ .paperSession .chainRow input[type=checkbox]{appearance:none;display:grid;place-content:center;border:1.5px solid var(--r-sub);background:var(--r-bg);border-radius:7px;opacity:1}
+ .paperSession .chainRow input[type=checkbox]:checked{border-color:var(--r-link);background:var(--r-link)}
+ .paperSession .chainRow input[type=checkbox]:checked:after{content:"";width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+ .paperSession .chainRow input[type=checkbox]:focus-visible{outline:2px solid var(--r-link);outline-offset:3px}
+}
+
+:is(#courseList,.paperSession,.records) .bookShelf details{margin:0;border:none;padding:0;font-size:15px}
+:is(#courseList,.paperSession,.records) .bookShelf details>summary{width:100%;font-size:15px;line-height:1.48;letter-spacing:0}
+:is(#courseList,.paperSession,.records) .bookShelf details>summary span{font-size:15px;letter-spacing:0;font-weight:500}
+:is(#courseList,.paperSession,.records) .bookShelf details>summary small{margin-left:auto}
+
+.paperSession .paperOutline summary{padding:12px 0;min-height:44px;color:var(--r-link);cursor:pointer}
+.paperSession .paperOutline textarea{width:100%;min-height:125px;font:inherit;line-height:1.55}
+.paperSession .paperForm label:has([name=removeDone]){display:flex;align-items:center;gap:10px}
+.paperSession [name=removeDone]{width:22px;height:22px}
+
+.paperSession .roomBody .bookManage{justify-content:flex-end;padding:0 0 6px}
+.paperSession .roomBody .selectFoot{position:sticky;top:0;display:flex;align-items:center;gap:10px;justify-content:space-between;z-index:1;background:var(--r-bg);padding:6px 0 12px;font-size:15px}
+.paperSession .selectBooks button,.paperSession .bookReview button,.paperSession .bookManage button{min-height:44px}
+.paperSession .bookChoice{box-sizing:border-box;width:100%;max-width:none;container-type:normal;font-size:16px;line-height:1.5;margin:0;padding:0 6px;background:none;border:0;border-radius:0}
+.paperSession .bookChoice+.bookChoice{border-top:1px solid var(--r-line)}
+.paperSession .bookChoice>div,.paperSession .bookReview>div{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.paperSession .bookReview>div{padding:8px 0}
+.paperSession .bookChoice label{min-width:0;display:flex;gap:12px;align-items:center;text-align:left;font:inherit;min-height:56px;flex:1;cursor:pointer}
+.paperSession .bookChoice input[type=checkbox]{scroll-margin-block:82px 12px;width:21px;height:21px;flex:none;margin:0;accent-color:var(--r-link)}
+.paperSession .bookChoice section{margin:0 0 10px 20px;padding:0;background:transparent;border:0}
+.paperSession .bookChoice section[hidden]{display:none}
+.paperSession .bookChoice section label{padding:6px;font-size:15px}
+.paperSession .bookChoice small{display:block;color:var(--r-sub);font-size:13px}
+.paperSession .bookChoice label span,.paperSession .bookReview span{min-width:0;overflow-wrap:anywhere}
+.paperSession .bookChoice button,.paperSession .bookReview small{flex:none;white-space:nowrap}
+.paperSession .bookChoice :is(button,input):focus-visible{outline:2px solid var(--r-link);outline-offset:3px}
+
+.chainControls{align-items:center;flex-wrap:wrap;gap:14px}
+.chainClock{font-size:18px;font-variant-numeric:tabular-nums;color:var(--r-ink)}
+.chainWarning input[data-minutes]{display:block;max-width:100%;width:8em;min-height:44px;margin:8px 0}
+.bookShelf .bookSeries .bookEdition{margin-left:10px}
+.bookShelf .bookSeries>summary{font-weight:600}
+.paperSession .chainOptions button{white-space:normal;overflow-wrap:anywhere}

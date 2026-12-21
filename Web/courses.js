@@ -60,7 +60,8 @@ const Courses=(()=>{
   }
   function open(back=false){
     if(reader())snapshot();
-    const groups=grouped(books),names=[...groups.keys()];
+    const paper=options=>globalThis.PaperSession?.shelf?.(st.paperStudy,options);
+    const groups=grouped(books),names=[...new Set([...groups.keys(),...(paper()?.subjects||[])])];
     const selected=back?views.get(books):null;
     const currentBook=books.find(b=>b.id===st.current);
     // Most visits have no search. Index a unit only on its first search.
@@ -72,7 +73,7 @@ const Courses=(()=>{
       terms.set(b,value);return value;
     }
     const subjects=['',...names];
-    show(`<div class="catalogHead"><h2>课程目录</h2><button data-act="paperPlans">实体书计划</button>
+    show(`<div class="catalogHead"><h2>课程目录</h2><button data-act="studyPauses">暂停与恢复</button><button data-act="paperPlans">实体书计划</button>
       ${currentBook?`<button id="courseLocate" title="定位到 ${safe(currentBook.title)}">${icon('book')}当前单元</button>`:''}
       </div>
       <div class="catalogBody">
@@ -112,7 +113,8 @@ const Courses=(()=>{
       const words=query.value.trim().split(/\s+/).map(normalize).filter(Boolean);
       key=JSON.stringify([subject.value,state.value,words]);
       buttons.forEach((button,i)=>button.setAttribute('aria-pressed',subjects[i]===subject.value));
-      let html='',count=0;
+      const physical=paper({subject:subject.value,words,state:state.value});
+      let html=physical?.html||'',count=0;
       for(const [name,items] of groups){
         if(subject.value&&name!==subject.value)continue;
         const rows=items.map((b,i)=>{
@@ -132,7 +134,18 @@ const Courses=(()=>{
         if(rows)html+=`<section><h3>${safe(name)}</h3>${schedule?StudyDesk.summary(schedule.stats.find(g=>g.name===name)):''}${rows}</section>`;
       }
       list.innerHTML=html||`<p class="dim">${books.length?'没有匹配的单元。':'打开资料后，课程会显示在这里。'}</p>`;
-      $('.courseSummary small').textContent=words.length||state.value||subject.value?`${count} 个匹配单元`:`共 ${books.length} 个单元`;
+      if(subject.value&&globalThis.StudyDesk?.pauseDesk){
+        const name=subject.value,rule=st.studyPauses?.['subject:'+name];
+        const hold=document.createElement('button');
+        hold.className='subjectPause';
+        hold.textContent=StudySchedule.holds(rule,day())?'整科已暂停 · '+(rule==='manual'?'手动恢复':rule+' 恢复'):'暂停整科';
+        hold.setAttribute('aria-label',name+' · '+hold.textContent);
+        hold.onclick=()=>StudyDesk.pauseDesk('学科','','','subject:'+name);
+        list.prepend(hold);
+      }
+      physical?.bind(list,route=>StudyDesk.paperOpen(route,draw));
+      const totals=[count?count+' 个电子单元':'',physical?.count?physical.count+' 本实体书':''].filter(Boolean);
+      $('.courseSummary small').textContent=totals.join(' · ')||'0 个匹配单元';
       $('#courseClear').disabled=!query.value&&!subject.value&&!state.value;
       if(positions.has(key))list.scrollTop=positions.get(key);
       else {list.scrollTop=0;if(!words.length&&!state.value)positionCurrent();}
@@ -140,7 +153,7 @@ const Courses=(()=>{
     }
     if(selected){
       query.value=selected.query;
-      subject.value=groups.has(selected.subject)?selected.subject:'';
+      subject.value=subjects.includes(selected.subject)?selected.subject:'';
       state.value=selected.state;
       side.scrollTop=selected.left;
     }

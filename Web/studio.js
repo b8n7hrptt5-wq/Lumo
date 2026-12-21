@@ -2,11 +2,8 @@
 const Studio=(()=>{
  let catalog,busy=false;
  const get=id=>catalog.byId.get(id);
- const {levels,original,label}=Editions;
- const choice=subject=>Editions.requested(st.shelf,subject);
- const depth=s=>choice(s)==='扩展'?'扩展':'基础';
- const embedded=(b,k)=>k==='基础'&&b?.embeddedBasic===true;
- const selected=b=>b?.editionLevel||(embedded(b,choice(b?.subject))?'基础':original);
+ // Existing lecture selections still resolve to their original file IDs and notes.
+ const {levels}=Editions;
  const notify=subjects=>{if(subjects.length)globalThis.afterImport?.([...new Set(subjects)]);};
  function init(items){
    const prior=st.shelf;
@@ -21,10 +18,6 @@ const Studio=(()=>{
        st.route=reader()?route:'start';st.resume=route;
      }
    }
- }
- function level(subject,all=true){
-   const options=all?[original,...levels]:levels;
-   return `<select aria-label="${safe(subject)}${all?'阅读版本':'讲义版本'}" data-level="${safe(subject)}">${options.map(k=>`<option value="${k}" ${(all?choice(subject):depth(subject))===k?'selected':''}>${label(k)}</option>`).join('')}</select>`;
  }
  const ctl=(op,name,disabled=false,kind='link')=>`<button data-do="${op}" class="${kind}" ${disabled?'disabled':''}>${name}</button>`;
  async function changed(){
@@ -52,75 +45,46 @@ const Studio=(()=>{
    await save(true);
  }
  function manage(subject=book?.subject,highlight){
-   const groups=Courses.grouped(books),keys=[...groups.keys()];
+   const groups=Courses.grouped(books);
+   const keys=[...new Set([...groups.keys(),...catalog.roots.map(r=>r.subject)])];
    if(!keys.includes(subject))subject=keys[0];
-   const list=groups.get(subject)||[],hidden=catalog.roots.filter(r=>st.shelf.hidden.includes(r.id));
-   const target=choice(subject),missing=list.filter(b=>selected(b)!==target).length;
+   const list=groups.get(subject)||[];
+   const roots=catalog.roots.filter(r=>r.subject===subject);
+   const hidden=roots.filter(r=>st.shelf.hidden.includes(r.id));
+   const removable=roots.filter(r=>canDelete(r.id));
    function item(b,i){
-     const r=catalog.owner(b),versions=catalog.versions(r),old=catalog.previous(r);
-     const pills=levels.map((k,j)=>{
-       const v=versions[k],n=v&&Editions.changedSections(r,v).length;
-       const status=v?(n===r.sections.length?'编辑':`${n}/${r.sections.length} 节 · 编辑`):embedded(r,k)?'编辑':'未生成';
-       return ctl('edit'+j,label(k)+' · '+status,false,'versionBtn'+(selected(b)===k?' reading':''));
-     }).join('');
-     const previous=old.length?`<details class="versionHistory"><summary>以前的讲义 · ${old.length}</summary>${old.map(v=>{
-       const changed=Editions.changedSections(r,v);
-       const section=changed[0]||v.sections[0];
-       const sample=(section.after||[]).find(s=>!/^###|^原文依据/.test(s))||section.body[0];
-       return `<div>${label(selected(v))} · ${safe(v.title)} · ${changed.length} 节有改动 · ${safe(sample.slice(0,35))} ${ctl('revive-'+v.id,'恢复这版')}</div>`;
-     }).join('')}</details>`:'';
-     return `<li data-unit="${r.id}"><div class="versionLine"><span>${safe(b.title)}<small>${safe(b.volume||b.subject)} · ${b.sections.length} 节${b.questions.length?' · '+b.questions.length+' 题':''}${b===book?' · 当前单元':''}</small></span>
-       ${ctl('up','上移',i===0)}${ctl('down','下移',i===list.length-1)}${ctl('hide','隐藏')}${canDelete(r.id)?ctl('delete','删除',false,'dangerLink'):''}</div>
-       <div class="versions"><small>${selected(b)===target?'阅读中 · '+label(target):label(target)+'未生成，正在读原资料'}${r.embeddedBasic?(r.slot?' · 内置基础版':' · 导入的基础版即原资料'):''}</small>${pills}</div>${previous}</li>`;
+     const r=catalog.owner(b);
+     return `<li data-unit="${r.id}"><span>${safe(b.title)}<small>${b.volume?safe(b.volume)+' · ':''}${b.sections.length} 节${b.questions.length?' · '+b.questions.length+' 题':''}${b===book?' · 当前单元':''}</small></span>
+       <div class="unitTools">${ctl('up','上移',i===0)}${ctl('down','下移',i===list.length-1)}${ctl('edit','编辑')}${ctl('hide','隐藏')}${canDelete(r.id)?ctl('delete','删除',false,'dangerLink'):''}</div></li>`;
    }
    show(`<div id="studio"><h2>课程设置</h2>
      <div class="bar">${act('import','打开资料…','primary')}<button id="choosePDF" class="link">按页打开 PDF</button>${act('planPrefs','科目与考试时间','link')}${act('books','回目录','link')}</div>
-     <small>PDF 和图片保留原页，可用荧光笔标记或收藏。Word、Markdown、PPTX、XLSX 和文本按正文阅读。</small>
-     ${keys.length?`<div class="bar"><label>学科　<select id="studioSubject">${keys.map(s=>`<option value="${safe(s)}" ${s===subject?'selected':''}>${safe(s)}</option>`).join('')}</select></label>
-     <label>阅读版本　${level(subject)}</label></div>
-     <small class="versionInfo">${missing?`有 ${missing} 个单元还没有${label(target)}版，暂读原资料。`:''}基础讲清原文，拔高多讲一层推理。点下方版本可手动编写。切换时保留各自的位置和笔迹。</small>
-     <ol>${list.map(item).join('')}</ol>`:''}
-     ${hidden.length?`<details><summary>已隐藏的单元　${hidden.length}</summary><ol>${hidden.map(b=>`<li data-unit="${b.id}"><span>${safe(b.subject)} · ${safe(b.title)}</span>${ctl('restore','恢复')}${canDelete(b.id)?ctl('delete','删除',false,'dangerLink'):''}</li>`).join('')}</ol></details>`:''}
-     ${catalog.detached.length?`<small>${catalog.detached.length} 份讲义未找到对应原资料，已保留，暂不排课。</small>`:''}
-     <small>移动后按新顺序排课。隐藏会同时停用该单元的所有版本，记录和原件仍保留。</small></div>`);
+     ${keys.length?`<div class="subjectTools"><label>学科　<select id="studioSubject">${keys.map(s=>`<option value="${safe(s)}" ${s===subject?'selected':''}>${safe(s)}</option>`).join('')}</select></label>
+       <small>${roots.length} 个单元${hidden.length?' · 已隐藏 '+hidden.length+' 个':''}</small>
+       ${removable.length?ctl('deleteSubject',removable.length===roots.length?'删除学科':'删除本学科的导入课程',false,'dangerLink'):''}</div>
+     ${list.length?`<ol>${list.map(item).join('')}</ol>`:''}
+     ${hidden.length?`<details><summary>已隐藏的单元　${hidden.length}</summary><ol>${hidden.map(b=>`<li data-unit="${b.id}"><span>${safe(catalog.active(b).title)}</span>${ctl('restore','恢复')}${canDelete(b.id)?ctl('delete','删除',false,'dangerLink'):''}</li>`).join('')}</ol></details>`:''}
+     <small>移动后按新顺序排课。隐藏的单元暂停排课，随时可以恢复。</small>`:'<p class="dim">还没有课程。打开资料后，就可以在这里管理学科和单元。</p>'}
+     ${catalog.detached.length?`<small>${catalog.detached.length} 份讲义未找到对应原资料，已保留，暂不排课。</small>`:''}</div>`);
    panel.classList.add('studioPane');
    const el=$('#studio');
    $('#choosePDF').onclick=()=>choose('pdf').catch(failure);
    if($('#studioSubject'))$('#studioSubject').onchange=e=>manage(e.target.value);
    if(highlight)el.querySelector('[data-unit="'+highlight+'"]')?.scrollIntoView({block:'nearest'});
-   const picker=el.querySelector('[data-level]');
-   if(picker&&keys.length)picker.onchange=async()=>{
-     if(busy){picker.value=choice(subject);return;}
-     if(![original,...levels].includes(picker.value))return;
-     st.shelf.levels={...st.shelf.levels,[subject]:picker.value};
-     try{
-       if(list.some(b=>catalog.active(b)!==b)){
-         busy=true;await changed();
-       }else save(true)?.catch(failure);
-       if(el.isConnected&&panel.open){
-         manage(subject);$('#studio [data-level]')?.focus?.({preventScroll:true});
-       }
-     }catch(e){failure(e);}finally{busy=false;}
-   };
    el.onclick=async e=>{
-     const btn=e.target.closest('[data-do]');if(!btn||busy)return;
-     const op=btn.dataset.do,r=get(btn.closest('li').dataset.unit);
-     if(!r)return;
-     if(/^edit[01]$/.test(op)){
-       const k=levels[Number(op.at(-1))],saved=catalog.versions(r)[k];
-       try{return preview([saved||r],[],r,k);}catch(e){return failure(e);}
-     }
+     const btn=e.target.closest('[data-do]');if(!btn||busy||btn.disabled)return;
+     const op=btn.dataset.do;
+     if(op==='deleteSubject')return removeRoots(removable,true,true).catch(failure);
+     const r=get(btn.closest('li')?.dataset.unit);
+     if(!r||r.subject!==subject)return;
+     if(op==='edit')return preview([catalog.active(r)],[],r);
      if(op==='delete')return remove(r.id,true).catch(failure);
      if(op==='restore')st.shelf.hidden=st.shelf.hidden.filter(id=>id!==r.id);
      else if(op==='hide')st.shelf.hidden.push(r.id);
-     else if(op.startsWith('revive-')){
-       const v=get(op.slice(7));
-       if(!catalog.previous(r).includes(v))return;
-       try{catalog.install(r,v);}catch(e){return failure(e);}
-     }else{
+     else{
        const other=catalog.owner(list[list.indexOf(catalog.active(r))+(op==='up'?-1:1)]);if(!other)return;
-       const roots=catalog.roots,i=roots.indexOf(r),j=roots.indexOf(other);
-       [roots[i],roots[j]]=[roots[j],roots[i]];
+       const all=catalog.roots,i=all.indexOf(r),j=all.indexOf(other);
+       [all[i],all[j]]=[all[j],all[i]];
      }
      busy=true;
      try{await changed();if(el.isConnected&&panel.open)manage(r.subject,r.id);}catch(e){failure(e);}finally{busy=false;}
@@ -130,11 +94,11 @@ const Studio=(()=>{
    const seen=new Set([...catalog.byId.values()].flatMap(x=>[x.id,x.documentID]).filter(Boolean)),items=[],issues=batch.errors.slice(),skipped=[];
    for(const file of batch.items){
      try{
-       if(seen.has(file.id)){(batch.multiCourse?skipped:issues).push(file.name+(items.some(b=>b.id===file.id)?' · 与本批前面的单元重复。':' · 已在课程或旧版本中。'));continue;}
+       if(seen.has(file.id)){(batch.multiCourse?skipped:issues).push(file.name+(items.some(b=>b.id===file.id)?' · 与本批前面的单元重复。':' · 这份资料已导入。'));continue;}
        const b=Core.parse(file);
        Editions.unpack(b);seen.add(b.id);
        // A file being imported must not attach itself to an existing course.
-       for(const key of ['editionOf','editionSlot','editionLevel','previousID','embeddedBasic'])delete b[key];
+       for(const key of ['editionOf','editionSlot','editionLevel','previousID','embeddedBasic','advancedSections','originalSections'])delete b[key];
        b.documentID=file.id;
        items.push(b);
      }catch(e){issues.push(file.name+' · '+e.message);}
@@ -145,12 +109,6 @@ const Studio=(()=>{
    }
    return {items,issues:issues.concat(skipped)};
  }
- const forms={walk:['教材精讲','从一个现象讲到原理，补上每一步推理。'],quick:['考前速查','按判断依据整理，保留容易漏掉的条件。'],compare:['易混点对照','把相似的概念放在一起，讲清差别。'],steps:['推导步骤','从已知条件出发，解释每一步为什么成立。']};
- const choices=(values,key)=>Object.entries(values).map(([v,[name]])=>'<option value="'+v+'" '+(v===key?'selected':'')+'>'+name+'</option>').join('');
- const savedForm=()=>st.styleMemory?.enabled!==false&&Object.hasOwn(forms,st.styleMemory?.form)?st.styleMemory.form:'walk';
- const rememberForm=form=>{
-   if(st.styleMemory?.enabled!==false&&Object.hasOwn(forms,form)){st.styleMemory={...st.styleMemory,form};save();}
- };
  function memory(){StyleMemory.open();}
  function paste(){
    show('<div class="materialIntake"><h2>粘贴学习资料</h2><button class="link" data-recognize="scan">AI 识别图片或扫描 PDF</button><textarea id="localNotes" aria-label="学习资料" placeholder="把笔记或课本里的文字粘贴到这里，无需排版。" rows="10"></textarea><div class="foot">'+act('import','返回')+'<button class="primary" id="readNotes" disabled>下一步</button></div></div>');
@@ -162,21 +120,32 @@ const Studio=(()=>{
    return !!r&&!r.slot&&/^[a-f0-9]{64}$/.test(r.id);
  }
  async function remove(id,settings=false){
-   if(busy||!canDelete(id))return;
-   const root=catalog.owner(get(id));
-   const rows=[...catalog.byId.values()],ids=rows.filter(x=>catalog.owner(x)===root).map(x=>x.id);
+   if(canDelete(id))return removeRoots([catalog.owner(get(id))],settings,false);
+ }
+ async function removeRoots(roots,settings,whole){
+   if(busy||!roots.length)return;
+   const subject=roots[0].subject,selected=new Set(roots),prior=catalog;
+   if(!roots.every(r=>r.subject===subject&&canDelete(r.id)&&catalog.owner(r)===r))return;
+   // Send one verified group to the native trash operation, including hidden
+   // units and old attached lectures. Never match by title or search text.
+   const rows=[...catalog.byId.values()];
+   const ids=rows.filter(x=>selected.has(catalog.owner(x))).map(x=>x.id);
+   const request={ids,title:whole?subject:catalog.active(roots[0]).title};
+   if(whole)Object.assign(request,{subject,units:roots.length,
+     hidden:roots.filter(r=>st.shelf.hidden.includes(r.id)).length});
    busy=true;
    try{
      await save(true);
-     if(!await host('deleteCourse',{ids,title:root.title}))return;
-     const keep=k=>!ids.includes(k);
+     if(prior!==catalog||!await host('deleteCourse',request)||prior!==catalog)return;
+     const removed=new Set(ids),keep=k=>!removed.has(k);
      for(const key of ['order','hidden'])st.shelf[key]=st.shelf[key].filter(keep);
-     delete st.shelf.editions[root.id];
+     for(const r of roots)delete st.shelf.editions[r.id];
+     if(whole&&!catalog.roots.some(r=>r.subject===subject&&keep(r.id)))delete st.shelf.levels[subject];
      catalog=Editions.create(rows.filter(x=>keep(x.id)),st.shelf);
      st.shelf=catalog.shelf;
      await changed();
-     if(settings)manage(root.subject);else Courses.open();
-     toast('已移到废纸篓');
+     if(settings)manage(subject);else Courses.open();
+     toast(whole?subject+' · '+roots.length+' 个单元已移到废纸篓':'已移到废纸篓');
    }finally{busy=false;}
  }
  function progress(text,i,n){
@@ -188,16 +157,11 @@ const Studio=(()=>{
    show('<div class="incomingPack">'+mascot(3).replace('id="gaze"','')+'<h2 id="materialStatus" role="status">正在本机读取资料…</h2><progress id="materialProgress" aria-label="写入进度"></progress><small>保留原文件，资料不会发送给 AI。</small></div>');
  }
  async function writeBooks(items,pack){
-   const ready=items.map(b=>{
-     const pkg=Editions.unpack(b),source=pkg?.root||b,variants=pkg?.variants||[];
-     for(const [k,v] of variants)prepareVersion(source,v,k);
-     return {raw:encodeEdition(source),variants};
-   });
+   const ready=items.map(b=>encodeEdition(b));
    let first;
-   for(const item of ready){
-     const root=await writeRoot(item.raw,null,true,pack);
+   for(const raw of ready){
+     const root=await writeRoot(raw,null,true,pack);
      first??=root;
-     for(const [k,v] of item.variants)await writeVersion(root,v,k,true,pack);
    }
    return first;
  }
@@ -285,29 +249,25 @@ const Studio=(()=>{
      '</summary><small>保留原题来源。缺参考答案或答案出处时仅保留题面供作答，不提供对照答案。</small><ol>'+
      lines.join('')+'</ol></details>';
  }
- function preview(items,issues=[],old,target,staged=[],form=savedForm(),preferences={text:""}){
-   if(old?.editionLevel){target=old.editionLevel;old=catalog.owner(old);}
-   const draft=items.map(b=>target?clean(b,target):JSON.parse(JSON.stringify(b)));
+ function preview(items,issues=[],old){
+   const draft=JSON.parse(JSON.stringify(items));
+   const prior=old&&catalog.active(old);
    if(!old)for(const b of draft)b.documentID??=b.id;
-   const before=old&&target?catalog.versions(old)[target]:undefined;
-   const chosen=new Map();
-   const generation=b=>target||staged[draft.indexOf(b)]?.level||chosen.get(b)||depth(b.subject);
-   const importedPair=draft.some(b=>b.advancedSections),layer=new Map();
    const warnings=draft.flatMap(b=>[...b.sections,...(b.advancedSections||[]),...(b.originalSections||[])].flatMap(s=>s.body.filter(t=>t.includes('【需对照原件】')).map(t=>b.title+' · '+s.title+' · '+t)));
    const problems=issues.concat(warnings);
    const multi=!old&&draft.length>1;
    const counts=new Map();
    for(const b of draft)counts.set(b.subject,(counts.get(b.subject)||0)+1);
    const hasPages=draft.some(b=>b.sections.some(s=>s.originalPage));
-   show(`<div id="edition"><h2>${target?'编辑'+label(target)+'版':old?'修订单元':'打开资料'}</h2>
+   show(`<div id="edition"><h2>${old?'编辑单元':'打开资料'}</h2>
     ${multi?`<div class="bar"><strong>${counts.size} 科 · ${draft.length} 个单元</strong>${ctl('accept','全部导入',false,'primary')}</div>
      <p class="draftHint">${[...counts].map(([k,n])=>safe(k)+' '+n+' 单元').join('　')}</p>`:''}
     ${problems.length?`<details class="issues" ${!items.length?'open':''}><summary>${issues.length} 份未导入，${warnings.length} 处需对照原件</summary>${problems.map(s=>'<p>'+safe(s)+'</p>').join('')}</details>`:''}
     ${items.length?`<div class="bar"><label>目录　<select id="draftUnit">${draft.map((b,i)=>`<option value="${i}">${i+1}　${safe(b.subject)} · ${safe(b.title)}</option>`).join('')}</select></label>${!old&&items.length>1?ctl('omit','移出本批'):''}</div>
      <div id="manuscript"></div>
 
-     <p class="bad" role="alert"></p><small>${importedPair?'双版课程在本机检查和保存，原题共用。导入后可在课程设置切换版本。':target?'单独保存'+label(target)+'版。原资料和另一版保持不变，旧版记录可在课程设置中恢复。':old?'修订另存，原版及其进度仍可恢复。':'只导入你确认的内容和原带题目。加入讲解后另存为独立版本，保留加入前的原资料。'}</small>
-     <div class="foot">${ctl('cancel','取消')}${ctl('accept',target?'保存'+label(target)+'版':old?'另存新版':'导入 '+items.length+' 个单元','', 'primary')}</div>`:act('import','重新选择','primary')}</div>`);
+     <p class="bad" role="alert"></p><small>${old?'保存后按修改后的内容学习，原讲义和原有记录保留在已隐藏的单元中。':'只导入你确认的内容和原带题目。'}</small>
+     <div class="foot">${ctl('cancel','取消')}${ctl('accept',old?'保存修改':'导入 '+items.length+' 个单元','', 'primary')}</div>`:act('import','重新选择','primary')}</div>`);
    panel.classList.add('studioPane');
    if(!items.length)return;
    let index=0;
@@ -315,33 +275,17 @@ const Studio=(()=>{
    const unit=$('#draftUnit');
    function fill(){
      const b=draft[index],el=$('#manuscript');
-     const key=layer.get(b)||'sections',rows=b[key];
-     const packageSelector=`<label>对照版本　<select id="sourceEdition">
-       <option value="sections">基础</option><option value="advancedSections">拔高</option>
-       ${b.originalSections?'<option value="originalSections">原资料</option>':''}</select></label>`;
+     const rows=b.sections;
      el.innerHTML=`<div class="meta">
-      <label>科目<input data-key="subject" ${target||staged[index]?'readonly':''} maxlength="50" value="${safe(b.subject)}"></label>
+      <label>科目<input data-key="subject" ${old?'readonly':''} maxlength="50" value="${safe(b.subject)}"></label>
       <label>学册<input data-key="volume" maxlength="80" placeholder="选填" value="${safe(b.volume||'')}"></label>
       <label>单元名称<input data-key="title" maxlength="150" value="${safe(b.title)}"></label></div>
-      <div class="bar">${b.advancedSections?packageSelector:`<label class="level">讲义版本　${target||staged[index]?label(generation(b)):level(b.subject,false)}</label>`}<small>${b.sections.length} 节　${b.questions.length} 道原题</small></div>
+      <div class="bar"><small>${b.sections.length} 节　${b.questions.length} 道原题</small></div>
       <small>${safe(b.source)}</small>
       ${writtenSources(b)}
-      ${b.advancedSections&&!b.originalSections?'<p class="draftHint">没有单列原资料，将保留导入的基础版作为原资料。</p>':''}
       <section class="manuscriptPages">${rows.map((s,i)=>`<details ${!i?'open':''}><summary>${safe(s.title)}</summary><div data-section="${i}"></div></details>`).join('')}</section>`;
-     if(b.advancedSections){
-       const picker=$('#sourceEdition');picker.value=key;
-       picker.onchange=()=>{if(['sections','advancedSections','originalSections'].includes(picker.value)&&b[picker.value]){
-         layer.set(b,picker.value);fill();
-       }};
-     }
-     const select=el.querySelector('[data-level]');
-     if(select&&!target&&!staged[index]){
-       select.value=generation(b);
-       select.onchange=()=>chosen.set(b,select.value);
-     }
      for(const input of el.querySelectorAll('[data-key]')){
        input.oninput=()=>{b[input.dataset.key]=input.value.trim();unit.options[index].textContent=(index+1)+'　'+b.title;};
-       if(input.dataset.key==='subject')input.onchange=()=>{if(select&&!chosen.has(b))select.value=depth(b.subject);};
      }
      function expand(d){
        const area=d.querySelector('[data-section]');if(!area||area.childElementCount||!d.open)return;
@@ -388,7 +332,7 @@ const Studio=(()=>{
      const op=e.target.closest('[data-do]')?.dataset.do;
      if(!op||busy)return;
      if(op==='omit'){
-       preview(draft.filter((_,i)=>i!==index),issues,null,null,draft.map((_,i)=>staged[i]).filter((_,i)=>i!==index),form,preferences);return;
+       preview(draft.filter((_,i)=>i!==index),issues);return;
      }
      if(op==='cancel'){if(old)manage(old.subject);else panel.close();return;}
      if(op!=='accept')return;
@@ -396,39 +340,24 @@ const Studio=(()=>{
      const disabled=Array.from(root.querySelectorAll('button:not([disabled]),textarea,input,select'));
      root.inert=true;disabled.forEach(el=>el.disabled=true);
      try{
-       if(target){
-         if(!catalog.roots.includes(old)||catalog.versions(old)[target]!==before)throw Error('课程已变化，请重新打开编辑器。');
-         if(!before||JSON.stringify(clean(before,target))!==JSON.stringify(draft[0])){
-           await writeVersion(old,draft[0],target);
-         }
-         if(root.isConnected&&panel.open){
-           manage(old.subject,old.id);
-           toast('已保存'+label(target)+'版'+(choice(old.subject)!==target?' · 可在阅读版本中切换':''));
-         }
-         return;
+       if(old){
+         if(!catalog.roots.includes(old)||catalog.active(old)!==prior)throw Error('课程已变化，请重新打开编辑器。');
+         if(JSON.stringify(prior)===JSON.stringify(draft[0]))return manage(old.subject);
+         for(const key of ['editionOf','editionSlot','editionLevel','embeddedBasic','slot'])delete draft[0][key];
        }
-       if(old&&JSON.stringify(old)===JSON.stringify(draft[0]))return manage(old.subject);
-       const raw=draft.map((b,i)=>{
-         const pkg=Editions.unpack(b);
-         const source=pkg?.root||staged[i]?.book||b;
-         const variants=pkg?.variants||(staged[i]?[[staged[i].level,b]]:[]);
-         const encoded=encodeEdition(source,old);
-         for(const [k,v] of variants)prepareVersion(source,v,k);
-         return {encoded,variants};
-       });
+       const raw=draft.map(b=>encodeEdition(b,old));
        let first;
        const submits=root.querySelectorAll('[data-do=accept]');
        for(let i=0;i<draft.length;i++){
          if(multi)for(const button of submits)button.textContent='正在导入 '+(i+1)+' / '+draft.length;
          try{
-           const source=await writeRoot(raw[i].encoded,old,multi);first??=source;
-           for(const [k,v] of raw[i].variants)await writeVersion(source,v,k,multi);
+           const source=await writeRoot(raw[i],old,multi);first??=source;
          }catch(e){if(multi)await changed();throw Error('已处理 '+i+' 个单元。《'+draft[i].title+'》保存未完成。'+String(e.message||e));}
        }
        if(multi)await changed();
        if(root.isConnected&&panel.open){
          panel.close();switchTo(catalog.active(first).id,'book');
-         toast(old?'新版已保存，可在课程设置恢复旧版':'已加入课程 · 可在课程设置切换版本');
+         toast(old?'修改已保存':'已加入课程');
          if(!old)notify(draft.map(b=>b.subject));
        }
       }catch(e){
@@ -449,23 +378,6 @@ const Studio=(()=>{
    Core.parse({raw,ext:'json',id:b.id});
    return raw;
  }
- function clean(b,level){
-   const result=Drafts.strip?Drafts.strip(b,level):JSON.parse(JSON.stringify(b));
-   for(const s of result.sections)if(s.after?.length===0)delete s.after;
-   return result;
- }
- function prepareVersion(root,b,level,other){
-   if(!levels.includes(level))throw Error('讲义版本无效。');
-   const versions=catalog.versions(root),previous=versions[level]||root;
-   const copy=clean(b,level);
-   delete copy.embeddedBasic;
-   copy.editionOf=root.id;copy.editionLevel=level;
-   copy.documentID=root.documentID||root.id;
-   if(root.slot)copy.editionSlot=root.slot;else delete copy.editionSlot;
-   const raw=encodeEdition(copy,previous);
-   Editions.check(root,copy,other||versions[levels.find(k=>k!==level)]);
-   return {raw,copy};
- }
  async function writeRoot(raw,old,deferUpdate=false,pack){
    const id=await host('saveEdition',pack?{raw,pack}:{raw});
    const source=catalog.addRoot(Core.parse({raw,ext:'json',id}),old);
@@ -473,14 +385,6 @@ const Studio=(()=>{
    if(old&&old.id!==id)st.shelf.hidden.push(old.id);
    if(!deferUpdate)await changed();
    return source;
- }
- async function writeVersion(root,b,level,deferUpdate=false,pack){
-   const {raw}=prepareVersion(root,b,level);
-   const id=await host('saveEdition',pack?{raw,pack}:{raw});
-   const stored=catalog.install(root,Core.parse({raw,ext:'json',id}));
-   if(!deferUpdate)await changed();
-   Drafts.didSave?.(stored);
-   return stored;
  }
  async function receiveChapter(b,stars){
    const same=books.filter(x=>x.subject===b.subject&&x.title===b.title&&(x.volume||'')===(b.volume||''));

@@ -9,8 +9,8 @@ globalThis.CheckIn=(()=>{
    const date=day(),record=st.days[date]??={id:st.current,submits:0};
    const short=standalone||!!(record.opened||record.seconds||record.submits||record.reviewed);
    const route=st.route==='start'?(record.checkInUnit===book?.id?record.checkInReturn:null):st.route;
-   const first=book&&books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed);
-   const back=short&&book&&(!first||first===book)&&['book','quiz'].includes(route)?Core.resumePath(book,st.units[book.id])[1]:null;
+   const first=book&&books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed&&(!st.studyPauses||Planner.schedulable(b,st,date)));
+   const back=short&&book&&(!st.studyPauses||book.sections.every(s=>Planner.allowed(st,book,s,date)))&&(!first||first===book)&&['book','quiz'].includes(route)?Core.resumePath(book,st.units[book.id])[1]:null;
    record.opened=true;record.checkInReturn=back;record.checkInUnit=book?.id;
    if(back)st.resume=back;
    st.route='start';
@@ -50,7 +50,7 @@ globalThis.CheckIn=(()=>{
      }
      if(!seen.size&&rec.id===b.id&&rec.seconds>0)seen.add(data.positions?.book?.section);
      for(const s of b.sections){
-       if(data.completed!==date&&!seen.has(s.id))continue;
+       if(data.completed!==date&&!seen.has(s.id)||st.studyPauses&&!Planner.allowed(st,b,s,day()))continue;
        rows.push({bookId:b.id,id:s.id,subject:b.subject,title:s.title,unit:b.title,...excerpt(s)});
      }
    }
@@ -156,14 +156,20 @@ globalThis.CheckIn=(()=>{
    announce(result.line,question);return true;
  }
  function startCourse(){
+     if(globalThis.StudyDesk?.startBlock?.())return {handled:true};
      if(!active())return {line:'首页已切换，请重新选择课程。'};
      const s=session;
      s.offer=null;s.invited=false;
      if(pending())makePlan(true,true);
      const {next,extra}=Today.currentAgenda();
-     if(s.back){back();return {handled:true};}
+     if(s.back&&(!st.studyPauses||book&&book.sections.every(x=>Planner.allowed(st,book,x,day())))){back();return {handled:true};}
      if(next||extra)Today.dispatch(next?'begin':'extra');
-     else if(book)resumeLesson(books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed)||book);
+     else if(book){
+       const available=books.filter(b=>(!st.studyPauses||Planner.schedulable(b,st,day()))&&!st.units[b.id]?.completed);
+       const choice=available.find(b=>b.subject===book.subject)||available[0];
+       if(!choice&&st.studyPauses&&!Planner.schedulable(book,st,day()))return {line:'暂时没有可接着学的课。可以在课程目录恢复排课。'};
+       resumeLesson(choice||book);
+     }
      else return {line:'这里还没有课程。要打开资料库吗？',offer:'library'};
      return {handled:true};
  }
@@ -180,7 +186,7 @@ globalThis.CheckIn=(()=>{
  function command(text){
    if(!active())return false;
    const s=session;
-   if(globalThis.StudyDesk?.awaiting?.()){
+   if(globalThis.StudyDesk?.awaiting?.()||globalThis.StudyDesk&&StudySchedule.pauseIntent(text)){
      const action=StudyDesk.command(text,true);
      if(action){action.then(line=>{if(session===s&&line)respond({line},text)}).catch(failure);return true}
    }
@@ -195,7 +201,7 @@ globalThis.CheckIn=(()=>{
      if(yes||offer?.bookId||offer?.topic){respond(LumoAssistant.confirm(offer));return true;}
    }
    if(start||/^(?:学习|学吧|开学|我要学习|去学习|开始吧|走起|咱们开始|来吧开始)$/.test(t)||(s.invited&&yes)){
-     startCourse();
+     const result=startCourse();if(result?.line)respond(result);
      return true;
    }
    if(/^(?:好|好的|帮我|那就|现在|可以)*(?:开始排课|排课|生成(?:今天的|今日)?课表|安排今天的课|聊完了|就这些)$/.test(t)&&pending()){
@@ -210,7 +216,7 @@ globalThis.CheckIn=(()=>{
    s.spoken=true;s.offer=null;s.invited=false;
    const local=globalThis.StudyDesk?.command(text,true);
    if(local){local.then(line=>{if(session===s)respond({line},text)}).catch(failure);return true}
-   const result=globalThis.LumoAssistant?.run(text);
+   const result=globalThis.LumoAssistant?.direct?.(text)||globalThis.LumoAssistant?.run(text);
    if(result?.handled)return true;
    if(result?.line)Tutor.rememberTurn?.(text,result.line);
    return respond(result,text);
@@ -229,6 +235,7 @@ globalThis.CheckIn=(()=>{
    const s=session;
    if(!s||!active()||!book||globalThis.StudyDesk?.paperContext?.()||globalThis.StudyDesk?.awaiting?.())return;
    const now=performance.now(),delta=now-s.last;s.last=now;
+   if(document.querySelector?.('.paperSession[open]'))return;
    if(!document.hidden&&!s.away&&!panel.open&&!Exam.visible()&&delta>=0&&delta<5000)s.elapsed+=delta;
    if(document.hidden||s.away||panel.open||Exam.visible())return;
    const field=$('#morning input');
@@ -309,12 +316,14 @@ globalThis.CheckIn=(()=>{
  function update({next,extra,waiting,err,p}){
    if(!active()||!$('#arrivalTime'))return;
    const paperToday=$('#paperToday');
+   const block=globalThis.StudyDesk?.blockStatus?.();
    const studying=globalThis.StudyDesk?.paperContext?.();
    if(paperToday&&globalThis.PaperSession){
-     paperToday.innerHTML=studying?'':PaperSession.reminder(st.paperStudy,Planner.settings(st).core,st.studyLimits,st.fixedStudy,Math.floor((st.days?.[day()]?.seconds||0)/60));
+     paperToday.innerHTML=studying&&!block?.due?'':PaperSession.reminder(st.paperStudy,Planner.settings(st).core,st.studyLimits,st.fixedStudy,Math.floor((st.days?.[day()]?.seconds||0)/60),st.studyPauses);
      paperToday.onclick=e=>{if(e.target.dataset.paper)StudyDesk.paperOpen(e.target.dataset.paper)};
    }
-   $('#dayStart').hidden=!!studying||!book;
+   $('#dayStart').hidden=!!studying||!book||!!block?.priority;
+   if(block?.priority){$('#statusPlan').textContent='';$('.checkIn .dayLinks').innerHTML=control('today','今日安排','link');return}
    if(!book||studying){$('#statusPlan').textContent='';return}
    const s=session,ended=st.earlyEnd===day(),task=ended?null:next||extra;
    s.state={next,extra,waiting,err,p};
@@ -328,11 +337,12 @@ globalThis.CheckIn=(()=>{
      $('.checkIn .dayLinks').innerHTML=(task?control(next?'begin':'extra','直接开始','link'):'')+control('import','打开资料','link');
      return;
    }
-   const resume=s.back&&!ended;
+   const resume=s.back&&!ended&&(!st.studyPauses||book.sections.every(x=>Planner.allowed(st,book,x,day())));
    $('#statusPlan').textContent=waiting?'正在安排今天的学习…':err?err:
      resume?'接着学 · '+book.title:task?(s.short?'下一步':'计划已排好')+' · '+task.subject+' · '+task.title:
      ended?'今天的学习已结束':'今天没有待学的任务';
-   if(risk)$('#statusPlan').textContent=risk;
+   if(st.deferredStudy?.from===day()&&st.studyLimits?.[day()]===0)$('#statusPlan').textContent='今天未完成的任务已顺延，仍可自由阅读';
+   else if(risk)$('#statusPlan').textContent=risk;
    const key=resume?'resumeFocus':task?(next?'begin':'extra'):'resumeHere';
    const label=resume?(s.back==='quiz'?'继续练习':'继续学习'):task?(waiting?'先按本机计划开始':'开始学习'):'继续阅读';
    const start=$('#dayStart');
@@ -359,6 +369,7 @@ globalThis.CheckIn=(()=>{
  }
  function back(){
    if(!active()||!session.back)return;
+   if(st.studyPauses&&!Planner.schedulable(book,st,day())){session.back=null;startCourse();return}
    close();Today.cancelPending();Today.resume();resumeLesson(book);
  }
  function away(value){if(session){session.away=value;session.last=performance.now();}}

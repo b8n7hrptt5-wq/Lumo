@@ -77,6 +77,11 @@ const ClassReport=(()=>{
        }
      }
    }
+   if(state.paperStudy?.chain){
+     const engine=typeof BookBlocks==='undefined'?require('./book-blocks.js'):BookBlocks;
+     for(const {day,seconds,parts} of engine.studyDays(state.paperStudy))if(day<=today)
+       rows.push({date:day,topic:'英语 · 实体书',fact:'完成 '+parts+' 段，实际计时 '+seconds+' 秒。',rank:4});
+   }
    return rows.sort((a,b)=>b.date.localeCompare(a.date)||a.rank-b.rank);
  }
  function select(rows,period,from){

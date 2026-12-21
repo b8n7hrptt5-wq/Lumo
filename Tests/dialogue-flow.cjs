@@ -7,16 +7,16 @@ const turn=(q,draft=null,tool=null,history=[])=>route(q,subjects,today,draft,too
 const tool=(subject='',date='',kind='paper')=>({name:'goalDate',subject,date,kind});
 
 test('语音转写夹杂错字，跨年截止日不写到考试字段',()=>{
-  const q='给我新曾一门实体书课程，叫素描，1月18日之前学完，加个倒计时';
+  const q='帮我心中一个课程倒计时，它是用实体书学的，要在1月20号之前学完他叫英语';
   assert.equal(turn(q).delegate,true);
-  const a=turn(q,null,tool('素描','2026-01-18','learn'));
-  assert.deepEqual([a.subject,a.key,a.value,a.source],['素描','learn','2027-01-18','paper']);
-  const b=turn('实体书叫素描，目标是1月18号学完',a.draft);
-  const c=turn('就把它加入倒计时，别的先不用问了',b.draft);
+  const a=turn(q,null,tool('英语','2026-01-20','learn'));
+  assert.deepEqual([a.subject,a.key,a.value,a.source],['英语','learn','2027-01-20','paper']);
+  const b=turn('新的科目叫做英语需要在1月20号之前学完是实体书',a.draft);
+  const c=turn('不用问我你家把他加入倒计时就行',b.draft);
   assert.deepEqual(a,b);assert.deepEqual(b,c);
-  assert.ok(restatement('就把它加入倒计时，别的先不用问了',subjects,today,a.draft));
+  assert.ok(restatement('不用问我你家把他加入倒计时就行',subjects,today,a.draft));
   assert.equal(restatement('改到2月8日',subjects,today,a.draft),'');
-  assert.equal(decision('帮我添加吧，确认了'),'yes');
+  assert.equal(decision('帮我加入吧确认了'),'yes');
 });
 test('日期和科目可分两次给，改动保留学习方式',()=>{
   const a=turn('帮我给一门叫日语的实体书课加个学完目标，日期我再告诉你',null,{name:'fallback'});
@@ -51,7 +51,7 @@ test('确认只接收当前操作的明确同意，改口与否定不会放行',
   for(const q of ['别帮我打开图谱','我不想修改考试时间','怎么设置考试时间','假如明天考试呢'])assert.ok(informational(q),q);
 });
 test('应用入口、刚列出的小节、提问、真实动作回执',()=>{
-  for(const q of ['学习吧','开始学习吧','好，现在打开课件学','接着看讲义'])assert.ok(start(q),q);
+  for(const q of ['学习吧','开始学习吧','嗯学习打开课件学','接着看讲义'])assert.ok(start(q),q);
   for(const q of ['不学习','我学完了','打开课件是什么意思','假如现在上课','学习吗'])assert.ok(!start(q),q);
   for(const name of ['设置','知识图谱','日历','讲义目录','备考倒计时','生成试卷','复习与错题','每周报告'])assert.deepEqual(direct('请帮我打开'+name,[name]),{page:name});
   assert.deepEqual(direct('那就打开第二个',[]),{index:2});

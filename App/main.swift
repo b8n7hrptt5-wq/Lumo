@@ -485,15 +485,24 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
             case "deleteCourse":
                 guard let ids=request["ids"] as? [String],let title=request["title"] as? String,!ids.isEmpty else{throw LibraryError.format}
                 let alert=NSAlert(),session=vaultSession
-                alert.messageText="删除《"+String(title.prefix(100))+"》？"
-                alert.informativeText="此单元和关联版本将从当前课程库移到废纸篓。原始资料、独立试卷和历史学习记录会保留。"
+                let note="原始资料、独立试卷、实体书计划和学习记录会保留。"
+                if let subject=request["subject"] as? String {
+                    guard subject==title,!subject.isEmpty,let count=request["units"] as? Int,(1...ids.count).contains(count),
+                          let hidden=request["hidden"] as? Int,(0...count).contains(hidden) else{throw LibraryError.format}
+                    let extra=hidden>0 ? "（含 \(hidden) 个已隐藏单元）":""
+                    alert.messageText="删除「"+String(subject.prefix(100))+"」的全部导入课程？"
+                    alert.informativeText="当前课程库的 \(count) 个单元\(extra)及相关讲义将一起移到废纸篓。\n\n"+note
+                }else{
+                    alert.messageText="删除《"+String(title.prefix(100))+"》？"
+                    alert.informativeText="此单元和关联讲义将移到废纸篓。"+note
+                }
                 alert.addButton(withTitle:"取消")
                 alert.addButton(withTitle:"删除").hasDestructiveAction=true
                 alert.beginSheetModal(for:window){[weak self] response in
                     guard response == .alertSecondButtonReturn else{reply(false,nil);return}
                     do{
-                        guard let self,session==self.vaultSession else{throw LibraryError.changed}
-                        try self.library.removeImported(ids);reply(true,nil)
+                        guard let self,session==self.vaultSession,self.incoming==nil else{throw LibraryError.changed}
+                        try self.library.removeImported(ids,subject:request["subject"] as? String);reply(true,nil)
                     }catch{reply(nil,error.localizedDescription)}
                 };return
             case "skillCopy":
@@ -767,6 +776,21 @@ final class Luma: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
                         guard let item=try await PagePicker.choose(in:window) else{reply(false,nil);return}
                         reply(["items":[item],"loose":true,"errors":[String]()],nil)
                     }catch{reply(nil,error.localizedDescription)}
+                }
+                return
+            case "linkPaperBlocks":
+                guard !choosing else{throw LibraryError.changed}
+                choosing=true
+                let panel=NSOpenPanel(),session=vaultSession
+                panel.allowedContentTypes=[.json]
+                panel.message="选择纸书任务数据，按任务编号关联已有计划。"
+                panel.beginSheetModal(for:window){[weak self] result in
+                    self?.choosing=false
+                    guard result == .OK,let url=panel.url else{reply(false,nil);return}
+                    guard self?.vaultSession==session,
+                          let size=try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize,size<=1_048_576,
+                          let body=try? String(contentsOf:url,encoding:.utf8) else{reply(nil,"课表无法读取。");return}
+                    reply(body,nil)
                 }
                 return
             case "bindModels":

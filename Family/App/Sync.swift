@@ -71,7 +71,7 @@ struct Drill:Codable,Identifiable,Hashable {
     let key:Int
     let reason,detail,source:String
 }
-struct Assignment:Codable {
+struct Assignment:Codable,Equatable {
     let topic,kind:String
     let minutes:Int
     let done,optional:Bool
@@ -79,10 +79,13 @@ struct Assignment:Codable {
 struct Student:Codable {
     let date:String,topics:[Topic],drills:[Drill]
     var tasks:[Assignment]
+    var deferredToday:Bool?
+    var studyPauses:[String:String]?
     struct Exam:Codable {let subject,date:String;var clock:String?,learn:String?,review:String?}
     var exams:[Exam]?
     var resume:String?
     var manualOrder:Bool?
+    var bookBlocks:String?
     let streak:Int,unlocked:[String]
     func topic(_ id:String?)->Topic?{topics.first{$0.id==id}}
 }
@@ -96,6 +99,7 @@ struct Snapshot:Codable {
         guard s.revision>=minimum,s.revision>0,s.revision<4_000_000_000_000 else{throw SyncIssue.stale}
         let report=try Report.decode(JSONEncoder().encode(s.payload.report))
         if let a=s.payload.student {
+            guard (a.bookBlocks?.utf8.count ?? 0)<=4_194_304 else{throw SyncIssue.invalid}
             let ids=Set(a.topics.map(\.id))
             guard a.date==report.days.last?.date, ids.count==a.topics.count,a.streak>=0,a.unlocked.count<=20,
                   a.topics.allSatisfy({ !$0.body.isEmpty && !$0.title.isEmpty && !$0.id.isEmpty && $0.id.count<256 }),
@@ -187,7 +191,7 @@ actor Drive {
     struct Result{let link:Connection;let book:Snapshot?;let written:Double}
     private var stamp:Date?
     private var previous=""
-    func update(folder:URL?=nil,role:ReaderRole,link:Connection?,current:Snapshot?,progress:StudyProgress?,force:Bool)throws->Result{
+    func update(folder:URL?=nil,role:ReaderRole,link:Connection?,current:Snapshot?,progress:StudyProgress?,force:Bool,blocks:String?=nil)throws->Result{
         var stale=false
         let url:URL
         if let folder{url=folder}
@@ -239,6 +243,21 @@ actor Drive {
             }
             if let e=io{throw e};if let e=failure{throw e}
             written=progress.edited
+        }
+        if let blocks,role == .student,link?.token==data.token,current?.revision==data.revision,
+           data.payload.student?.bookBlocks != nil,blocks.utf8.count<=4_194_304 {
+            let out=url.appendingPathComponent("Reading.json")
+            let packet=try JSONEncoder().encode(["token":data.token,"blocks":blocks])
+            NSFileCoordinator().coordinate(writingItemAt:out,options:.forReplacing,error:&io){dest in
+                do{
+                    if manager.fileExists(atPath:dest.path) {
+                        let flags=try dest.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.ubiquitousItemHasUnresolvedConflictsKey])
+                        guard flags.isRegularFile==true,flags.isSymbolicLink != true,flags.ubiquitousItemHasUnresolvedConflicts != true else{throw SyncIssue.conflict}
+                    }
+                    try packet.write(to:dest,options:.atomic)
+                }catch{failure=error}
+            }
+            if let e=io{throw e};if let e=failure{throw e}
         }
         return Result(link:Connection(bookmark:bookmark,token:data.token,role:role),book:data.revision==current?.revision ? nil:data,written:written)
     }

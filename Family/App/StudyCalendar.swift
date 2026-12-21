@@ -14,10 +14,41 @@ extension Family {
         }
         return result
     }
-    var localReplan:Bool {book.replanDay==Self.dayKey.string(from:.now)}
+    // A pause is a scheduling constraint. Reading and answer records never change here.
+    var pauseRules:[String:String] {book.studyPauses ?? student?.studyPauses ?? [:]}
+    func readyDay(_ topic:Topic)->String {
+        let rules=pauseRules
+        return max(rules["subject:"+topic.subject] ?? "",rules["lesson:"+topic.id] ?? "")
+    }
+    func isPaused(_ t:Topic,on day:String?=nil)->Bool{
+        readyDay(t) > (day ?? Self.dayKey.string(from:.now))
+    }
+    var deferredToday:Bool {
+        let key=Self.dayKey.string(from:.now)
+        return (book.deferredStudy?.from==key && book.studyLimits?[key]==0) ||
+            (!localReplan && student?.isToday==true && student?.deferredToday==true)
+    }
+    var localReplan:Bool {
+        let key=Self.dayKey.string(from:.now)
+        if student?.isToday==true && student?.deferredToday==true && book.replanDay != key{return false}
+        return book.replanDay==key || book.deferredStudy?.target==key || pauseRules.values.contains{$0>key}
+    }
+    func carriedPractice(_ key:String)->[Assignment] {
+        guard let move=book.deferredStudy,move.target==key else{return []}
+        return move.tasks.filter{ task in
+            task.kind != "learn" && student?.topic(task.topic).map{!isPaused($0,on:key)}==true
+        }
+    }
     var retainedTasks:[Assignment] {
-        guard localReplan,let student,student.isToday else{return []}
-        return student.tasks.filter{$0.kind != "learn" || $0.done}
+        guard localReplan else{return []}
+        let today=Self.dayKey.string(from:.now)
+        let rows=student?.isToday==true ? student?.tasks ?? [] : []
+        if deferredToday{return rows.filter(\.done)}
+        var result=rows.filter{row in
+            row.done || (row.kind != "learn" && student?.topic(row.topic).map{!isPaused($0,on:today)}==true)
+        }
+        for row in carriedPractice(today) where !result.contains(where:{$0.topic==row.topic && $0.kind==row.kind}){result.append(row)}
+        return result
     }
     // Mac assigns whole chapters. The phone can finish individual sections while
     // that plan is still current. Never use its old opening page as completion.
@@ -26,13 +57,14 @@ extension Family {
         let byID=Dictionary(uniqueKeysWithValues:snapshot.topics.map{($0.id,$0)})
         func unit(_ id:String)->String{String(id.prefix(while:{$0 != "/"}))}
         var order=[String:[String]](),pending=[String:Topic]()
-        for t in snapshot.topics where !isFinished(t){
+        for t in snapshot.topics where !isFinished(t) && !isPaused(t){
             let key=unit(t.id)
             if pending[key]==nil{pending[key]=t;order[t.subject,default:[]].append(key)}
         }
         var indices=[String:Int]()
         plan.tasks=snapshot.tasks.compactMap{task in
             guard !task.done,let t=byID[task.topic] else{return task}
+            if isPaused(t){return nil}
             let key=unit(t.id)
             if task.kind=="focus",snapshot.manualOrder != true,pending[key] != nil,order[t.subject]?.first != key{return nil}
             guard task.kind=="learn" else{return task}
@@ -48,7 +80,7 @@ extension Family {
         return plan
     }
     var calendarSnapshot:Student? {
-        guard !localReplan,let student,student.isToday,!student.tasks.isEmpty else{return nil}
+        guard !localReplan,let student,student.isToday,student.deferredToday==true || !student.tasks.isEmpty else{return nil}
         return resumedPlan(student)
     }
     var todayTopics:[Topic] {
@@ -56,8 +88,10 @@ extension Family {
         return (phonePlan(datesBySubject,paper:paperAgenda())[day] ?? []).filter{book.completed[$0.id]==nil && $0.macDone != true}
     }
     var todaySummary:String {
+        if deferredToday{return "今天未完成的任务已顺延到明天。现在也可以直接打开讲义。"}
         let paper=(paperAgenda()[Self.dayKey.string(from:.now)] ?? []).filter{$0.past != true}.map(\.name)
-        let list=paper+todayTopics.map{$0.subject+" · "+$0.title}
+        let reviews=retainedTasks.filter{!$0.done && $0.kind != "learn"}.compactMap{student?.topic($0.topic)?.title}
+        let list=paper+reviews+todayTopics.map{$0.subject+" · "+$0.title}
         return list.isEmpty ? "今天没有待学的新课。":"今天先学"+list.prefix(3).joined(separator:"、")+"。"
     }
     func phonePlan(_ dates:[String:RecallBook.Dates],paper:[String:[Family.PaperItem]])->[Date:[Topic]]{
@@ -70,27 +104,37 @@ extension Family {
         let fixed=Set((snapshot?.tasks ?? retainedTasks).filter{$0.kind=="learn"}.map{$0.topic.prefix(while:{$0 != "/"})})
         if snapshot != nil {offsetDays=1}
         else{minutes=retainedTasks.filter{!$0.done}.reduce(0){$0+$1.minutes}}
-        let queue=f.topics.enumerated().filter{!completed($0.element) && !fixed.contains($0.element.id.prefix(while:{$0 != "/"}))}.sorted{a,b in
+        let moveOrder=(book.deferredStudy?.target ?? "") >= Self.dayKey.string(from:today) ? book.deferredStudy?.tasks.filter{$0.kind=="learn"}.map(\.topic) ?? [] : []
+        let queue=f.topics.enumerated().filter{readyDay($0.element) != "manual" && !completed($0.element) && !fixed.contains($0.element.id.prefix(while:{$0 != "/"}))}.sorted{a,b in
             func end(_ t:Topic)->Date{
                 let x=dates[t.subject]
                 return x?.learn ?? x?.review ?? x?.exam ?? .distantFuture
             }
+            let ia=moveOrder.firstIndex(of:a.element.id) ?? Int.max
+            let ib=moveOrder.firstIndex(of:b.element.id) ?? Int.max
+            if ia != ib{return ia<ib}
             let x=end(a.element),y=end(b.element)
             return x==y ? a.offset<b.offset:x<y
         }
-        for item in queue{
-            let t=item.element
-            var left=duration(t)
-            while left>0 && offsetDays<730 {
-                let d=move(today,offsetDays)
-                let reserved=(f.book.fixedStudy ?? []).filter{cal.isDate($0.start,inSameDayAs:d)}.reduce(0){$0+$1.minutes}
-                let cap=(f.book.studyLimits?[Family.dayKey.string(from:d)] ?? budget)-reserved-(paper[Family.dayKey.string(from:d)] ?? []).reduce(0){$0+$1.minutes}
-                if cap<=minutes{offsetDays+=1;minutes=0;continue}
-                let allowed=min(left,cap-minutes)
-                if let exam=dates[t.subject]?.exam,d>=cal.startOfDay(for:exam){break}
+        // Among eligible topics keep deadline and catalogue order. A future
+        // release must not consume today's time or block another subject.
+        var waiting=queue.map{($0.element,readyDay($0.element),duration($0.element))}
+        while !waiting.isEmpty && offsetDays<730 {
+            let d=move(today,offsetDays),key=Self.dayKey.string(from:d)
+            let reserved=(f.book.fixedStudy ?? []).filter{cal.isDate($0.start,inSameDayAs:d)}.reduce(0){$0+$1.minutes}
+            let practice=d==today ? 0 : carriedPractice(key).reduce(0){$0+$1.minutes}
+            let cap=(f.book.studyLimits?[key] ?? budget)-reserved-practice-(paper[key] ?? []).reduce(0){$0+$1.minutes}
+            var i=0
+            while minutes<cap && i<waiting.count {
+                let (t,ready,left)=waiting[i]
+                if let exam=dates[t.subject]?.exam,d>=cal.startOfDay(for:exam){waiting.remove(at:i);continue}
+                if ready>key{i+=1;continue}
+                let amount=min(left,cap-minutes)
                 tasks[d,default:[]].append(t)
-                left-=allowed;minutes+=allowed
+                minutes+=amount
+                if left==amount{waiting.remove(at:i)}else{waiting[i].2-=amount}
             }
+            offsetDays+=1;minutes=0
         }
         if let student=snapshot{
             for item in student.tasks where item.kind=="learn" && !item.done {
@@ -212,16 +256,31 @@ struct StudyCalendar:View {
                 }
                 ForEach(Array((paper[Family.dayKey.string(from:chosen)] ?? []).enumerated()),id:\.offset){_,row in
                     Button{
-                        if chosen==today && row.past != true {f.beginPaper(row.plan)}else{f.roomRequest="paper:home"}
+                        if row.block != nil{
+                            f.roomRequest="paper:chain:"+Family.dayKey.string(from:chosen)
+                        } else if chosen==today && row.past != true {f.beginPaper(row.plan)}else{f.roomRequest="paper:home"}
                     }label:{
                         VStack(alignment:.leading){
+                            if let rows=row.rows{
+                                HStack{
+                                    Text("英语 · 纸书").font(.headline)
+                                    Spacer()
+                                    Text((row.at ?? "")+"–"+(row.end ?? "")).font(.caption.monospacedDigit())
+                                }
+                                ForEach(rows){line in
+                                    Label(line.name,systemImage:line.done ? "checkmark.circle.fill":"circle")
+                                        .font(.subheadline).multilineTextAlignment(.leading).padding(.vertical,3)
+                                }
+                                if let clash=row.clash,!clash.isEmpty{Text("时间冲突 · 整段改期").foregroundStyle(.orange)}
+                            }else{
                             Label(row.name+" · "+String(row.minutes)+" 分钟",systemImage:"book")
                             Text(row.past==true ? "已学完":row.active==true ? "继续陪学":chosen==today ? "请拿出实体书，开始陪学":"实体书 · 预计").font(.caption)
+                            }
                         }.frame(minHeight:44)
                     }.buttonStyle(.borderless)
                 }
-                if let student=f.student,chosen==today{
-                    let retained=snapshot?.tasks ?? f.retainedTasks
+                let retained=chosen==today ? (snapshot?.tasks ?? f.retainedTasks) : f.carriedPractice(Family.dayKey.string(from:chosen))
+                if let student=f.student,!retained.isEmpty{
                     ForEach(Array(retained.enumerated()),id:\.offset){_,task in
                         if let topic=student.topic(task.topic){
                             Button{
@@ -242,7 +301,7 @@ struct StudyCalendar:View {
                 }
                 if chosen != today || snapshot==nil {
                 let list=tasks[chosen] ?? []
-                if list.isEmpty && (paper[Family.dayKey.string(from:chosen)] ?? []).isEmpty && (chosen != today || f.retainedTasks.isEmpty){Text(chosen<today ? "没有完成记录":"当天暂无新课").foregroundStyle(.secondary)}
+                if list.isEmpty && (paper[Family.dayKey.string(from:chosen)] ?? []).isEmpty && retained.isEmpty{Text(chosen<today ? "没有完成记录":"当天暂无新课").foregroundStyle(.secondary)}
                 ForEach(list){t in Button{f.read(t)}label:{
                     Label(t.subject+" · "+t.title,systemImage:completed(t) ? "checkmark.circle":"book")
                         .frame(maxWidth:.infinity,minHeight:48,alignment:.leading).multilineTextAlignment(.leading)
@@ -252,10 +311,16 @@ struct StudyCalendar:View {
                 if chosen>=today {
                     let key=Family.dayKey.string(from:chosen)
                     let limit=f.book.studyLimits?[key]
-                    DisclosureGroup("当天可用 "+String(limit ?? budget)+" 分钟"){
-                        Stepper("调整时长",value:Binding(get:{limit ?? budget},set:{n in
+                    let items=paper[key] ?? []
+                    let books=items.reduce(0){$0+$1.minutes}
+                    let fixed=(f.book.fixedStudy ?? []).filter{cal.isDate($0.start,inSameDayAs:chosen)}.reduce(0){$0+$1.minutes}
+                    let remaining=max(0,(limit ?? budget)-books-fixed)
+                    let caption=books>0 ? "纸书 "+String(books)+" 分钟 · 其他课程可排 "+String(remaining)+" 分钟":"当天可用 "+String(limit ?? budget)+" 分钟"
+                    DisclosureGroup(caption){
+                        Stepper("当天预算 "+String(limit ?? budget)+" 分钟",value:Binding(get:{limit ?? budget},set:{n in
                             _=f.changeBook{b in var all=b.studyLimits ?? [:];all[key]=n;b.studyLimits=all}
                         }),in:0...480,step:5)
+                        if books>0 && limit==nil && books>budget{Text("已安排的纸书超过日常预算，本机不再加排新课。").font(.caption).foregroundStyle(Color.muted)}
                         if limit != nil{Button("恢复日常时长"){_=f.changeBook{$0.studyLimits?[key]=nil}}}
                         if chosen==today && snapshot != nil {Text("此设置用于本机估算，保留 Mac 已发来的安排。").font(.caption)}
                     }
@@ -456,43 +521,277 @@ private struct FixedAgenda:View{
     }
 }
 
+private struct MeterTile:View {
+    let name:String,done:Int,total:Int,unit:String,next:String
+    @Environment(\.dynamicTypeSize) private var type
+    var body:some View{
+        let percent=done==total ? 100:min(99,Int((100*Double(done)/Double(max(1,total))).rounded()))
+        Tile{
+            let layout=type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)):AnyLayout(HStackLayout(spacing:12))
+            layout{
+                HStack(spacing:10){
+                    DeadlineFace(urgent:false,relaxed:done==total).frame(width:36,height:36)
+                    Text(name).font(.title3.bold()).fixedSize(horizontal:false,vertical:true)
+                }.frame(maxWidth:.infinity,alignment:.leading)
+                Text(done>0 && done*100<total ? "<1%":"\(percent)%").font(.title3.weight(.semibold).monospacedDigit()).foregroundStyle(Color.luma)
+            }
+            Text("已完成 \(done) / \(total) \(unit)").font(.subheadline).foregroundStyle(Color.muted)
+            HStack{
+                Text(next).font(.subheadline).frame(maxWidth:.infinity,alignment:.leading)
+                Image(systemName:"chevron.right").font(.caption).foregroundStyle(Color.muted).accessibilityHidden(true)
+            }
+        }.multilineTextAlignment(.leading).contentShape(Rectangle()).accessibilityElement(children:.combine)
+    }
+}
+private struct SubjectOutline {
+    struct Unit:Identifiable{
+        let id:String,title:String,lessons:[Topic],count:Int
+        var done:Bool{count==lessons.count}
+    }
+    let name:String,units:[Unit],next:Topic
+    var done:Int {units.filter(\.done).count}
+    init?(_ name:String,_ topics:[Topic],_ completed:(Topic)->Bool){
+        guard let first=topics.first else{return nil}
+        self.name=name
+        let groups=Dictionary(grouping:topics,by:{[$0.volume ?? "",$0.unit]})
+        units=topics.compactMap{item in
+            guard let rows=groups[[item.volume ?? "",item.unit]],rows.first?.id==item.id else{return nil}
+            let title=[item.volume ?? "",item.unit].filter{!$0.isEmpty}.joined(separator:" · ")
+            return Unit(id:item.id,title:title,lessons:rows,count:rows.filter(completed).count)
+        }
+        next=topics.first{!completed($0)} ?? first
+    }
+}
 struct SubjectMeters:View{
     @EnvironmentObject var f:Family
-    @Environment(\.dynamicTypeSize) private var type
-    private func finished(_ t:Topic)->Bool{t.macDone==true || f.book.completed[t.id] != nil}
     var body:some View{
         let subjects=Dictionary(grouping:f.topics,by:\.subject)
-        if !subjects.isEmpty {
-            ForEach(subjects.keys.sorted(),id:\.self){name in
-                let ts=subjects[name] ?? []
-                let units=Dictionary(grouping:ts,by:{[$0.volume ?? "",$0.unit]})
-                let done=units.values.filter{$0.allSatisfy(finished)}.count
-                let count=max(1,units.count)
-                let next=ts.first(where:{!finished($0)}) ?? ts.first
-                if let next{
-                    Button{f.read(next)}label:{
-                        Tile{
-                            let ratio=Double(done)/Double(count)
-                            let layout=type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)):AnyLayout(HStackLayout(spacing:12))
-                            layout{
-                                HStack(spacing:10){
-                                    SubjectMark(subject:name).accessibilityHidden(true)
-                                    VStack(alignment:.leading,spacing:4){
-                                        Text(name).font(.title3.bold())
-                                        Text("完成 \(done) / \(count) 单元").font(.footnote).foregroundStyle(Color.muted)
-                                    }
-                                }.frame(maxWidth:.infinity,alignment:.leading)
-                                Text("\(Int((100*ratio).rounded()))%").font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(done==count ? Color.mint:Color.luma)
-                            }
-                            HStack(spacing:10){
-                                Text(done==count ? "回读":"接着读").font(.footnote.weight(.medium)).foregroundStyle(Color.luma)
-                                Text(next.title).font(.subheadline).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading)
-                                Image(systemName:"chevron.right").font(.caption).foregroundStyle(Color.muted)
-                            }.padding(12).background(Color.paper,in:RoundedRectangle(cornerRadius:15,style:.continuous))
-                        }.multilineTextAlignment(.leading)
+        ForEach(subjects.keys.sorted(),id:\.self){name in
+            if let index=SubjectOutline(name,subjects[name] ?? [],{t in t.macDone==true || f.book.completed[t.id] != nil}) {
+                NavigationLink{MeterPage(name:name,paper:false)}label:{
+                    MeterTile(name:name,done:index.done,total:index.units.count,unit:"单元",next:index.next.title)
+                }
+            }
+        }
+        if let physical=f.paperIndex {
+            ForEach(Set(physical.subjects).sorted(),id:\.self){name in
+                if let item=physical.filter(name,""){
+                    let finite = !item.books.isEmpty
+                    let done=finite ? item.done:item.ordinary.filter{$0.state=="done"}.count
+                    let total=finite ? item.total:item.ordinary.count
+                    let current=finite ? item.current:(item.ordinary.first(where:{$0.state != "done"})?.title ?? "")
+                    NavigationLink{MeterPage(name:name,paper:true)}label:{
+                        MeterTile(name:name+" · 实体书",done:done,total:total,unit:finite ? "项":"本",next:current.isEmpty ? "已完成":current)
                     }
                 }
             }
+        }
+    }
+}
+private struct MeterPage:View{
+    @EnvironmentObject var f:Family
+    let name:String,paper:Bool
+    @State private var expanded=true
+    private func finished(_ t:Topic)->Bool{t.macDone==true || f.book.completed[t.id] != nil}
+    private func unit(_ u:SubjectOutline.Unit)->some View{
+        DisclosureGroup{
+            ForEach(u.lessons){t in
+                Button{f.read(t)}label:{
+                    HStack{
+                        Image(systemName:finished(t) ? "checkmark.circle.fill":"circle").accessibilityHidden(true)
+                        Text(t.title).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(Color.ink)
+                        Text(finished(t) ? "已完成":"未完成").font(.caption).foregroundStyle(Color.muted)
+                    }.frame(minHeight:44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }label:{
+            HStack{
+                Text(u.title).font(.body.weight(.medium)).frame(maxWidth:.infinity,alignment:.leading)
+                Text((u.done ? "已完成":u.count==0 ? "未学习":"学习中")+" · \(u.count)/\(u.lessons.count) 节")
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+            }.frame(minHeight:44)
+        }
+    }
+    private func outline(_ i:SubjectOutline)->some View{
+        Tile{
+            HStack{
+                Text(name).font(.headline)
+                Spacer()
+                Text("\(i.done) / \(i.units.count) 单元").font(.subheadline.monospacedDigit()).foregroundStyle(Color.luma)
+            }
+            ProgressView(value:Double(i.done),total:Double(i.units.count)).accessibilityLabel("单元完成进度")
+            Text(i.done==i.units.count ? "全部单元已完成":"还剩 \(i.units.count-i.done) 个单元").font(.footnote).foregroundStyle(Color.muted)
+            Button{f.read(i.next)}label:{
+                HStack{
+                    Text(i.done==i.units.count ? "回看":"接着读").font(.footnote.weight(.medium))
+                    Text(i.next.title).font(.subheadline).frame(maxWidth:.infinity,alignment:.leading)
+                    Image(systemName:"chevron.right").font(.caption)
+                }.padding(12).frame(minHeight:44).foregroundStyle(Color.luma).background(Color.paper,in:RoundedRectangle(cornerRadius:14))
+            }.buttonStyle(.plain)
+            DisclosureGroup(isExpanded:$expanded){
+                if expanded{ForEach(i.units){u in unit(u)}}
+            }label:{Text("课程目录 · \(i.units.count) 个单元").font(.subheadline.weight(.medium)).frame(minHeight:44)}
+        }.multilineTextAlignment(.leading)
+    }
+    var body:some View{
+        ZStack{
+            Sky()
+            ScrollView{
+                VStack(alignment:.leading,spacing:14){
+                    if paper,let item=f.paperIndex?.filter(name,""){PaperShelf(index:item)}
+                    else if !paper,let i=SubjectOutline(name,f.topics.filter{$0.subject==name},finished){outline(i)}
+                    else{ContentUnavailableView("没有课程",systemImage:"books.vertical")}
+                }.padding(20)
+            }
+        }.navigationTitle("学习进度").navigationBarTitleDisplayMode(.inline)
+        .foregroundStyle(Color.ink).tint(Color.luma)
+    }
+}
+
+// Reuse the timetable's chronological index; opening a title previews its day,
+// never advances to a later lesson or changes its completion state.
+struct PaperIndex:Decodable {
+    struct Line:Decodable,Identifiable {
+        let id,label,day:String
+        let done,current:Bool
+        let part,size:Int
+    }
+    struct Volume:Decodable,Identifiable {
+        let id,title,subject:String
+        let series:String?
+        let done:Int
+        let lines:[Line]
+        var total:Int {lines.count}
+    }
+    struct Plan:Decodable,Identifiable {
+        let id,title,subject,detail,state:String
+        let titles:[String]
+    }
+    struct StudyDay:Decodable {let day:String,seconds:Int,parts:Int}
+    let studyDays:[StudyDay]
+    var books:[Volume],ordinary:[Plan]
+    let total,done,completedDays,days:Int
+    let current,day:String
+    var subjects:[String]{books.map(\.subject)+ordinary.map(\.subject)}
+    func filter(_ subject:String,_ text:String)->PaperIndex?{
+        let words=text.split(whereSeparator:\.isWhitespace).map{String($0)}
+        func matches(_ s:String)->Bool{words.allSatisfy{s.localizedCaseInsensitiveContains($0)}}
+        var copy=self
+        copy.books=books.filter{b in
+            let title=b.subject+" "+b.title+" 实体书"
+            return (subject.isEmpty || subject==b.subject) && (matches(title) || b.lines.contains{matches(title+" "+$0.label+" "+$0.day)})
+        }
+        copy.ordinary=ordinary.filter{(subject.isEmpty || subject==$0.subject) && matches(([$0.subject,$0.title,"实体书",$0.detail]+$0.titles).joined(separator:" "))}
+        return copy.books.isEmpty && copy.ordinary.isEmpty ? nil:copy
+    }
+}
+extension Family {
+    var paperIndex:PaperIndex?{
+        guard bookOwner==workspaceID,let source=book.paperStudy else{return nil}
+        if source != paperIndexSource {
+            let text=blockCall("catalog")["catalog"] as? String
+            paperIndexCache=text.flatMap{try? JSONDecoder().decode(PaperIndex.self,from:Data($0.utf8))}
+            paperIndexSource=source
+        }
+        return paperIndexCache?.filter("","")
+    }
+}
+struct PaperShelf:View {
+    @EnvironmentObject var f:Family
+    let index:PaperIndex
+    var search=""
+    @State private var expanded=false
+    @State private var openTitles=Set<String>()
+    @State private var openSeries=Set<String>()
+    @ViewBuilder private var directory:some View{
+        let titles=index.books.reduce(into:[String]()){names,book in
+            let s=book.series ?? ""
+            if !names.contains(s){names.append(s)}
+        }
+        ForEach(titles,id:\.self){name in
+            let matching=index.books.filter{($0.series ?? "")==name}
+            if name.isEmpty || !search.isEmpty{
+                ForEach(matching){b in volume(b)}
+            }else{
+                let show=Binding(get:{openSeries.contains(name)},set:{v in
+                    if v{openSeries.insert(name)}else{openSeries.remove(name)}
+                })
+                DisclosureGroup(isExpanded:show){
+                    if show.wrappedValue{ForEach(matching){b in volume(b)}}
+                }label:{Text(name).font(.body.weight(.medium)).frame(minHeight:44)}
+            }
+        }
+    }
+    private func unit(_ line:PaperIndex.Line)->some View{
+        Button{f.roomRequest="paper:chain:"+line.day}label:{
+            HStack(alignment:.firstTextBaseline,spacing:10){
+                Image(systemName:line.done ? "checkmark.circle.fill":line.current ? "arrow.right.circle":"circle").accessibilityHidden(true)
+                VStack(alignment:.leading,spacing:3){
+                    Text(line.label).foregroundStyle(Color.ink)
+                    Text(line.day+" · "+(line.done ? "已完成":line.current ? "接着学":"未学习")+(line.size>1 ? " · \(line.part)/\(line.size) 段":""))
+                        .font(.caption).foregroundStyle(Color.muted)
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }.padding(.vertical,6).frame(minHeight:44).contentShape(Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(line.done || line.current ? Color.luma:Color.muted)
+    }
+    private func volume(_ b:PaperIndex.Volume)->some View{
+        let words=search.split(whereSeparator:\.isWhitespace).map{String($0)}
+        let prefix=b.subject+" "+b.title+" 实体书 "
+        let showing=Binding(get:{openTitles.contains(b.id)},set:{v in
+            if v {openTitles.insert(b.id)}else{openTitles.remove(b.id)}
+        })
+        return DisclosureGroup(isExpanded:showing){
+            if showing.wrappedValue{
+                LazyVStack(alignment:.leading,spacing:4){
+                    ForEach(b.lines.filter{line in words.allSatisfy{(prefix+line.label+" "+line.day).localizedCaseInsensitiveContains($0)}}){line in unit(line)}
+                }.padding(.leading,6)
+            }
+        }label:{
+            HStack{
+                Text(b.title).font(.body.weight(.medium)).frame(maxWidth:.infinity,alignment:.leading)
+                Text("\(b.done) / \(b.total) 项").font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+            }.frame(minHeight:44)
+        }
+    }
+    var body:some View{
+        if !index.books.isEmpty{
+            Tile{
+                HStack{
+                    Text("英语 · 实体书").font(.headline)
+                    Spacer()
+                    Text("\(index.done) / \(index.total) 项").font(.subheadline.monospacedDigit()).foregroundStyle(Color.luma)
+                }
+                ProgressView(value:Double(index.done),total:Double(max(1,index.total))).tint(Color.luma).accessibilityLabel("英语实体书进度")
+                Text("已完成 \(index.completedDays) / \(index.days) 天　剩余 \(index.total-index.done) 项").font(.footnote).foregroundStyle(Color.muted)
+                if !index.current.isEmpty{
+                    Button{f.roomRequest="paper:chain:"+index.day}label:{
+                        HStack{
+                            VStack(alignment:.leading,spacing:4){
+                                Text(index.day).font(.caption).foregroundStyle(Color.muted)
+                                Text(index.current).font(.subheadline.weight(.medium)).foregroundStyle(Color.luma)
+                            }.frame(maxWidth:.infinity,alignment:.leading)
+                            Image(systemName:"chevron.right").font(.caption)
+                        }.padding(12).background(Color.paper,in:RoundedRectangle(cornerRadius:14))
+                    }.buttonStyle(.plain)
+                }
+                DisclosureGroup(isExpanded:$expanded){
+                    if expanded{
+                        directory
+                    }
+                }label:{Text("课程目录 · \(index.books.count) 册").font(.subheadline.weight(.medium)).frame(minHeight:44)}
+            }.multilineTextAlignment(.leading).tint(Color.luma)
+            .onChange(of:search,initial:true){_,text in
+                if !text.isEmpty{expanded=true}
+                if !text.isEmpty && index.books.count==1,let first=index.books.first{openTitles=[first.id]}
+            }
+        }
+        ForEach(index.ordinary){b in
+            Button{f.roomRequest="paper:plan:"+b.id}label:{
+                Tile{
+                    Text(b.title==b.subject ? b.title:b.subject+" · "+b.title).font(.headline)
+                    Text(b.detail).font(.footnote).foregroundStyle(Color.muted)
+                }.multilineTextAlignment(.leading)
+            }.buttonStyle(.plain)
         }
     }
 }

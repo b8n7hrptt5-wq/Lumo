@@ -138,6 +138,9 @@ struct PracticeRoomView: UIViewRepresentable {
                                    replyHandler:@escaping @MainActor (Any?,String?)->Void){
             guard message.frameInfo.isMainFrame,owner==f.workspaceID,owner==f.bookOwner,
                   let data=message.body as? [String:Any] else{replyHandler(nil,"课程库已切换。");return}
+            if data["studyPauses"] as? Bool==true,f.roomRequest?.hasPrefix("paper:")==true{
+                cancelPaper();f.roomRequest="studyPauses";replyHandler(true,nil);return
+            }
             if let id=data["paperStudy"] as? String,f.roomRequest?.hasPrefix("paper:")==true{
                 cancelPaper();f.roomRequest=nil;f.beginPaper(id);replyHandler(true,nil);return
             }

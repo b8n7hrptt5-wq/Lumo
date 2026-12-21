@@ -3,7 +3,9 @@ globalThis.StudyDesk=(()=>{
   const cal=StudySchedule;
   function plan(){
     const today=day(),cfg=Planner.settings(st),raw=Subjects.asMap(cfg,Subjects.names()),pace=Planner.calibration(books,st,today);
-    const groups=new Map(),current=st.plan?.day===today?st.plan.tasks||[]:[];
+    const move=st.deferredStudy;
+    const shifted=move?.from===today&&st.studyLimits?.[today]===0&&Array.isArray(move.tasks);
+    const groups=new Map(),current=shifted?move.tasks:st.plan?.day===today?st.plan.tasks||[]:[];
     books.forEach((b,id)=>{
       const n=b.subject,u=st.units?.[b.id]||{};
       if(!groups.has(n))groups.set(n,{name:n,...Planner.subjectPlan({subjects:raw},n,today),finished:cfg.finished.includes(n),count:0,left:0,tasks:[]});
@@ -11,12 +13,25 @@ globalThis.StudyDesk=(()=>{
       const saved=Object.hasOwn(raw,n)?raw[n]:{};
       g.derivedLearn=!!g.learn&&!saved.learn;
       g.derivedReview=!!g.review&&!saved.review;
-      const add=(review,minutes)=>{
+      const rule=st.studyPauses?.['subject:'+n];
+      const add=(review,minutes,ready=rule,title=b.title,section='')=>{
+        if(ready==='manual')return;
         const i=current.findIndex(t=>!t.done&&t.bookId===b.id&&t.kind===(review?'review':'learn'));
-        g.tasks.push({id:id*2+Number(review),order:i<0?current.length+id:i,review,minutes,title:n+' · '+(review?'复习 ':'')+b.title});
+        g.tasks.push({id:id*2+Number(review),order:i<0?current.length+id:i,review,minutes,ready,section,title:n+' · '+(review?'复习 ':'')+title});
       };
-      if(!u.completed){g.left++;add(false,Planner.remaining(b,u,pace))}
-      const due=Planner.histories(b,u,today).filter(x=>x.due||x.weak);
+      if(!u.completed){
+        g.left++;
+        const open=st.studyPauses?Core.sections(b,u).filter(r=>!r.done):[];
+        if(open.some(r=>Planner.held(st,'lesson:'+b.id+'/'+r.s.id,today))){
+          g.paused=true;
+          const each=Math.ceil(Planner.remaining(b,u,pace)/open.length);
+          for(const {s} of open){
+            const dates=[rule,st.studyPauses['lesson:'+b.id+'/'+s.id]];
+            if(!dates.includes('manual'))add(false,each,dates.filter(cal.valid).sort().at(-1),s.title,s.id);
+          }
+        }else add(false,Planner.remaining(b,u,pace));
+      }
+      const due=Planner.histories(b,u,today,st).filter(x=>x.due||x.weak);
       if(due.length)add(true,2*due.length+1);
     });
     for(const name of Subjects.names()){
@@ -24,8 +39,8 @@ globalThis.StudyDesk=(()=>{
       if(!groups.has(name))groups.set(name,{name,...item,finished:cfg.finished.includes(name),tasks:[],count:0,left:0});
       if(item.source==='paper')groups.get(name).source='paper';
     }
-    const model=cal.project([...groups.values()],today,cfg.core,Math.floor((st.days?.[today]?.seconds||0)/60),st.studyLimits,new Date(),st.fixedStudy,st.paperStudy);
-    for(const s of model.stats)if(!s.count&&!s.over)s.label=s.source==='paper'?'实体书':'自主学习';
+    const model=cal.project([...groups.values()],today,cfg.core,Math.floor((st.days?.[today]?.seconds||0)/60),st.studyLimits,new Date(),st.fixedStudy,st.paperStudy,st.studyPauses);
+    for(const s of model.stats)if(!s.count&&!s.over&&!Planner.held(st,'subject:'+s.name,today))s.label=s.source==='paper'?'实体书':'自主学习';
     for(const [d,h] of Object.entries(st.days||{})){
       if(!cal.valid(d)||d>today)continue;
       const b=books.find(b=>b.id===h.id);
@@ -80,7 +95,8 @@ globalThis.StudyDesk=(()=>{
         if(await persist('calendarView',view,false)){if(desk.isConnected)calendar(view,d)}
         else toast('未能保存默认视图')
       }else if(op.startsWith('item')){
-        const x=Number(op.slice(4)),b=books[Math.floor(x/2)];
+        const [num,key]=op.slice(4).split(':'),x=Number(num),b=books[Math.floor(x/2)];
+        if(key)return switchTo(b.id,'book','s-'+decodeURIComponent(key));
         const task=st.plan?.tasks?.find(t=>!t.done&&t.bookId===b.id&&t.kind===(x%2?'review':'learn'));
         if(task&&d===day()&&st.plan?.day===d)Today.launch(false,task);
         else switchTo(b.id,x%2?'quiz':'book');
@@ -88,6 +104,7 @@ globalThis.StudyDesk=(()=>{
     };
     cal.pinnedEditor(desk,d,st.fixedStudy,async rows=>{
       if(!await persist('fixedStudy',rows,d===day()))throw Error('未保存，已保留原安排。');
+      if(st.paperStudy?.chain){blockDay='';await checkBlocks()}
       if(desk.isConnected)calendar(view,d);
     });
     const form=$('#dayLimit');
@@ -96,6 +113,7 @@ globalThis.StudyDesk=(()=>{
         const before=m.calendar.get(d)?.filter(t=>t.id!=null).reduce((a,t)=>a+t.minutes,0)||0;
         const limits={...st.studyLimits};if(n==null)delete limits[d];else limits[d]=n;
         if(!await persist('studyLimits',limits,d===day()))return toast('调整没有保存，已恢复原安排');
+        if(st.paperStudy?.chain){blockDay='';await checkBlocks()}
         if(!desk.isConnected)return;
         calendar(view,d);
         const next=plan(),moves=[];
@@ -114,17 +132,20 @@ globalThis.StudyDesk=(()=>{
     }
   }
   let saving=false,lastEdit=null;
-  async function persist(key,value,replan=true){
+  async function persist(key,value,replan=true,patch={}){
     if(saving)return false;
     const owner=st,old=owner[key],plan=owner.plan,prior=owner.previousPlan;
+    const priorValues=Object.fromEntries(Object.keys(patch).map(k=>[k,owner[k]]));
     saving=true;
     try{
+      Object.assign(owner,patch);
       owner[key]=value;
       await (replan&&books.length?Today.replan(false,false):save(true));
       if(st!==owner)return false;
       return true;
     }catch{
       if(owner[key]===value){
+        for(const k of Object.keys(patch))if(owner[k]===patch[k])owner[k]=priorValues[k];
         if(old===undefined)delete owner[key];else owner[key]=old;
         if(replan){owner.plan=plan;owner.previousPlan=prior}
       }
@@ -137,10 +158,51 @@ globalThis.StudyDesk=(()=>{
     lastEdit={owner,key,value,previous,replan,day:day()};
     return true;
   }
+  // Compare the actual unfinished list, not the ticking elapsed-time counter.
+  function pendingLessons(){
+    if(!books.length)return [];
+    return Today.ensure().tasks.filter(t=>!t.done).map(t=>({
+      kind:t.kind,bookId:t.bookId,subject:t.subject,optional:t.optional,sections:t.sections,questionIds:t.questionIds
+    }));
+  }
+  async function postpone(target){
+    const base=day(),cfg=Planner.settings(st),tasks=pendingLessons();
+    if(cal.add(base,1)!==target)return '日期已经变化，请重新安排。';
+    if(tasks.some(t=>{
+      const exam=Planner.subjectPlan(cfg,t.subject,base).exam;
+      return exam&&exam.slice(0,10)<=target;
+    }))return '有课将在今天或明天开考，无法整批顺延。原安排未改。';
+    let result;
+    try{
+      result=cal.deferPlan({value:st.paperStudy,rules:st.studyPauses,budget:cfg.core,limits:st.studyLimits,
+        fixed:cal.fixedRows(st.fixedStudy),used:Math.floor((st.days?.[base]?.seconds||0)/60)},base,tasks.length);
+    }catch{return '无法核对实体书安排，原课表未改。'}
+    if(result.error)return result.error;
+    if(!await confirmChange('顺延今天的学习？',result.detail))return '没有更改，仍按原来的安排。';
+    if(day()!==base||JSON.stringify(tasks)!==JSON.stringify(pendingLessons()))return '待学内容已变化，请重新安排。';
+    const value={...st.studyLimits,[base]:0},deferredStudy={from:base,target,tasks};
+    const previous=st.studyLimits,oldMove=st.deferredStudy,oldPaper=st.paperStudy;
+    const patch={deferredStudy};
+    if(result.paper)patch.paperStudy=JSON.parse(result.paper);
+    if(!await persist('studyLimits',value,true,patch))return '顺延没有保存，仍按原来的安排。';
+    reading=null;
+    lastEdit={owner:st,key:'studyLimits',value,previous,replan:true,day:base,move:deferredStudy,oldMove,
+      oldPaper,paper:st.paperStudy,fixed:st.fixedStudy,settings:JSON.stringify(st.planSettings)};
+    return result.reply;
+  }
   async function undo(){
     const edit=lastEdit;
     if(!edit||edit.owner!==st||edit.day!==day()||st[edit.key]!==edit.value)return '没有可撤销的日历调整，已保留当前设置。';
-    if(!await persist(edit.key,edit.previous,edit.replan))return '撤销没有保存，仍按原计划。';
+    const patch={};
+    if(edit.move){
+      if(edit.move!==st.deferredStudy||edit.paper!==st.paperStudy||edit.fixed!==st.fixedStudy||edit.settings!==JSON.stringify(st.planSettings))return '课表已变化，不能撤销这次顺延。';
+      patch.deferredStudy=edit.oldMove;
+      if(edit.paper!==edit.oldPaper){
+        try{patch.paperStudy=JSON.parse(cal.undoDefer(edit.paper,edit.oldPaper))}
+        catch{return '实体书已有新的进度，不能撤销顺延。'}
+      }
+    }
+    if(!await persist(edit.key,edit.previous,edit.replan,patch))return '撤销没有保存，仍按原计划。';
     lastEdit=null;
     return '已撤销上一次日历调整，学习记录保持原样。';
   }
@@ -178,7 +240,67 @@ globalThis.StudyDesk=(()=>{
     }catch(err){toast(err.message)}
   }
   let reading=null;
+  const B=cal.chain;
+  function blockStatus(){
+    return st?.paperStudy?.chain?B.status(st.paperStudy,B.today(),st.fixedStudy,st.studyLimits,Date.now(),st.studyPauses):{};
+  }
+  function startBlock(){
+    const {priority,entry}=blockStatus();
+    if(!priority)return false;
+    paperOpen(entry.clash?'chain':'chain-start');return true;
+  }
+  async function stopBlocks(){
+    if(!st?.paperStudy?.chain||!B.next(st.paperStudy.chain)?.since)return;
+    const next=structuredClone(st.paperStudy);
+    B.act(next,'pause');
+    if(!await persist('paperStudy',next,false))throw Error('英语进度未保存。');
+  }
+  let blockDay='';
+  async function checkBlocks(){
+    if(!st?.paperStudy?.chain||saving||document.querySelector('.paperSession'))return;
+    const d=B.today(),g=B.next(st.paperStudy.chain);
+    if(blockDay!==d){
+      blockDay=d;
+      const r=B.rollover(st.paperStudy,d,st.fixedStudy,st.studyLimits,st.studyPauses);
+      if(r?.error)toast(r.error);
+      if(r?.updated){
+        if(!await persist('paperStudy',r.updated)){blockDay='';return}
+        toast('已调整 '+r.result.moved+' 个纸书时段。'+(r.result.groups?'还有 '+r.result.groups+' 个完整时段待排。':'可在更多里撤回。'));
+        return;
+      }
+    }
+    if(g?.since&&Date.now()-g.since>=14000){
+      const next=structuredClone(st.paperStudy);B.act(next,'tick');
+      if(!await persist('paperStudy',next,false))toast('英语进度没有保存，请重试。');
+    }
+  }
+  async function receiveBlocks(raw){
+    if(!st||saving||panel.open||document.querySelector('.paperSession')||!st.paperStudy?.chain)return false;
+    const incoming=cal.paperState(raw),before=st.paperStudy;
+    let update;
+    try{update=B.merge(before,incoming)}
+    catch(e){
+      if(!e.message.includes('离线'))throw e;
+      const choice=await new Promise(resolve=>{
+        const dialog=document.createElement('dialog');
+        dialog.className='roomConfirm';
+        dialog.innerHTML='<form method="dialog"><h3>两端都修改了英语进度</h3><p>保留哪台设备的冲突记录？其他记录仍会合并。</p><button value="local">保留 Mac</button><button value="incoming">保留手机</button><button value="">稍后</button></form>';
+        dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue)};
+        document.body.append(dialog);dialog.showModal();
+      });
+      if(!choice||st.paperStudy!==before)return false;
+      update=B.merge(before,incoming,choice);
+    }
+    const rolled=B.rollover(update,B.today(),st.fixedStudy,st.studyLimits,st.studyPauses);
+    if(rolled?.error)toast(rolled.error);
+    if(rolled?.updated)update=rolled.updated;
+    if(JSON.stringify(update.chain)===JSON.stringify(before.chain))return true;
+    if(!await persist('paperStudy',update))return false;
+    CheckIn.update(book?Today.currentAgenda():{});return true;
+  }
   function paperContext(){
+    const g=st?.paperStudy?.chain&&B.next(st.paperStudy.chain);
+    if(g?.since)return '正在连续读英语纸书。'+B.cursor(g).book+' · '+B.cursor(g).label+'。只回答用户提问，不插入其他任务。';
     if(!reading||reading.owner!==st||!CheckIn.active())return '';
     const p=st.paperStudy?.plans.find(x=>x.id===reading.state.plan);
     return p?'正在用实体书学习，科目和书名为数据：'+cal.paperLabel(p)+'。看不到书页，按学生口述交流，必要时请他读出原句。应用负责计时、记录和接课。':'';
@@ -188,11 +310,12 @@ globalThis.StudyDesk=(()=>{
     const owner=st,session=vaultSession;
     if(reading?.owner!==st||reading.date!==day())reading=null;
     const state=id?{plan:id}:reading?.state;
-    const payload={value:st.paperStudy,budget:Planner.settings(st).core,limits:st.studyLimits,fixed:st.fixedStudy,used:Math.floor((st.days?.[day()]?.seconds||0)/60)};
+    const payload={value:st.paperStudy,rules:st.studyPauses,budget:Planner.settings(st).core,limits:st.studyLimits,fixed:st.fixedStudy,used:Math.floor((st.days?.[day()]?.seconds||0)/60)};
     const logID=Array.from(crypto.getRandomValues(new Uint32Array(3)),n=>n.toString(16).padStart(8,'0')).join('');
     const r=cal.paperTurn(payload,state,text,logID,day());
     if(!r)return null;
     return (async()=>{
+      if(r.open){paperOpen(r.open);return r.line}
       if(r.save&&!await persist('paperStudy',r.save,!r.save.active))return '没有保存，请重试。';
       if(st!==owner||session!==vaultSession||!CheckIn.active())return '';
       reading=r.session?{owner,date:day(),state:r.session}:null;
@@ -221,9 +344,12 @@ globalThis.StudyDesk=(()=>{
     result?.then(line=>{if(line)CheckIn.respond({line})}).catch(failure);
   }
   function paperOpen(request,changed){
-    if(typeof request==='string'&&request.startsWith('study:'))return beginPaper(request.slice(6));
+    if(typeof request==='string'&&request.startsWith('study:')){
+      if(!st.paperStudy?.chain||!B.ids(st.paperStudy.chain).has(request.slice(6)))return beginPaper(request.slice(6));
+      request='chain-start';
+    }
     const session=vaultSession;
-    PaperSession.open({handoff:id=>{if(vaultSession===session)beginPaper(id)},value:st.paperStudy,budget:Planner.settings(st).core,limits:st.studyLimits,fixed:st.fixedStudy,
+    PaperSession.open({pauses:()=>{if(vaultSession===session)pauseDesk('实体书')},handoff:id=>{if(vaultSession===session)beginPaper(id)},value:st.paperStudy,rules:st.studyPauses,budget:Planner.settings(st).core,limits:st.studyLimits,fixed:st.fixedStudy,
       used:Math.floor((st.days?.[day()]?.seconds||0)/60),look:outfit(),
       service:Tutor.enabled('chat')?Tutor.provider():'',
       ask:async x=>{
@@ -231,8 +357,14 @@ globalThis.StudyDesk=(()=>{
         const r=await Tutor.ask('ask',{lesson:{subject:x.subject,title:x.title},question:x.question,history:x.history,summary:'正在用实体书学习。看不到书页，不猜测原文。'});
         return r.reply;
       },
-      save:async value=>{if(vaultSession!==session||!await persist('paperStudy',value,!value.active))throw Error()},
-      close:dirty=>{if(dirty&&vaultSession===session)changed?.()}
+      chooseBlocks:async()=>{const raw=await host('linkPaperBlocks');return raw?JSON.parse(raw):null},
+      save:async (value,old)=>{
+        if(vaultSession!==session||JSON.stringify(st.paperStudy?.chain)!==JSON.stringify(old.chain))throw Error('课表已变更，请重新打开。');
+        const replan=!value.active&&(!value.chain||value.chain.head!==old.chain?.head||
+          JSON.stringify(value.plans)!==JSON.stringify(old.plans)||value.logs.length!==old.logs.length);
+        if(!await persist('paperStudy',value,replan))throw Error();
+      },
+      close:dirty=>{if(dirty&&vaultSession===session){changed?.();CheckIn.update(book?Today.currentAgenda():{})}}
     },request);
   }
   let draft=null,approval=null;
@@ -246,7 +378,7 @@ globalThis.StudyDesk=(()=>{
   function confirmChange(title,detail){
     if(approval)return Promise.resolve(false);
     const owner=st,date=day(),session=vaultSession,opened=Date.now(),route=st.route;
-    const snapshot=()=>JSON.stringify([st.planSettings,st.studyLimits,st.fixedStudy,st.paperStudy,st.calendarView]);
+    const snapshot=()=>JSON.stringify([st.planSettings,st.studyLimits,st.fixedStudy,st.paperStudy,st.calendarView,st.studyPauses]);
     const initial=snapshot();
     return new Promise(resolve=>{
       const d=document.createElement('dialog');
@@ -285,7 +417,86 @@ globalThis.StudyDesk=(()=>{
     const first=approval.detail.split('\n')[0];
     return Promise.resolve((/^\d{4}-/.test(first)?approval.title+' · '+first+'。':first.replace(/。?$/,'。'))+'可以说“确认”或“取消”。');
   }
-  function command(text,chat=false){
+  function pauseInput(history=[]){
+    const selected=book&&(st.route==='book'&&Tutor.visibleSection?.()?.id||st.units?.[book.id]?.positions?.book?.section);
+    const lessons=books.flatMap(b=>b.sections.map(s=>({id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title})));
+    return {base:day(),lessons,fixed:st.fixedStudy,limits:st.studyLimits,rules:st.studyPauses||{},value:st.paperStudy,
+      history:history.map(x=>x.question),current:selected?book.id+'/'+selected:''};
+  }
+  async function applyPause(change){
+    if(change.error)return change.error;
+    if(!await confirmChange(change.until?'暂停排课？':'恢复排课？',change.detail))return '没有更改，仍按原来的安排。';
+    if(!await persist('studyPauses',change.rules,true,change.paper?{paperStudy:JSON.parse(change.paper)}:{}))
+      return '未能保存，原安排已保留。';
+    lastEdit=null;reading=null;blockDay='';
+    if(st.paperStudy?.chain)await checkBlocks();
+    if(CheckIn.active())CheckIn.update(book?Today.currentAgenda():{});
+    return change.reply;
+  }
+  function pauseDesk(scope='学科',query='',focusKey='',select=''){
+    const input=pauseInput(),all=cal.pauseTargets(input);
+    const states=['学科','小节','实体书','已暂停'];
+    const when=x=>x.until==='manual'?'手动恢复':x.until?x.until+' 恢复':'';
+    const context=x=>[x.title===x.subject?'':x.subject,x.unit].filter(Boolean).join(' · ');
+    const source=st,session=vaultSession;
+    const back='<button class="link" data-act="books">‹ 课程目录</button>';
+    show('<section id="pauseDesk">'+back+'<h2>暂停与恢复</h2><div class="pauseTools"><div role="group" aria-label="范围">'+states.map(x=>'<button aria-pressed="'+(scope===x)+'">'+x+'</button>').join('')+'</div><input type="search" placeholder="搜索学科、书名或小节" aria-label="搜索学科、书名或小节"></div><div class="pauseRows"></div></section>');
+    const root=$('#pauseDesk'),field=root.querySelector('input'),rows=root.querySelector('.pauseRows');
+    let matches;
+    function renderRows(){
+      const q=field.value.trim().toLocaleLowerCase();
+      matches=all.filter(x=>(scope==='已暂停'?x.until:scope==='实体书'?x.kind.includes('书'):x.kind===scope)&&
+        (x.subject+x.unit+x.title).toLocaleLowerCase().includes(q));
+      rows.replaceChildren();appendRows(0);
+      if(!matches.length)rows.textContent=q?'没有匹配的课程':scope==='已暂停'?'没有暂停的课程':'暂无可选课程';
+    }
+    function appendRows(start){
+      const end=Math.min(matches.length,start+60);
+      for(let i=start;i<end;i++){
+        const x=matches[i],label=context(x);
+        const button=document.createElement('button');
+        button.innerHTML='<span>'+(label?'<small>'+safe(label)+'</small>':'')+'<b>'+safe(x.title)+'</b></span><span>'+(when(x)||'设置')+' ›</span>';
+        button.onclick=()=>options(x);
+        rows.append(button);
+        if(x.key===focusKey)button.focus();
+      }
+      if(end<matches.length){
+        const more=document.createElement('button');more.textContent='显示更多';
+        more.onclick=()=>{more.remove();appendRows(end);rows.children[end]?.focus()};
+        rows.append(more);
+      }
+    }
+    function options(x){
+      const previous=field.value;
+      show('<section id="pauseDesk"><button class="link" id="pauseBack">‹ 暂停与恢复</button><h2>'+safe(x.title)+(x.kind==='学科'?' · 整科':'')+'</h2><p>'+safe(x.kind==='学科'?'同时调整本科目的讲义和实体书。':context(x))+'</p><div class="pauseCard">'+
+        (x.until?'<div><strong>'+when(x)+'</strong><button class="primary" data-until="">立即恢复</button></div>':'')+
+        '<h3>暂停后自动恢复</h3><div><button data-until="'+cal.add(input.base,1)+'">明天</button><button data-until="'+cal.add(input.base,7)+'">一周后</button><button data-until="'+cal.shift(input.base,'月',1)+'">一个月后</button></div>'+
+        '<form><label>恢复日期 <input type="date" required min="'+cal.add(input.base,1)+'"></label><button>按所选日期恢复</button></form>'+
+        '<button class="link" data-until="manual">暂停，等我说再恢复</button></div><p>保留学习进度。恢复整科后，单独暂停的小节仍按自己的设置执行。</p></section>');
+      const pane=$('#pauseDesk'),form=pane.querySelector('form');
+      const back=()=>pauseDesk(scope,previous,x.key);
+      $('#pauseBack').onclick=back;
+      async function choose(until){
+        if(source!==st||session!==vaultSession||day()!==input.base)return toast('课程库或日期已变化，请重新打开。');
+        const change=cal.pauseAction(pauseInput(),'',{key:x.key,until});
+        const reply=await applyPause(change);
+        if(pane.isConnected){if(!change.error)back();toast(reply)}
+      }
+      form.onsubmit=e=>{e.preventDefault();choose(form.querySelector('input').value).catch(failure)};
+      for(const b of pane.querySelectorAll('[data-until]'))b.onclick=()=>choose(b.dataset.until).catch(failure);
+      $('#pauseBack').focus();
+    }
+    field.value=query;field.oninput=renderRows;
+    for(const b of root.querySelectorAll('[aria-pressed]'))b.onclick=()=>{
+      scope=b.textContent;focusKey='';field.value='';
+      for(const other of root.querySelectorAll('[aria-pressed]'))other.setAttribute('aria-pressed',String(other===b));
+      renderRows();
+    };
+    renderRows();
+    const chosen=all.find(x=>x.key===select);
+    if(chosen)options(chosen);
+  }
+  function command(text,chat=false,history=[]){
     const prev=previous(),decision=StudyDialogue.decision(text);
     if(approval){
       const item=approval;
@@ -295,15 +506,20 @@ globalThis.StudyDesk=(()=>{
       if(decision)return item.job||Promise.resolve('');
     }
     if(Exam.visible()||document.querySelector('.practiceRoom'))return null;
+    if(cal.pauseIntent(text)){
+      remember(null);
+      const change=cal.pauseAction(pauseInput(history),text);
+      if(change)return present(applyPause(change),chat);
+    }
     if(decision==='no'&&prev){remember(null);return Promise.resolve('已取消，安排保持原样。')}
     if(decision==='yes'&&/确认|确定|加入|保存|提交/.test(text)){
       if(prev&&!prev.recent&&(!prev.subject||!prev.date))return Promise.resolve(!prev.subject?'还需要科目名称。':'还需要一个日期。');
       return Promise.resolve('目前没有待确认的修改。');
     }
-    if(StudyDialogue.direct(text,['实体书计划'])){remember(null);paperOpen('home');return Promise.resolve('')}
+    if(StudyDialogue.direct(text,['实体书计划'])?.page==='实体书计划'){remember(null);paperOpen('home');return Promise.resolve('')}
     const paper=globalThis.PracticeRoom?.request(text);
     if(paper){remember(null);room('build',paper);return Promise.resolve('请核对选题范围和时长，预览不计时。')}
-    const cmd=StudyDialogue.informational(text)?null:cal.route(text,Subjects.names(),day(),prev,null,[],chat&&Tutor.enabled('chat'));
+    const cmd=StudyDialogue.informational(text)?null:cal.route(text,Subjects.names(),day(),prev,null,history.map(x=>x.question),chat&&Tutor.enabled('chat'));
     remember(cmd?.draft);
     if(cmd?.delegate)return null;
     if(!cmd)return paperMessage(text);
@@ -314,15 +530,18 @@ globalThis.StudyDesk=(()=>{
     const failed='没有保存，请稍后重试。';
     if(c.error)return c.error;
     const cancelled='没有更改，仍按原来的安排。';
+    if(c.deferToday)return postpone(c.target);
+    if(c.deferOnly&&(!lastEdit?.move||lastEdit.owner!==st||lastEdit.day!==day()))return '没有可撤销的顺延。';
     if(c.undo)return await confirmChange('撤销上次调整？','学习记录会保留。')?undo():cancelled;
     if(c.replan){
-      if(!books.length&&!st.paperStudy?.plans?.length)return '还没有可排的课，请先添加课程或实体书计划。';
+      if(!books.length&&!st.paperStudy?.plans?.some(p=>!p.removed))return '还没有可排的课，请先添加课程或实体书计划。';
       if(!await confirmChange('重新排课？','按考试时间、每天可用时长和剩余进度重排未完成的课。固定安排和已学记录会保留。'))return cancelled;
       if(!await persist('planSettings',Planner.settings(st)))return failed;
       return '已重新排课。'+nextLabel();
     }
     if(c.askDaily)return '每天安排 '+Planner.settings(st).core+' 分钟。';
     if(c.daily){
+      if(c.daily+Planner.settings(st).extra>480)return '学习和可选时间合计不能超过 480 分钟，原安排未变。';
       if(c.correction&&!(lastEdit?.owner===st&&lastEdit.key==='planSettings'&&lastEdit.value===st.planSettings&&lastEdit.daily&&lastEdit.day===day()))return '请明确说每天学多少分钟，原安排未变。';
       if(!await confirmChange('调整每天的学习时间？','每天学习 '+c.daily+' 分钟，并重新排课。'))return cancelled;
       if(!await changeByRequest('planSettings',{...Planner.settings(st),core:c.daily}))return failed;
@@ -373,6 +592,7 @@ globalThis.StudyDesk=(()=>{
       case 'dueEdit':Today.prefs([Subjects.names()[Number(id)]]);break;
       case 'labDoubts':room('notes');break;
       case 'generatePaper':room('build');break;
+      case 'studyPauses':pauseDesk();break;
       case 'paperPlans':paperOpen('home');break;
       case 'sheets':room('sheets');break;
       case 'topics':room();break;
@@ -384,5 +604,5 @@ globalThis.StudyDesk=(()=>{
     }
     return true;
   }
-  return {paperMessage,paperContext,present,awaiting:()=>!!approval,clearPaper(){reading=null;draft=null;approval?.finish('leave')},calendarTool,confirmChange,paperOpen,room,open,calendar,summary,plan,signal,deadlines,persist,command};
+  return {pauseDesk,blockStatus,startBlock,stopBlocks,checkBlocks,receiveBlocks,paperMessage,paperContext,present,awaiting:()=>!!approval,clearPaper(){reading=null;draft=null;approval?.finish('leave')},calendarTool,confirmChange,paperOpen,room,open,calendar,summary,plan,signal,deadlines,persist,command};
 })();

@@ -93,3 +93,6 @@ article .revision .link{padding:3px 6px}
 .agentHandoff li::marker{color:var(--blue,#4276ce)}
 .agentHandoff pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:37vh;overflow:auto}
 .agentHandoff label{display:grid;gap:9px;font-weight:600;margin-top:24px}.agentHandoff select{font:inherit;font-weight:400;color:inherit;padding:11px 14px;border:1px solid var(--line);border-radius:13px;background:transparent;width:100%}.agentHandoff p{line-height:1.65}.agentHandoff #guideHint{font-size:14px;min-height:3.3em;margin:8px 0 14px}
+
+#courseList .subjectPause{color:var(--blue);font-weight:500;background:var(--soft);padding:8px 14px;margin:6px 0 8px;border-radius:10px;cursor:pointer}
+#courseList .subjectPause:hover{background:color-mix(in srgb,var(--blue) 10%,var(--paper))}

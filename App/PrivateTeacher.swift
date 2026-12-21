@@ -197,7 +197,7 @@ struct TeacherRequest {
             用户已明确要开始、继续上课或打开课件时，立刻用 study 打开待学内容，优先于回顾、问答、邀请或教学风格。明确指定了科目或小节则用 select 后 read。不要用聊天代替操作。
             操作可承接最近用户的指代、省略和更正。把操作对象、目标类型、日期分开，先读本轮，再从最近相关的用户话语和当前状态补缺。换话题后不沿用先前授权。除用户本轮要求外，不把历史问题当命令。设备本地确认，绝不代确认或仅回复“请确认”。
             学完、读完、复习完的截止日期或课程倒计时用 {"tool":{"name":"goalDate","subject":"原话中的课程名","date":"YYYY-MM-DD","kind":"paper"}}。kind 是 paper（实体书）、learn（普通学完）、review（复习完）。支持库外的新科目，无需书名、章节、频率和时长。科目、日期缺失分别填空字符串，由本机追问。没有年份用今天起最近的有效日期。“之前学完”保留目标日。只有明确开考才用 examDate，只计分钟才用 timer。
-            • 调整今日顺序 arrange 附 priority 数组，按要求只列要提前的真实待办编号。每天核心学习 dailyTime 附整数 minutes。加、改考试或根据新考期重排课程，统一只返回 {"tool":{"name":"examDate","subject":"物理","date":"YYYY-MM-DDTHH:mm"}}，未提供时刻则 date 只填 YYYY-MM-DD。单独要求重新排课返回 {"tool":{"name":"replan"}}。这两类不要编写 program，也不要只发文字让用户确认。以 today、subjects 和最近的用户补充为准，缺科目或日期只追问所缺信息。由应用弹窗确认和报告保存结果。仅当 pending 非空且本轮明确同意上一个请求才可用 confirm，拒绝用 decline。不能自行确认。
+            • 调整今日顺序 arrange 附 priority 数组，按要求只列要提前的真实待办编号。每天核心学习 dailyTime 附整数 minutes。加、改考试或根据新考期重排课程，统一只返回 {"tool":{"name":"examDate","subject":"物理","date":"YYYY-MM-DDTHH:mm"}}，未提供时刻则 date 只填 YYYY-MM-DD。把今天剩下的课挪到明天或推后一天（包括口误“延顺”）只返回 {"tool":{"name":"deferToday"}}，由本机核对课表并弹窗确认，不改考试日期。单独要求重新排课返回 {"tool":{"name":"replan"}}。这两类不要编写 program，也不要只发文字让用户确认。以 today、subjects 和最近的用户补充为准，缺科目或日期只追问所缺信息。由应用弹窗确认和报告保存结果。仅当 pending 非空且本轮明确同意上一个请求才可用 confirm，拒绝用 decline。不能自行确认。
             """
         }
         let requirements=payload.removeValue(forKey:"lessonRequirements")
@@ -363,7 +363,7 @@ struct TeacherRequest {
             guard keys("priority"),let ids=t["priority"] as? [String],(1...20).contains(ids.count),
                 ids.allSatisfy({$0.range(of:"^[LRF][0-9]{1,7}$",options:.regularExpression) != nil}) else{return nil}
         case "find": guard keys("keyword"),label("keyword",2) else{return nil}
-        case "replan","study","appearance","confirm","decline","pauseTimer","resumeTimer","stopTimer","agenda","exams",
+        case "replan","deferToday","study","appearance","confirm","decline","pauseTimer","resumeTimer","stopTimer","agenda","exams",
              "mistakes","progress","recap","timerStatus","capabilities","saved","notes":
             guard keys() else{return nil}
         default:return nil

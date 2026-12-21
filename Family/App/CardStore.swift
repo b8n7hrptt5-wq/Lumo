@@ -16,6 +16,7 @@ extension Family{
         cardTasks.values.forEach{$0.cancel()}
         cardTasks.removeAll();writing=[];cardIssues=[:]
         if !bookOwner.isEmpty{reviewing=false;examSheet=false}
+        blockRevision=nil;blockConflict=nil;sentBlocks=nil;paperIndexSource=nil;paperIndexCache=nil;paperCache=nil
         bookOwner=workspaceID
         reports=demo ? ReportArchive():LocalPocket.load(ReportArchive.self,bookOwner+".reports") ?? ReportArchive()
         #if DEBUG

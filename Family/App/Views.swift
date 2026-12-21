@@ -13,6 +13,7 @@ struct Root:View {
                 StudyHome().tabItem{Label{Text("日历")}icon:{Image(systemName:"calendar")}}.tag(0)
                 PocketLibrary().tabItem{Label{Text("讲义")}icon:{Image(uiImage:PocketMark.image("讲义"))}}.tag(3)
                 PocketReview().tabItem{Label{Text("复习")}icon:{Image(uiImage:PocketMark.image("重练"))}}.tag(4)
+            NavigationStack{
             page("学情"){
                 HStack(spacing:12){
                     Button{f.roomRequest="overview"}label:{QuickLink(title:"知识图谱",symbol:"point.3.connected.trianglepath.dotted")}
@@ -23,26 +24,38 @@ struct Root:View {
                     Text("学习报告").tag(true)
                 }.pickerStyle(.segmented)
                 if f.reportVisible && f.bookOwner==f.workspaceID{ReportPage(detail:$detail)}
-                else if f.topics.isEmpty{ContentUnavailableView("还没有课程",systemImage:"books.vertical",description:Text("导入讲义后就能查看各科进度。"))}
-                else{SubjectMeters()}
+                else{
+                    if f.paperIndex==nil && f.topics.isEmpty{ContentUnavailableView("还没有课程",systemImage:"books.vertical",description:Text("添加实体书或导入讲义后就能查看进度。"))}
+                    SubjectMeters()
+                }
+            }
             }.tabItem{Label{Text("学情")}icon:{Image(uiImage:PocketMark.image("学情"))}}.tag(1)
             Conversation().tabItem{Label{Text("Lumo")}icon:{Image(uiImage:PocketMark.image("聊一聊"))}}.tag(2)
         }.id(f.workspaceID)
-        .onChange(of:f.workspaceID,initial:true){_,_ in f.openBook()}
+        .onChange(of:f.workspaceID,initial:true){_,_ in f.openBook();f.updateBlocks("pause");f.refreshBlocks()}
+        .onChange(of:f.roomRequest){_,new in if new==nil{f.refreshBlocks()}}
+        .onChange(of:phase){_,p in if p != .active {f.updateBlocks("pause")}}
+        .confirmationDialog("两端都修改了英语进度",isPresented:Binding(get:{f.blockConflict != nil},set:{if !$0{f.blockConflict=nil}}),titleVisibility:.visible,presenting:f.blockConflict){remote in
+            Button("保留本机修改"){f.updateBlocks("merge",remote:remote,choice:"local")}
+            Button("保留 Mac 修改"){f.updateBlocks("merge",remote:remote,choice:"incoming")}
+            Button("稍后",role:.cancel){}
+        }
         .modifier(CompanionUpdates())
         .sheet(isPresented:$f.examSheet){ExamPicker().presentationDetents([.large])}
         .fullScreenCover(isPresented:Binding(get:{f.roomRequest != nil},set:{if !$0{f.roomRequest=nil}})){
-            PracticeRoomView(f:f).interactiveDismissDisabled()
+            if f.roomRequest=="studyPauses"{StudyPausesView(paper:true).environmentObject(f)}
+            else{PracticeRoomView(f:f).interactiveDismissDisabled()}
         }
         .sheet(isPresented:$f.reviewing){FlashSession()}
         .sheet(item:$f.assistantSheet){AssistantDestination(page:$0)}
         .sheet(isPresented:$f.dress){Closet()}
         .task(id:phase == .active){
             guard phase == .active else{return}
+            f.refreshBlocks()
             f.update(force:true)
             while !Task.isCancelled {
                 do{try await Task.sleep(for:.seconds(15))}catch{return}
-                f.update()
+                f.updateBlocks("tick");f.refreshBlocks();f.update()
             }
         }.sheet(isPresented:$f.connect){CloudGuide()}
         .tint(.luma).preferredColorScheme(f.readerVisible ? nil:.light)

@@ -71,14 +71,21 @@ final class Library {
             try JSONSerialization.data(withJSONObject:entry).write(to:file,options:.withoutOverwriting)
         }
     }
-    func removeImported(_ ids:[String])throws{
+    func removeImported(_ ids:[String],subject:String?=nil,
+                        trash:(URL)throws->Void={try FileManager.default.trashItem(at:$0,resultingItemURL:nil)})throws{
         let fm=FileManager.default
         guard !ids.isEmpty,Set(ids).count==ids.count,
               try units.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink==false else{throw LibraryError.format}
         let files=try ids.map{ id -> URL in
             guard id.range(of:"^[a-f0-9]{64}$",options:.regularExpression) != nil else{throw LibraryError.format}
             let file=units.appendingPathComponent(id+".json")
-            _=try imported(file)
+            let entry=try imported(file)
+            if let subject,entry["ext"] as? String=="json" {
+                guard let text=entry["raw"] as? String,
+                      let course=try JSONSerialization.jsonObject(with:Data(text.utf8)) as? [String:Any],
+                      course["subject"] as? String==subject
+                else{throw LibraryError.changed}
+            }
             return file
         }
         let batch=root.appendingPathComponent("Luma-"+UUID().uuidString)
@@ -89,7 +96,7 @@ final class Library {
                 try fm.moveItem(at:file,to:batch.appendingPathComponent(file.lastPathComponent))
                 moved.append(file)
             }
-            try fm.trashItem(at:batch,resultingItemURL:nil)
+            try trash(batch)
         }catch{
             for file in moved{try? fm.moveItem(at:batch.appendingPathComponent(file.lastPathComponent),to:file)}
             if (try? fm.contentsOfDirectory(atPath:batch.path).isEmpty)==true{try? fm.removeItem(at:batch)}
@@ -178,6 +185,20 @@ final class Library {
             try migrate(&profile)
             rememberCourses(profile)
             result["state"]=profile
+            if let paper=profile["paperStudy"] as? [String:Any],paper["chain"]==nil,
+               let plans=paper["plans"] as? [[String:Any]] {
+                // Restoring an earlier vault backup must also use its matching order file.
+                let ids=Set(plans.compactMap{$0["id"] as? String})
+                for name in ["paper-blocks-v3.json","paper-blocks-v2.json","paper-blocks-v1.json"] {
+                    guard let seed=try? existing(root.appendingPathComponent(name)),seed.count<=1_048_576,
+                          let descriptor=try? JSONSerialization.jsonObject(with:seed) as? [String:Any],
+                          let tasks=descriptor["tasks"] as? [[String:Any]],!tasks.isEmpty,
+                          tasks.allSatisfy({ids.contains(($0["nativePlanId"] ?? $0["planId"]) as? String ?? "")}),
+                          let text=String(data:seed,encoding:.utf8) else{continue}
+                    result["bookBlocks"]=text
+                    break
+                }
+            }
         }
         result["errors"]=errors
         ready=true
@@ -332,7 +353,9 @@ final class Library {
         guard flock(lock,LOCK_EX|LOCK_NB)==0, try existing(record)==seen else {throw LibraryError.changed}
         if data==seen {saved=true;return}
         if let old=seen {
-            if preserve {
+            let firstBlocks=(state["paperStudy"] as? [String:Any])?["chain"] != nil &&
+                ((try? Self.decode(old))?["paperStudy"] as? [String:Any])?["chain"] == nil
+            if preserve || firstBlocks {
                 let name="progress-original-"+CourseProof.digest(old)+".json"
                 let archive=root.appendingPathComponent(name)
                 if let saved=try existing(archive) {

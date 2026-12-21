@@ -760,7 +760,11 @@ page.addEventListener('change',e=>{if(e.target.matches('.onPaper,[data-point]'))
 page.addEventListener('click',e=>{if(e.target.matches('[data-rating],[data-compare],[data-ai-submit]'))writtenEvent(e);});
 function go(route,target){
   if(route==='end'&&!u.completed){
-    const missing=Core.nextSection(book,u);
+    const missing=Core.sections(book,u).find(r=>!r.done&&Planner.allowed(st,book,r.s,day()))?.s;
+    if(!missing&&Core.nextSection(book,u)){
+      show('<h2>本单元还有暂停的小节</h2><p>已学进度已保留，恢复排课后可以接着学。</p><div class="foot">'+act('studyPauses','暂停与恢复')+act('today','今日安排','primary')+'</div>');
+      return;
+    }
     if(missing){
       show('<h2>还有小节没学完</h2><p>「'+safe(missing.title)+'」还没完成。做完本节全部练习，或在正文末尾确认学完。</p><div class="foot">'+act('close','稍后再学')+act('section:'+missing.id,'回到本节','primary')+'</div>');
       return;
@@ -829,7 +833,7 @@ function jumpTo(target){
 }
 globalThis.studyResume=name=>Object.hasOwn(st.resumeBySubject||{},name)?st.resumeBySubject[name]:st.current;
 function resumeLesson(b){
-  return switchTo(...Core.resumePath(b,st.units[b.id]));
+  return switchTo(...Core.resumePath(b,st.units[b.id],s=>Planner.allowed(st,b,s,day())));
 }
 function switchTo(key,route,target){
   Today.record();Tutor.leave();
@@ -852,7 +856,7 @@ function switchTo(key,route,target){
 function examDueLinks(limit=1){
   if(!Array.isArray(st.exams?.attempts))return '';
   const cfg=Planner.settings(st),clock=new Date(),subjects=Subjects.names();
-  return Exam.upcomingDrills(st.exams,day(),cfg.finished).filter(x=>subjects.includes(x.subject)&&Subjects.active(cfg,x.subject,day(),{nowMinutes:clock.getHours()*60+clock.getMinutes()})).slice(0,limit).map(x=>
+  return Exam.upcomingDrills(st.exams,day(),cfg.finished).filter(x=>subjects.includes(x.subject)&&!Planner.held(st,'subject:'+x.subject,day())&&Subjects.active(cfg,x.subject,day(),{nowMinutes:clock.getHours()*60+clock.getMinutes()})).slice(0,limit).map(x=>
     row('examDue:'+x.index,x.subject+' · 到期重练 '+x.n+' 题',x.title+' · 单独记录','review')).join('');
 }
 function review(stars){
@@ -968,7 +972,7 @@ async function action(key){
     case 'memory':Studio.memory();break;
     case 'pasteNotes':Studio.paste();break;
     case 'pickFile':await Studio.choose();break;
-    case 'studio':Studio.manage();break;
+    case 'studio':Studio.manage($('#courseSubject')?.value||undefined);break;
     case 'speak':panel.close();await Aloud.toggle();break;
     case 'stop':await Aloud.stop();panel.close();break;
   }
@@ -1162,6 +1166,22 @@ async function boot(){
     catch(e){errors.push(file.name+' · '+e.message);}
   }
   st=Core.profile(data.state);Panels.palette(st.palette);Panels.typeface(st.typeface);Archives.init(data.archives);
+  if(st.paperStudy&&(st.paperStudy.chain||data.bookBlocks)){
+    const previous=st.paperStudy;
+    try{
+      let sheets=StudySchedule.paperState(previous);
+      if(!sheets.chain)sheets=BookBlocks.attach(sheets,JSON.parse(data.bookBlocks));
+      else if(BookBlocks.next(sheets.chain)?.since){
+        sheets=structuredClone(sheets);BookBlocks.act(sheets,'pause');
+      }
+      const rolled=BookBlocks.rollover(sheets,BookBlocks.today(),st.fixedStudy,st.studyLimits,st.studyPauses);
+      if(rolled?.error)errors.push(rolled.error);
+      if(!previous.chain||rolled?.updated||BookBlocks.next(previous.chain)?.since){
+        st.paperStudy=rolled?.updated||sheets;
+        await save(true);
+      }
+    }catch(e){st.paperStudy=previous;errors.push('英语课表未变更。'+e.message)}
+  }
   if(!Vaults.personal()&&!st.planSettings?.subjects)st.planSettings={subjects:{}};
   Studio.init(books);
   window.afterImport=names=>Today.prefs(names);
@@ -1178,8 +1198,13 @@ async function boot(){
   if(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running'))await exams().catch(failure);
   else if(!data.quietLaunch&&!MeetLuma.active()&&(!data.applicationLaunch||!globalThis.LumaMotion?.launch(CheckIn.short())))launchGreeting();
   window.prepareDraftExit=Drafts.prepareExit;
-  window.flush=async()=>{Today.record();Tutor.leave();Drawing.end();snapshot();await save(true);};
+  window.flush=async()=>{await StudyDesk.stopBlocks();Today.record();Tutor.leave();Drawing.end();snapshot();await save(true);};
   if(await host('packReady').catch(()=>false))await Studio.choose('pack').catch(failure);
   if(errors.length)failure(errors.join('\n'));
 }
-window.ready=boot().catch(e=>{warning('无法打开本地资料 · '+(e.message||e));throw e;});
+// A fast local bridge can finish loading before the remaining deferred reader
+// modules have registered. A saved open lesson needs them on its first paint.
+window.ready=new Promise(resolve=>{
+  if(document.readyState==='complete')resolve();
+  else document.addEventListener('DOMContentLoaded',resolve,{once:true});
+}).then(boot).catch(e=>{warning('无法打开本地资料 · '+(e.message||e));throw e;});

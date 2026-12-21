@@ -12,14 +12,19 @@ struct PendingCalendar:Identifiable {
 struct PhoneCalendarEdit {
     struct Settings:Equatable {
         var dates:[String:RecallBook.Dates]?
+        var pauses:[String:String]?
         var limits:[String:Int]?
         var daily:Int?
         var view:String
         var replanDay:String?
+        var deferred:RecallBook.DeferredStudy?
+        var paper:String?
+        var fixed:[RecallBook.Fixed]?
     }
     let owner,day:String
     let before,after:Settings
     let changedDaily:Bool
+    let deferredTasks:[Assignment]?
 }
 extension Family {
     static let dayKey:DateFormatter = {
@@ -34,25 +39,43 @@ extension Family {
         let plan,name:String
         let minutes:Int
         let active,past:Bool?
+        struct Line:Decodable,Identifiable {let id,name:String;let done:Bool}
+        let block,at,end,clash:String?
+        let rows:[Line]?
     }
     var paperPayload:[String:Any] {
-        let fixed:[[String:Any]]=(book.fixedStudy ?? []).map{["day":Self.dayKey.string(from:$0.start),"minutes":$0.minutes]}
+        let fixed=paperFixed
         var used=0
         if let student,student.isToday {
             for row in calendarSnapshot?.tasks ?? retainedTasks where !row.done && (!localReplan || row.kind != "learn") {used+=row.minutes}
         }
-        return ["value":book.paperStudy ?? "", "budget":book.dailyMinutes ?? 60,
+        return ["value":book.paperStudy ?? "", "rules":pauseRules, "budget":book.dailyMinutes ?? 60,
                 "limits":book.studyLimits ?? [:], "fixed":fixed, "used":used,
                 "service":cloud && !demo ? (model.hasPrefix("sf:") ? "硅基流动":"DeepSeek"):""]
     }
     private static let paperProjector:JSValue? = {
         guard let url=Bundle.main.url(forResource:"Schedule",withExtension:"js"),
               let source=try? String(contentsOf:url,encoding:.utf8),let ctx=JSContext() else{return nil}
-        return ctx.evaluateScript(source+"\n;(p,d)=>JSON.stringify(StudySchedule.paperDays(p.value,d,p.budget,p.limits,p.fixed,p.used,105).days)")
+        return ctx.evaluateScript(source+"\n;(p,d)=>JSON.stringify(StudySchedule.paperDays(p.value,d,p.budget,p.limits,p.fixed,p.used,105,p.rules).days)")
     }()
+    struct PaperQuery:Equatable {
+        let owner,day,value:String
+        let budget,used:Int
+        let rules:[String:String]
+        let limits:[String:Int]
+        let fixed:[RecallBook.Fixed]
+    }
     func paperAgenda()->[String:[PaperItem]] {
-        guard book.paperStudy != nil,let json=Self.paperProjector?.call(withArguments:[paperPayload,Self.dayKey.string(from:.now)])?.toString() else{return [:]}
-        return (try? JSONDecoder().decode([String:[PaperItem]].self,from:Data(json.utf8))) ?? [:]
+        guard bookOwner==workspaceID,let value=book.paperStudy else{return [:]}
+        let payload=paperPayload
+        let key=PaperQuery(owner:workspaceID,day:Self.dayKey.string(from:.now),value:value,
+                           budget:book.dailyMinutes ?? 60,used:payload["used"] as? Int ?? 0,
+                           rules:pauseRules,limits:book.studyLimits ?? [:],fixed:book.fixedStudy ?? [])
+        if let (old,rows)=paperCache,old==key{return rows}
+        guard let json=Self.paperProjector?.call(withArguments:[payload,key.day])?.toString(),
+              let rows=try? JSONDecoder().decode([String:[PaperItem]].self,from:Data(json.utf8)) else{return [:]}
+        paperCache=(key,rows)
+        return rows
     }
     private static let paperFlow:JSValue? = {
         guard let url=Bundle.main.url(forResource:"Schedule",withExtension:"js"),
@@ -85,6 +108,7 @@ extension Family {
                 chat.append(Turn(user:false,text:"未能保存进度，请重试。"));return true
             }
         }
+        if action["open"] != nil {roomRequest="paper:chain"}
         paperConversation=nil
         var line=action["line"] as? String ?? ""
         if let session=action["session"] as? [String:Any]{paperConversation=(workspaceID,session)}
@@ -103,7 +127,7 @@ extension Family {
         return true
     }
     var voiceHints:[String] {
-        var hints=["Lumo","考试时间","开考时间","重新排课","实体书","开始学习","学完了","下一课","复习","参考系","位移"]
+        var hints=["Lumo","考试时间","开考时间","重新排课","顺延到明天","今天的任务","实体书","开始学习","学完了","下一课","复习","参考系","位移"]
         if let topic=context {hints.insert(contentsOf:[topic.subject,topic.title],at:0)}
         hints.append(contentsOf:Set(topics.map(\.subject)).sorted())
         hints.append(contentsOf:todayTopics.prefix(5).map(\.title))
@@ -131,7 +155,7 @@ extension Family {
         chat.append(Turn(user:false,text:text))
     }
     var calendarSettings:PhoneCalendarEdit.Settings {
-        .init(dates:book.subjectDates,limits:book.studyLimits,daily:book.dailyMinutes,view:UserDefaults.standard.string(forKey:"studyCalendarView") ?? "今天",replanDay:book.replanDay)
+        .init(dates:book.subjectDates,pauses:book.studyPauses,limits:book.studyLimits,daily:book.dailyMinutes,view:UserDefaults.standard.string(forKey:"studyCalendarView") ?? "今天",replanDay:book.replanDay,deferred:book.deferredStudy,paper:book.paperStudy,fixed:book.fixedStudy)
     }
     var calendarBrief:String {
         let names=Set(topics.map(\.subject)).union(datesBySubject.keys).sorted()
@@ -147,7 +171,7 @@ extension Family {
         return "本机今天 "+Self.dayKey.string(from:.now)+"，科目及已登记目标 "+values.joined(separator:"、")+"，每天 \(book.dailyMinutes ?? 60) 分钟。"
     }
     private static let pageAliases:[String:AssistantPage]=[
-        "课程目录":.lessons,"讲义":.lessons,"学习进度":.progress,"背诵与闪卡":.cards,"错题本":.review,
+        "考试设置":.countdown,"排课设置":.calendar,"课程目录":.lessons,"讲义":.lessons,"学习进度":.progress,"背诵与闪卡":.cards,"错题本":.review,
         "闪卡":.cards,"课后闪卡":.cards,"课表":.calendar,"试卷记录":.exams,"每周报告":.weekly,"每月报告":.monthly,"每日报告":.daily
     ]
     // A location question is answered from the actual tab hierarchy. Keep its
@@ -170,7 +194,20 @@ extension Family {
         }
         let aliases=Self.pageAliases
         let labels=AssistantPage.allCases.map(\.rawValue)+Array(aliases.keys)
-        guard let call=Self.dialogue?.invokeMethod("direct",withArguments:[text,labels])?.toDictionary() else{return nil}
+        guard let call=Self.dialogue?.invokeMethod("direct",withArguments:[text,labels])?.toDictionary() else {
+            let names=Array(Set(topics.map(\.subject)))
+            guard let request=Self.dialogue?.invokeMethod("lessonRequest",withArguments:[text,names])?.toDictionary() as? [String:String] else{return nil}
+            if let name=request["subject"],request["keyword"]==nil {
+                guard let topic=resumeTopic(name) ?? topics.first(where:{$0.subject==name && !isPaused($0)}) else{
+                    return topics.contains{$0.subject==name} ? "这门课已暂停排课。":"这门课还没有讲义。"
+                }
+                read(topic);return "已打开《"+topic.title+"》。"
+            }
+            let selection=request.merging(["name":"select","source":"lesson"]){_,new in new}
+            guard let data=try? JSONSerialization.data(withJSONObject:["program":[selection,["name":"read"]]]) else{return nil}
+            return runAssistant(String(decoding:data,as:UTF8.self),request:text).text
+        }
+        if call["agenda"] as? Bool==true{return studentReply("今天学什么？")}
         if let name=call["page"] as? String,let page=aliases[name] ?? AssistantPage(rawValue:name){return showPage(page)}
         if let i=call["index"] as? Int,let prior,prior.owner==workspaceID,Date().timeIntervalSince(prior.time)<120{
             guard i>0,i<=prior.topics.count,let topic=topics.first(where:{$0.id==prior.topics[i-1].id}) else{return "没有这一项，请重新选择。"}
@@ -186,6 +223,12 @@ extension Family {
     }
     func goalRequest(_ text:String)->Bool{
         Self.calendarParser?.invokeMethod("goalRequest",withArguments:[text])?.toBool()==true
+    }
+    var tasksToDefer:[Assignment] {
+        if let snapshot=calendarSnapshot{return snapshot.tasks.filter{!$0.done}}
+        return retainedTasks.filter{!$0.done}+todayTopics.map{
+            Assignment(topic:$0.id,kind:"learn",minutes:0,done:false,optional:false)
+        }
     }
     func calendarCommand(_ text:String,tool:[String:Any]?=nil)->String? {
         let fmt=Self.dayKey,day=fmt.string(from:.now)
@@ -211,6 +254,7 @@ extension Family {
             }
             return "目前没有待确认的修改。"
         }
+        if pauseRequest(text){return proposePause(text)}
         guard !dialogueFlag("informational",text) else{return nil}
         let history=chat.dropLast().suffix(8).filter(\.user).map(\.text)
         guard let c=Self.calendarParser?.invokeMethod("route",withArguments:[text,names,day,draft,tool as Any? ?? NSNull(),history,cloud])?.toDictionary(),c["delegate"]==nil else{return nil}
@@ -225,12 +269,42 @@ extension Family {
         openBook()
         let owner=workspaceID,initial=calendarSettings
         var next=initial,reply="",detail=""
+        var deferredTasks:[Assignment]?
         let undo=c["undo"] as? Bool==true
         let prior=lastCalendarEdit
         let safe=prior?.owner==owner && prior?.day==day && prior?.after==initial
         if undo {
             guard safe,let prior else{return "没有可撤销的日历调整。"}
+            if c["deferOnly"] as? Bool==true && prior.deferredTasks==nil{return "没有可撤销的顺延。"}
             next=prior.before;reply="已撤销上次调整。"
+            if prior.deferredTasks != nil,initial.paper != next.paper,let old=next.paper,let current=initial.paper{
+                guard let restored=Self.calendarParser?.invokeMethod("undoDefer",withArguments:[current,old]),
+                      restored.isString else{return "实体书已有新的进度，不能撤销顺延。"}
+                next.paper=restored.toString()
+            }
+        }else if c["deferToday"] as? Bool==true,let target=c["target"] as? String {
+            let tasks=tasksToDefer
+            guard let preview=Self.calendarParser?.invokeMethod("deferPlan",withArguments:[paperPayload,day,tasks.count])?.toDictionary() else{return "无法核对实体书安排，原课表未改。"}
+            if let error=preview["error"] as? String{return error}
+            guard let message=preview["detail"] as? String,let result=preview["reply"] as? String,let capacity=preview["capacity"] as? Int else{return "课表读取失败，原安排未改。"}
+            let subjects=datesBySubject
+            let index=Dictionary(topics.map{($0.id,$0.subject)},uniquingKeysWith:{first,_ in first})
+            for task in tasks {
+                if let name=index[task.topic],let exam=subjects[name]?.exam,fmt.string(from:exam)<=target {
+                    return "\(name) 已临近考试，无法顺延到明天。原课表未改。"
+                }
+            }
+            let practice=tasks.filter{$0.kind != "learn"}.reduce(0){$0+$1.minutes}
+            if practice>capacity && !tasks.isEmpty{return "明天放不下今天的复习，请先调整可用时间。原课表未改。"}
+            if let paper=preview["paper"] as? String,!paper.isEmpty{
+                guard paper.utf8.count<=4194304 else{return "实体书课表过大，原安排未改。"}
+                next.paper=paper
+            }
+            deferredTasks=tasks
+            next.deferred = .init(from:day,target:target,tasks:tasks)
+            var limits=next.limits ?? [:];limits[day]=0;next.limits=limits
+            next.replanDay=day
+            detail=message;reply=result
         }else if c["askDaily"] as? Bool==true {
             return "每天安排 \(initial.daily ?? 60) 分钟。"
         }else if c["replan"] as? Bool==true {
@@ -245,7 +319,7 @@ extension Family {
         }else if let d=c["date"] as? String,let minutes=c["minutes"] as? Int {
             var limits=next.limits ?? [:];limits[d]=minutes;next.limits=limits
             reply="\(d) 本机可用 \(minutes) 分钟。"
-            if minutes>0,let t=topics.first(where:{book.completed[$0.id]==nil && $0.macDone != true && (datesBySubject[$0.subject]?.exam.map{fmt.string(from:$0)>d} ?? true)}){
+            if minutes>0,let t=topics.first(where:{!isPaused($0,on:d) && book.completed[$0.id]==nil && $0.macDone != true && (datesBySubject[$0.subject]?.exam.map{fmt.string(from:$0)>d} ?? true)}){
                 reply+="可以先读「\(t.title)」。"
             }
             if student?.isToday==true{reply+=" Mac 发来的安排单独保留。"}
@@ -285,7 +359,7 @@ extension Family {
             else if let d=c["date"] as? String,let minutes=c["minutes"] as? Int {detail="将 \(d) 的可用时间改为 \(minutes) 分钟。"}
             else{detail=reply}
         }
-        let edit=PhoneCalendarEdit(owner:owner,day:day,before:initial,after:next,changedDaily:c["daily"] != nil)
+        let edit=PhoneCalendarEdit(owner:owner,day:day,before:initial,after:next,changedDaily:c["daily"] != nil,deferredTasks:deferredTasks)
         pendingCalendar=PendingCalendar(edit:edit,detail:detail,reply:reply,undo:undo,dates:datesBySubject)
         let summary=String(detail.split(separator:"\n").first ?? "").trimmingCharacters(in:CharacterSet(charactersIn:"。"))
         return summary+"。可以说“确认”或“取消”。"
@@ -300,8 +374,10 @@ extension Family {
             row.timed && row.exam != pending.dates[name]?.exam && (row.exam ?? .distantFuture) <= Date()
         }){return "开考时间已经过去，请重新设置。"}
         guard Date().timeIntervalSince(pending.created)<90,edit.owner==workspaceID,edit.day==Self.dayKey.string(from:.now),
+              edit.deferredTasks.map({$0==tasksToDefer}) ?? true,
               calendarSettings==edit.before,pending.dates==datesBySubject else{return "课表已变化或确认已过期。请再说一次，原安排未改。"}
         guard changeBook({b in
+            b.deferredStudy=next.deferred;b.paperStudy=next.paper;b.studyPauses=next.pauses
             b.subjectDates=next.dates;b.studyLimits=next.limits;b.dailyMinutes=next.daily;b.replanDay=next.replanDay
         }) else{return "未能保存，原安排仍保留。"}
         UserDefaults.standard.set(next.view,forKey:"studyCalendarView")
@@ -318,6 +394,8 @@ extension Family {
             }
             calendarDraft=(workspaceID,edit.day,Date(),ctx)
         }
+        if edit.before.pauses != next.pauses{paperConversation=nil;paperCache=nil;return pending.reply}
+        if edit.deferredTasks != nil{paperConversation=nil;return pending.reply}
         if !pending.undo,next.replanDay==edit.day,edit.before.view==next.view,!pending.reply.contains("已加入备考倒计时") {
             return pending.reply+"本机课表已重新安排。"+todaySummary
         }
@@ -327,5 +405,129 @@ extension Family {
         guard pendingCalendar?.id==id else{return}
         let line=finishCalendar(accept)
         showCalendarAnswer(line)
+    }
+}
+
+extension Family {
+    // The same engine as Practice.html, with no dependency on a DOM or model service.
+    private static let blockEngine:JSValue? = {
+        guard let url=Bundle.main.url(forResource:"Schedule",withExtension:"js"),
+              let source=try? String(contentsOf:url,encoding:.utf8),let ctx=JSContext() else{return nil}
+        return ctx.evaluateScript(source+"""
+
+        ;(p,op,remote,choice)=>{
+          try{
+            const b=BookBlocks,s=StudySchedule,old=s.paperState(p.value);
+            let data=old,dirty=false;
+            if(op==='merge'&&remote){
+              const input=s.paperState(remote);
+              data=b.merge(old,input,choice);
+              dirty=JSON.stringify(old.chain)!==JSON.stringify(data.chain);
+            }
+            if(op==='catalog')return {catalog:JSON.stringify(b.catalog(data))};
+            if(!data.chain)return {};
+            const g=b.next(data.chain);
+            if(op==='packet')return {packet:JSON.stringify(b.packet(data))};
+            if(op==='priority')return {priority:!!b.status(data,b.today(),p.fixed,p.limits,Date.now(),p.rules).priority};
+            if((op==='pause'||op==='tick')&&g?.since){
+              b.act(data,op);dirty=true;
+            }
+            let note='';
+            if(op==='day'||op==='merge'){
+              const r=b.rollover(data,b.today(),p.fixed,p.limits,p.rules);
+              if(r?.updated){data=r.updated;dirty=true}
+              note=r?.error||(r?.updated?'已调整 '+r.result.moved+' 个纸书时段。'+(r.result.groups?'还有 '+r.result.groups+' 个完整时段待排。':'可在更多里撤回。'):'');
+            }
+            return {value:dirty?JSON.stringify(data):'',note};
+          }catch(e){return {error:e.message}}
+        }
+        """)
+    }()
+    func blockCall(_ op:String,_ remote:String="",choice:String="")->[String:Any]{
+        guard bookOwner==workspaceID,(book.paperStudy != nil || !remote.isEmpty) else{return [:]}
+        let options:[String:Any] = ["value":book.paperStudy ?? "","rules":pauseRules,"fixed":paperFixed,"limits":book.studyLimits ?? [:]]
+        guard let result=Self.blockEngine?.call(withArguments:[options,op,remote,choice])?.toDictionary() as? [String:Any] else{return ["error":"英语课表读取失败。"]}
+        return result
+    }
+    var bookBlockPriority:Bool {blockCall("priority")["priority"] as? Bool == true}
+    var paperFixed:[[String:Any]] {
+        let fmt=DateFormatter()
+        fmt.locale=Locale(identifier:"en_US_POSIX")
+        fmt.timeZone=TimeZone(identifier:"Asia/Shanghai")
+        fmt.dateFormat="yyyy-MM-dd HH:mm"
+        return (book.fixedStudy ?? []).map{ item in
+            let value=fmt.string(from:item.start)
+            return ["day":String(value.prefix(10)),"at":String(value.suffix(5)),"minutes":item.minutes,"title":item.title]
+        }
+    }
+    func updateBlocks(_ op:String,remote:String="",choice:String=""){
+        guard roomRequest?.hasPrefix("paper:") != true,bookOwner==workspaceID else{return}
+        let result=blockCall(op,remote,choice:choice)
+        if let message=result["error"] as? String{
+            if message.contains("离线") {blockConflict=remote}
+            else if self.error==nil {self.error=message}
+            return
+        }
+        if let next=result["value"] as? String,!next.isEmpty {
+            guard next.utf8.count<=4_194_304 else{self.error="英语课表过大，原记录已保留。";return}
+            if op=="merge",let old=book.paperStudy,!old.contains("\"chain\""),!demo{
+                do{try LocalPocket.store(book,bookOwner+".before-books")}
+                catch{self.error="无法备份已有计划，未更改课表。";return}
+            }
+            guard changeBook({$0.paperStudy=next}) else{return}
+        }
+        if let note=result["note"] as? String,!note.isEmpty {status=note}
+        if op=="merge" {blockConflict=nil;blockRevision=snapshot?.revision}
+    }
+    func refreshBlocks(){
+        guard roomRequest?.hasPrefix("paper:") != true,bookOwner==workspaceID,blockConflict==nil else{return}
+        if let incoming=snapshot?.payload.student?.bookBlocks,blockRevision != snapshot?.revision {
+            updateBlocks("merge",remote:incoming)
+        } else if book.paperStudy != nil {
+            updateBlocks("day")
+        }
+    }
+}
+
+struct StudyPauseTarget:Decodable,Identifiable,Hashable {
+    let key,kind,subject,title,unit,until:String
+    var id:String{key}
+    var subtitle:String{[subject==title ? "":subject,unit].filter{!$0.isEmpty}.joined(separator:" · ")}
+    var status:String{until.isEmpty ? "" : until=="manual" ? "手动恢复":until+" 恢复"}
+}
+
+extension Family {
+    func pauseRequest(_ text:String)->Bool {
+        Self.calendarParser?.invokeMethod("pauseIntent",withArguments:[text])?.toBool()==true
+    }
+    private var pauseInput:[String:Any] {
+        let rows=topics.map{["id":$0.id,"subject":$0.subject,"title":$0.title,"unit":$0.unit]}
+        return ["base":Self.dayKey.string(from:.now),"lessons":rows,"rules":pauseRules,"fixed":paperFixed,"limits":book.studyLimits ?? [:],
+                "history":chat.dropLast().suffix(8).filter(\.user).map(\.text),
+                "current":context?.id ?? phoneReading?.id ?? "","value":book.paperStudy ?? ""]
+    }
+    func pauseTargets()->[StudyPauseTarget]{
+        guard let rows=Self.calendarParser?.invokeMethod("pauseTargets",withArguments:[pauseInput])?.toArray(),
+              let data=try? JSONSerialization.data(withJSONObject:rows),
+              let items=try? JSONDecoder().decode([StudyPauseTarget].self,from:data) else{
+            error="暂时无法读取课程和纸书，请检查课程库。";return []
+        }
+        return items
+    }
+    func proposePause(_ text:String,choice:[String:String]?=nil)->String{
+        openBook()
+        if pendingCalendar != nil{return "请先处理 Lumo 中待确认的安排。"}
+        let args:[Any]=[pauseInput,text,choice as Any? ?? NSNull()]
+        guard let action=Self.calendarParser?.invokeMethod("pauseAction",withArguments:args)?.toDictionary() else{return "无法读取排课信息，原安排未改。"}
+        if let error=action["error"] as? String{return error}
+        guard let rules=action["rules"] as? [String:String],let detail=action["detail"] as? String,let reply=action["reply"] as? String else{return "暂时无法修改，原安排未改。"}
+        let initial=calendarSettings,day=Self.dayKey.string(from:.now)
+        var next=initial
+        next.pauses=rules
+        if !deferredToday{next.replanDay=day}
+        if let value=action["paper"] as? String,!value.isEmpty{next.paper=value}
+        let edit=PhoneCalendarEdit(owner:workspaceID,day:day,before:initial,after:next,changedDaily:false,deferredTasks:nil)
+        pendingCalendar=PendingCalendar(edit:edit,detail:detail,reply:reply,undo:false,dates:datesBySubject)
+        return detail+"可以说“确认”或“取消”。"
     }
 }

@@ -156,7 +156,7 @@ globalThis.Surfaces=(()=>{
 globalThis.Workspace=(()=>{
  const routes=[
    ['calendar','#calendarDesk'],['deadlines','#deadlineDesk'],['cards','#cardDesk,#allQuery'],['graph','#graphDesk'],
-   ['exam','.paperLoading'],['books','.catalogBody,.outlineSections'],['review','.mistakePage'],['history','.recordPage'],
+   ['exam','.paperLoading'],['books','.catalogBody,.outlineSections,#pauseDesk'],['review','.mistakePage'],['history','.recordPage'],
    ['stars','#savedFind,.emptySaved'],['library','#sourceLibrary'],['vaults','#vaultForm'],
    ['settings','.preferences,#aiPrefs,#readingForm,#planPrefs,#studio,.looks,.collection'],
    ['today','#todaySheet'],['rest','.musicRest'],['import','.addCourse,#edition,#skillText,#picking']

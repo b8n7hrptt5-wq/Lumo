@@ -4,7 +4,7 @@
 
 [English](README.en.md)　·　[四端安装与验证](Docs/Build.md)　·　[提问和交流](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[反馈问题或建议](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
-[**2.0.3 更新说明**](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.3)　·　[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/Lumo-Mac-2.0.3.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/Lumo-Pocket-2.0.3-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/SHA256SUMS)
+[**2.0.6 更新说明**](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.6)　·　[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.6/Lumo-Mac-2.0.6.dmg)　·　[iPhone · iOS 17+ · 未签名 IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.6/Lumo-Pocket-2.0.6-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.6/SHA256SUMS)
 
 [安装说明](Docs/Build.md#packages)　Mac 版未经 Apple 公证。iPhone 版需自行签名。
 
@@ -26,14 +26,15 @@
 
 本地阅读无需密钥。Mac 的可选 AI 识别发送录音或图片前会询问。请别把姓名、密钥和私人讲义放进公开反馈。Apple 版界面可选简体中文、繁体中文、英语和日语，课程保留原文。
 
-## Mac 和 iPhone 更新到 2.0.3
+## Mac 和 iPhone 更新到 2.0.6
 
-- **接着上次没学完的地方读。** 今天只学了一半「速度」，又翻到下一章，明天续学仍会回到「速度」。做完并提交本节全部练习，或在正文末尾确认学完，才会记为完成。
-- **一句话开始学习。** 说「开始学习」就能进入待学课件。刚列出几个小节时，可以接着说「打开第二个」。问入口在哪儿时，Lumo 会先指路。
-- **给实体书设一个学完日期。** 试试「我用实体书学素描，3 月 21 日前学完」，再说「提前三天」。确认卡会改成 3 月 18 日。只加倒计时不会填入考试时间，也不会自动排课。
-- **改考试时间、重排课表前先核对。** 可以点按或说「确认」，也可以改口、取消。换了话题或课表已变，之前的确认就会失效。
+**物理下周再学，其他课照常。** 在 Mac「课程目录」或 iPhone「讲义」里选中物理，点「暂停整科」。可以定好恢复日期，也可以等想学时再说「帮我把物理恢复吧」。
 
-[查看完整更新说明](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.3)　·　[查看验证记录](Docs/Validation.md)
+- 同一学科的讲义和实体书一起暂停，原有进度保留。只想暂停一节课或一本书，打开「暂停与恢复」单独选择。恢复整科时，这些单独的设置仍然有效。
+- 今天没学完，可以说「把今天没学完的内容顺延到明天」。确认前能核对日期和任务，固定安排和考试日期保持不变。
+- 点开学科查看未完成的单元。实体书也有目录和进度，兼容的英语连续课表支持按整本书或多选任务管理。
+
+[查看完整更新说明](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.6)　·　[查看验证记录](Docs/Validation.md)
 
 ## 2.0 功能一览
 

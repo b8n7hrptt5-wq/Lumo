@@ -55,6 +55,14 @@ const Records=(()=>{
      return days.get(d);
    }
    for(const k of Object.keys(state.days||{}))if(valid(k))date(k);
+   if(state.paperStudy?.chain){
+     const engine=typeof BookBlocks==='undefined'?require('./book-blocks.js'):BookBlocks;
+     for(const row of engine.studyDays(state.paperStudy)){
+       if(!valid(row.day)||row.day>today)continue;
+       const d=date(row.day);d.paper=row.seconds;
+       d.active=(d.active||0)+row.seconds;
+     }
+   }
    const all=resultStats();
    for(const b of list){
      if(!subjects.has(b.subject))subjects.set(b.subject,{name:b.subject,units:[],sections:new Map(),done:0,...resultStats()});
@@ -133,6 +141,7 @@ const Records=(()=>{
  function dayLine(d){
    const bits=[];
    if(d.active!==null)bits.push('学习 '+duration(d.active));
+   if(d.paper)bits.push('其中纸书 '+duration(d.paper));
    if(d.stay!==null)bits.push((d.paired<d.active?'部分时段停留 ':'停留 ')+duration(d.stay));
    if(d.submits!==null)bits.push('首答 '+d.submits+' 题');
    if(d.reviews!==null)bits.push('重练 '+d.reviews+' 次');
@@ -165,17 +174,42 @@ const Records=(()=>{
    return '<details class="recordTopic"><summary>'+safe(title)+'<small>'+(caption?caption+'　·　':'')+evidence+'</small></summary>'+
      row(back,'回看正文',g.unit.title)+more(items,action,'题')+'</details>';
  }
- function track(s,more){
+ function subjectTile(name,done,count,unit,current,attr){
+   const pct=done>0&&done*100<count?'&lt;1':count?Math.min(done===count?100:99,Math.round(100*done/count)):0;
+   const face=typeof StudySchedule==='undefined'?'':StudySchedule.face(done===count?1:2);
+   return '<button type="button" class="progressTile" '+attr+'>'+
+     '<span class="progressTop">'+face+'<b>'+safe(name)+'</b><span>'+pct+'%</span></span>'+
+     '<span class="progressCount"><strong>'+done+'</strong> / '+count+' '+unit+'</span>'+
+     '<span class="progressChapter">'+safe(current)+'</span></button>';
+ }
+ function location(s,state){
+   const unit=s.units.find(x=>!x.done)||s.units.find(x=>x.b.id===globalThis.studyResume?.(s.name))||s.units.at(-1);
+   const b=unit.b,rec=state?.units?.[b.id];
+   const part=typeof Core==='undefined'?null:Core.nextSection(b,rec)||b.sections.find(x=>x.id===rec?.positions?.book?.section);
+   return {b,title:b.title+(part?' · '+part.title:'')};
+ }
+ function track(s,index,state){
+   return subjectTile(s.name,s.done,s.units.length,'单元',location(s,state).title,'data-subject="'+index+'"');
+ }
+ function subjectPage(s,state,more){
    const sections=[...s.sections.values()].sort((a,b)=>b.weak.length-a.weak.length||b.improved.length-a.improved.length);
-   const pct=Math.round(100*s.done/s.units.length);
-   const active=s.units.find(x=>!x.done)||s.units.find(x=>x.b.id===globalThis.studyResume?.(s.name))||s.units.at(-1);
-   const b=active.b,loc=typeof st==='undefined'?null:st.units?.[b.id]?.positions?.book;
-   const chapter=typeof st==='undefined'?null:Core.nextSection(b,st.units?.[b.id])||b.sections.find(x=>x.id===loc?.section);
-   return '<section class="progressTile"><div class="progressTop"><b>'+safe(s.name)+'</b><span>'+pct+'%</span></div>'+
-     '<div class="progressCount"><strong>'+s.done+'</strong> / '+s.units.length+' 单元</div>'+
-     '<p class="progressChapter">'+safe(b.title+(chapter?' · '+chapter.title:''))+'</p>'+
-     '<div class="progressLinks">'+act('continueUnit:'+b.id,s.done===s.units.length?'回看':'继续学习','link')+
-     '<details class="recordSubject"><summary>详情</summary>'+
+   const {b,title}=location(s,state),left=s.units.length-s.done;
+   function entry(u){
+     const rec=state.units?.[u.b.id]||{},rows=Core.sections(u.b,rec);
+     const done=rows.filter(r=>r.done).length;
+     const summary=u.done?'已完成':done||rec.positions?.book||u.total||u.written.total?'学习中':'未学习';
+     const label='<span>'+safe(u.b.title)+'</span><small>'+summary+(rows.length?' · '+done+' / '+rows.length+' 节':'')+'</small>';
+     if(!rows.length)return act('switch:'+u.b.id,label,'bookUnit');
+     return '<details class="bookEdition"><summary>'+label+'</summary>'+
+       rows.map(({s,done})=>act('starGo:'+u.b.id+':'+s.id,'<span>'+safe(s.title)+'</span><small>'+(done?'已完成':'未完成')+'</small>','bookUnit')).join('')+
+       (u.total||u.written.total?'<small class="unitScore">'+accuracy(u)+(u.total&&u.written.total?' · 书面题 '+u.written.total+' 道':'')+'</small>':'')+'</details>';
+   }
+   return '<div class="bookShelf"><div class="bookOverview"><div><strong>'+safe(s.name)+'</strong><small>'+s.done+' / '+s.units.length+' 单元</small></div>'+
+     '<progress aria-label="单元完成进度" value="'+s.done+'" max="'+s.units.length+'"></progress>'+
+     '<small>'+(left?'还剩 '+left+' 个单元':'全部单元已完成')+'</small>'+
+     act('continueUnit:'+b.id,'<span>'+(left?'继续学习':'回看')+'　'+safe(title)+'</span><span aria-hidden="true">›</span>','bookContinue')+
+     '<details class="bookTitles" open><summary>课程目录 · '+s.units.length+' 个单元</summary>'+more(s.units,entry,'单元')+'</details></div></div>'+
+     (s.total||s.written.total||s.pending||s.unknown?'<details class="subjectResults"><summary>练习记录</summary>'+
      (s.total?'<small>'+accuracy(s)+'</small>':'')+
      (s.total||s.written.total?'<div class="evidence">'+
        (s.total?'<small>选择题首答独立答对率 '+(100*s.clean/s.total).toFixed(1)+'%'+
@@ -185,8 +219,7 @@ const Records=(()=>{
          ratio(s.written.reviewRight,s.written.reviewed):'')+'</small>':'')+
        more(sections,g=>topic(g,more),'小节')+'</div>':'')+
      (s.pending||s.unknown?'<small>另有 '+s.pending+' 题待核，'+s.unknown+' 题首答记录不完整，均未判分。</small>':'')+
-     '<details class="recordUnits"><summary>查看全部单元</summary>'+
-     more(s.units,u=>row('switch:'+u.b.id,u.b.title,(u.done?'已完成':'未完成')+(u.b.questions.length?' · '+accuracy(u)+(u.total&&u.written.total?' · 书面题 '+u.written.total+' 道':''):' · 无单元练习')),'单元')+'</details></details></div></section>';
+     '</details>':'');
  }
  function bars(week,selected){
    const max=Math.max(1,...week.map(d=>d.active||0));
@@ -199,7 +232,7 @@ const Records=(()=>{
  }
  // Keep a large imported workbook from turning the first paint into
  // thousands of hidden buttons. Further groups are built only on request.
- function render(m,pages=[]){
+ function render(m,pages=[],state){
    function more(list,rowFor,noun,from=0,step=20){
      const end=Math.min(list.length,from+step);
      let text=list.slice(from,end).map(rowFor).join('');
@@ -209,6 +242,7 @@ const Records=(()=>{
      }
      return text;
    }
+   m.more=more;
    const {week,history,subjects,all}=m;
    const active=sum(week,'active'),paired=sum(week,'paired'),stay=sum(week,'stay');
    const total=sum(history,'active'),done=subjects.reduce((a,s)=>a+s.done,0),units=subjects.reduce((a,s)=>a+s.units.length,0);
@@ -220,7 +254,7 @@ const Records=(()=>{
      '<div class="recordAxis"><small>每日有效学习 · 分钟</small><small>— 未记录</small></div>'+
      '<div class="recordChart">'+bars(week,6)+'</div>'+
      '<div id="recordDate" aria-live="polite">'+dayDetail(week[6])+'</div></section>'+
-     '<details class="recordNote"><summary>时间是怎么算的？</summary><small>有效学习按读书、练习和复习时运行的计时器统计，无法判断注意力。停留另计当天已开始学习后，页面在前台暂停的时间。切走最多续计 5 秒，菜单、模考和休眠不计。'+
+     '<details class="recordNote"><summary>时间是怎么算的？</summary><small>有效学习按读书、练习、复习和纸书实际计时统计，无法判断注意力。停留另计当天已开始学习后，页面在前台暂停的时间。切走最多续计 5 秒，菜单、模考和休眠不计。'+
      (old?'旧版缺失的计时和暂停记录无法补算。':'')+'</small></details>'+
      (m.mastery&&masteryAPI()?masteryAPI().render(m.mastery,more):'')+
      '<div data-record-start></div>'+(units?'<p>完成 '+ratio(done,units)+' 个单元'+(all.total?'　·　选择题首次独立答对 '+ratio(all.clean,all.total):'')+'</p>':'')+
@@ -229,8 +263,8 @@ const Records=(()=>{
      (all.again?'<p>还有 '+all.again+' 题首次独立答对，跨日重练时没再独立做对。</p>':'')+
      (all.total>all.clean||all.again||all.written.total>all.written.right||all.pending?
        act('review','查看错因与重练记录','link recordReview'):'')+
-     (units?'<div class="progressTiles">'+subjects.map(s=>track(s,more)).join('')+'</div>':
-       '<p>当前目录没有单元。</p>'+act('studio','添加或恢复课程','link'))+
+     '<div class="progressTiles">'+subjects.map((s,i)=>track(s,i,state)).join('')+'</div>'+
+     (units?'':'<div class="progressEmpty"><p>当前目录没有单元。</p>'+act('studio','添加或恢复课程','link')+'</div>')+
      '<details class="recordNote"><summary>哪些题算独立答对？</summary><small>只看当前目录的单元选择题。第一次提交就答对、未看答案、没标蒙才算。选「不会」也算一次首答。待核和首答不完整的题不判分。重练按每题最近一次有完整记录的结果统计，当天先错或蒙过再答对不算独立。重练不会改写首答，也不代表已掌握。'+
      (all.undated?'有 '+all.undated+' 道首答缺少可用日期，只计入累计结果。':'')+'整卷模考另计。</small></details>'+
      '<details class="recordArchive"><summary>全部历史　<small>累计学习 '+duration(total)+'</small></summary>'+
@@ -241,8 +275,20 @@ const Records=(()=>{
  }
  function open(list,state,today,lookup,period){
    const model=collect(list,state,today,lookup),pages=[];
-   show(render(model,pages));panel.classList.add('records');
+   show(render(model,pages,state));panel.classList.add('records');
    const body=panel.querySelector('.recordPage');
+   const tiles=body.querySelector('.progressTiles');
+   const paper=state.paperStudy&&StudySchedule.chain.catalog(StudySchedule.paperState(state.paperStudy));
+   const paperNames=paper?[...new Set([...paper.books,...paper.ordinary].map(b=>b.subject))]:[];
+   for(const [i,name] of paperNames.entries()){
+     const books=paper.books.filter(b=>b.subject===name),plans=paper.ordinary.filter(b=>b.subject===name);
+     const count=books.length?paper.total:plans.length,done=books.length?paper.done:plans.filter(p=>p.state==='done').length;
+     const current=books.length?paper.current:plans.find(p=>p.state!=='done')?.title;
+     tiles.insertAdjacentHTML('beforeend',subjectTile(name+' · 实体书',done,count,books.length?'项':'本',current||'已完成','data-paper-subject="'+i+'"'));
+   }
+   if(paperNames.length)body.querySelector('.progressEmpty')?.remove();
+   const detail=document.createElement('section');
+   detail.className='subjectPage';detail.hidden=true;
    const switches=document.createElement('nav');switches.className='recordTabs';switches.setAttribute('aria-label','记录范围');
    const areas=[['近七日',body.firstElementChild],['各科进度',body.querySelector('[data-record-start]')],['考点',body.querySelector('.mastery')],['历史',body.querySelector('.recordArchive')]].filter(([,node])=>node);
    if(typeof ClassReport!=='undefined'){
@@ -258,7 +304,10 @@ const Records=(()=>{
      if(found>=0)group=found;
      assignments.set(section,group);
    }
+   const pageCount=pages.length;
+   body.append(detail);
    const select=index=>{
+     detail.hidden=true;detail.replaceChildren();pages.length=pageCount;
      for(const [section,tab] of assignments){
        section.hidden=index!==tab||section.classList.contains('foot');
        if(tab===index&&section.classList.contains('recordArchive'))section.open=true;
@@ -273,7 +322,22 @@ const Records=(()=>{
      button.onclick=()=>select(i);switches.append(button);
    });
    body.before(switches);select(['日报','周报','月报'].includes(period)?0:Math.max(0,progressIndex));
-   panel.querySelector('.recordPage').onclick=e=>{
+   const drill=tile=>{
+     const offset=panel.scrollTop;
+     for(const section of sections)section.hidden=true;
+     const name=paperNames[tile.dataset.paperSubject];
+     const shelf=name&&PaperSession.shelf(state.paperStudy,{subject:name});
+     detail.innerHTML='<button class="link backToSubjects">‹　各科进度</button>'+
+       (shelf?shelf.html:subjectPage(model.subjects[tile.dataset.subject],state,model.more));
+     detail.hidden=false;
+     if(shelf)shelf.bind(detail,route=>StudyDesk.paperOpen(route,()=>open(list,state,today,lookup,period)));
+     const back=detail.querySelector('.backToSubjects');
+     back.onclick=()=>{select(progressIndex);panel.scrollTop=offset;tile.focus({preventScroll:true})};
+     panel.scrollTop=0;back.focus({preventScroll:true});
+   };
+   body.onclick=e=>{
+     const tile=e.target.closest('.progressTile');
+     if(tile)return drill(tile);
      const trigger=e.target.closest('[data-record-more]');
      if(!trigger)return;
      const page=pages[Number(trigger.dataset.recordMore)];

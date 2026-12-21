@@ -13,6 +13,7 @@ globalThis.LumoAssistant=(()=>{
    return {all,todo,ordered:first?[first,...rest]:todo,total:todo.reduce((n,t)=>n+t.minutes,0),first};
  }
  function agenda(q){
+   if(st.deferredStudy?.from===day()&&st.studyLimits?.[day()]===0)return {line:'今天未完成的任务已顺延，从 '+st.deferredStudy.target+' 继续。现在也可以直接打开讲义。'};
    const {all,todo,ordered,total}=schedule(),name=subject(q);
    const tasks=ordered.filter(t=>(!name||name===t.subject)&&(!/复习/.test(q)||t.kind!=='learn'));
    const ordinal=q.match(/第([零一二两三四五六七八九十\d]+)(?:个|项|节|门)/);
@@ -230,8 +231,9 @@ globalThis.LumoAssistant=(()=>{
    if(['resume','quiz','outline','demo','lessonMedia'].includes(key)&&(typeof book==='undefined'||!book))return {line:'先选一门课吧。',offer:'books'};
    if(key==='resume'){
      Tutor.close();Guide.end();
-     const b=books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed)||book;
-     switchTo(...Core.resumePath(b,st.units[b.id]));
+     const b=books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed&&Planner.schedulable(b,st,day()))||books.find(b=>b.subject===book.subject&&Planner.schedulable(b,st,day()));
+     if(!b)return {line:'这门课已暂停排课。'};
+     switchTo(...Core.resumePath(b,st.units[b.id],s=>Planner.allowed(st,b,s,day())));
      return {handled:true};
    }
    if(key==='demo'||key==='lessonMedia'){
@@ -355,8 +357,27 @@ globalThis.LumoAssistant=(()=>{
  }
  function direct(text){
    const request=StudyDialogue.direct(text,[...pages.keys()]);
+   if(request?.agenda)return agenda(text);
+   const q=normalize(text);
+   if(/^(?:(?:设置|开|设|定|来|开始)?(?:一个|个)?(?:倒?计时器?|定时器?)?(?:为)?[零一二两三四五六七八九十半\d]+(?:秒钟?|分钟|小时)(?:的?闹钟|的?倒?计时器?|后提醒我|后叫我)|(?:暂停|取消|继续|恢复|停止)倒?计时器?)$/.test(q))return run(text);
+   if(recent?.wrong&&/^(?:看|看看|看一下|打开|找|找到|回到)(?:刚才|上一道|之前)(?:那道|的|那道做错的)?错题$/.test(q)){
+     const linked=follow('看看刚才那道错题');
+     if(linked)return linked;
+   }
    if(request?.page)return navigate(pages.get(request.page));
    if(request?.index&&recent)return tool({name:'topic',index:request.index},text);
+   const lesson=StudyDialogue.lessonRequest(text,subjects());
+   if(lesson){
+     if(!lesson.keyword){
+       const pool=books.filter(b=>b.subject===lesson.subject&&Planner.schedulable(b,st,day()));
+       if(!pool.length&&books.some(b=>b.subject===lesson.subject))return {line:'这门课已暂停排课。'};
+       const b=pool.find(b=>!st.units[b.id]?.completed)||pool[0];
+       if(!b)return {line:'这门课还没有讲义。'};
+       Tutor.close();Guide.end();switchTo(...Core.resumePath(b,st.units[b.id],s=>Planner.allowed(st,b,s,day())));
+       return {handled:true};
+     }
+     return program([{name:'select',source:'lesson',...lesson},{name:'read'}],text);
+   }
    return null;
  }
  function tool(call,text,offer){

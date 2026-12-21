@@ -6,7 +6,7 @@ contents=app/'Contents'
 resources=contents/'Resources'
 info=plistlib.loads((contents/'Info.plist').read_bytes())
 assert info['CFBundleIdentifier']=='study.luma.mac'
-assert info['CFBundleShortVersionString']=='2.0.3' and info['CFBundleVersion']=='66'
+assert info['CFBundleShortVersionString']=='2.0.6' and info['CFBundleVersion']=='71'
 for key in ('NSMicrophoneUsageDescription','NSSpeechRecognitionUsageDescription'):
     assert info[key].strip(),key
 assert set(subprocess.check_output(['lipo','-archs',contents/'MacOS/Luma'],text=True).split())=={'arm64','x86_64'}

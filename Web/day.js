@@ -44,7 +44,7 @@ const Today=(()=>{
    const time=Date.now(),from=tickAt;
    tickAt=time;
 
-   if(globalThis.MeetLuma?.active()||Exam.visible()||!st||!book||(paused&&blurAt!==null)||(!run&&(!reader()||panel.open)))return;
+   if(document.querySelector('.paperSession')||globalThis.StudyDesk?.blockStatus?.().due?.since||globalThis.MeetLuma?.active()||Exam.visible()||!st||!book||(paused&&blurAt!==null)||(!run&&(!reader()||panel.open)))return;
    // A sleeping WebView can deliver the five-second native pause much later.
    const until=blurAt===null?time:Math.min(time,blurAt+5000);
    const delta=(until-from)/1000;
@@ -116,7 +116,7 @@ const Today=(()=>{
  }
  function begin(){
    tickAt=wallAt=Date.now();
-   setInterval(()=>{record();rollover();morningIdle();},5000);
+   setInterval(()=>{record();void globalThis.StudyDesk?.checkBlocks?.().catch(failure);if(document.querySelector('.paperSession')||globalThis.StudyDesk?.blockStatus?.().due?.since)return;rollover();morningIdle();},5000);
    page.addEventListener('scroll',onScroll,{passive:true});
    panel.addEventListener('close',()=>{
      if(panel.open)return;
@@ -184,7 +184,7 @@ const Today=(()=>{
    const needed=plan.tasks.reduce((n,t)=>n+(t.done||t.optional?0:t.minutes),0);
    const room=Math.min(cfg.extra,plan.remainingTotal-needed);
    if(room<=0||needed>plan.remainingCore)return;
-   return Exam.suggestion(reservedPapers,st.exams,cfg,day(),new Set(books.map(b=>b.subject)),plan.tasks,room,
+   return Exam.suggestion(reservedPapers,st.exams,cfg,day(),new Set(books.filter(b=>!Planner.held(st,'subject:'+b.subject,day())).map(b=>b.subject)),plan.tasks,room,
      new Date(day()+'T00:00:00').getTime(),now().nowMinutes);
  }
  function reserveLink(slot){
@@ -200,6 +200,7 @@ const Today=(()=>{
    return seconds>=60?'已学 '+clock(Math.floor(seconds/60)):seconds>0?'已学不到 1 分钟':'';
  }
  function resting(p){
+   if(st.deferredStudy?.from===p.day&&st.studyLimits?.[p.day]===0)return "今天未完成的任务已顺延";
    const settings=p.settings;
    const choices=[...new Set(books.map(b=>b.subject))].map(subject=>
      Planner.subjectPlan(settings,subject,p.day,now())).filter(x=>x.enabled);
@@ -389,6 +390,7 @@ const Today=(()=>{
    }
  }
  function launch(extra=false,selected=null){
+   if(!selected&&globalThis.StudyDesk?.startBlock?.())return;
    record();cancelPending();resume();
    Tutor.leave();
    st.earlyEnd=null;
@@ -408,11 +410,13 @@ const Today=(()=>{
    }
    if(task?.kind==='review')return practice(task);
    const lesson=task&&find(task.bookId);
-   if(lesson)return switchTo(...Core.resumePath(lesson,st.units[lesson.id]));
+   if(lesson)return switchTo(...Core.resumePath(lesson,st.units[lesson.id],s=>Planner.allowed(st,lesson,s,day())));
    sheet();
  }
  function sheet(expandChanges=false){
-   if(!books.length)return show('<h2>今日安排</h2>'+row('import','打开资料'));
+   const status=globalThis.StudyDesk?.blockStatus?.(),slot=status?.entry;
+   const listBlock=status?.late?'<button class="todayBooks" data-act="paperPlans">英语 · '+safe(status.g.date)+' 待补排</button>':slot?'<button class="todayBooks" data-act="paperPlans"><b>英语 · 纸书</b>'+slot.rows.map(r=>'<span data-plan="'+r.id+'">'+(r.done?'✓ ':'')+safe(r.name)+'</span>').join('')+'</button>':'';
+   if(!books.length)return show('<h2>今日安排</h2>'+listBlock+row('import','打开资料'));
    const {p,next,extra}=agenda();
    const list=p.tasks, pending=list.filter(t=>!t.done&&!t.optional);
    const amount=Math.min(p.remainingCore,pending.reduce((s,t)=>s+t.minutes,0));
@@ -443,6 +447,7 @@ const Today=(()=>{
    const rest=act('short','我现在学不进去','link')+act('rest','休息一下','link')+
      (st.earlyEnd===day()?'':act('endDay','今天先到这里','link'));
    show(`<div id="todaySheet" class="${active?'studying':'atRest'}"><h2>今日安排</h2>
+     ${listBlock}
      <p class="lead">${safe(next?name(next):resting(p))}</p>
      ${description?'<small class="dayEstimate">'+safe(description)+'</small>':''}
      <div class="dayAction">${cta}</div>

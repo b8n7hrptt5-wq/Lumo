@@ -1,5 +1,13 @@
 # Lumo 验证记录
 
+## v2.0.6 · Mac（71）和 iPhone（35）
+
+- 66 项自动检查通过。另跑了 8 组页面测试，覆盖暂停与恢复、顺延、日历、跨天续学、常用页面、语音提交、实体书和学科设置。
+- 在 iPhone 模拟器里核对了 13 项操作，包括单独暂停一节、整科同时暂停讲义和实体书、保留其他学科、自动与手动恢复、拒绝过期确认。另通过界面点按测试，检查了重新打开后的状态。
+- 使用独立课表副本测试连续学习，核对任务顺序、部分完成、时间不足时保留整段待排和撤销。仓库不附带该课表。运行 `node --test Tests/study-pauses.cjs` 可复查不依赖个人数据的排课用例。
+- 核对了 Mac 双架构安装镜像、签名、资源文件和 iPhone 主程序与小组件的版本。公开 IPA 未附开发者签名或个人描述文件。使用另一份本地签名包完成 iPhone 原位更新，并回读核对应用数据。Mac 原位更新后也比对了课程库和学习记录。
+- 对话测试从语音转写结果开始，未验证真机麦克风和各类口音。没有穷尽所有第三方签名工具和跨设备同步组合。
+
 ## v2.0.3 · Mac（66）和 iPhone（30）
 
 - 发布源码通过 66 项自动检查。另跑了语音提交、倒计时确认、常用页面、跨日续学、实体书陪学和试卷中心 6 组页面测试。iPhone 还检查了重复转写、取消、超时保留草稿、课后报告与背诵功能。
@@ -83,6 +91,8 @@ Mac 为 1.0.20（53），iPhone 和小组件为 0.6.10（16）。Windows x64 与
 未用真实 API 账户测试本次模型回复，没有测试所有设备、系统版本、各家安卓文件选择器或真实打印机。iCloud 的目录判断与附件打包经过本地测试，无法覆盖跨网络同步延迟与冲突。自动检查能发现格式、数字和部分公式问题，仍需核对改写含义。
 
 ## English
+
+Version 2.0.6 passed 66 automated checks and eight browser suites. The iPhone simulator covered 13 scheduling cases, including partial pauses and resuming by date. We checked in-place upgrades on Mac and iPhone, compared saved data, and verified package resources. Voice-command checks used transcribed text. Live microphone accuracy and all cross-device sync combinations remain unverified.
 
 Version 2.0.3 passed 66 automated checks and six browser scenarios. Seven transcribed turns were replayed in isolated Mac and iOS simulator sessions, with separate DeepSeek requests for comparison. The checks covered navigation, confirmation and saved data. A locally signed iPhone upgrade preserved the eight files checked. The public IPA is unsigned. These checks do not cover live microphone accuracy, every signing tool or cross-device sync.
 

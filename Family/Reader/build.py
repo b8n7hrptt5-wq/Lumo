@@ -13,7 +13,7 @@ output=Path(sys.argv[1])
 output.parent.mkdir(parents=True,exist_ok=True)
 output.write_text((here/'lesson.html').read_text(encoding='utf8').replace('@css@',read('formula.css')+read('reading-lab.css')).replace('@digest@',digest).replace('@script@',script),encoding='utf8')
 
-room='\n;\n'.join(read(n) for n in ['schedule.js','character.js','atlas.js','paper-session.js','study-exchange.js'])+'\n;\n'+read('practice-room.js')+"""
+room='\n;\n'.join(read(n) for n in ['book-blocks.js','schedule.js','character.js','atlas.js','paper-session.js','study-exchange.js'])+'\n;\n'+read('practice-room.js')+"""
 let mounted=false,activePaperGuard=null;
 function maySendPaper(){
   return !!activePaperGuard && !!document.querySelector('.practiceRoom[open][data-page="build"]') && !!activePaperGuard();
@@ -29,7 +29,7 @@ function mountRoom(payload,request){
   const channel=window.webkit.messageHandlers.practice;
   if(request.startsWith('paper:')){
     const cmd=request.slice(6);
-    PaperSession.open({...data.paper,handoff:id=>channel.postMessage({paperStudy:id}),save:value=>channel.postMessage({paperValue:JSON.stringify(value)}),
+    PaperSession.open({...data.paper,pauses:()=>channel.postMessage({studyPauses:true}),handoff:id=>channel.postMessage({paperStudy:id}),save:value=>channel.postMessage({paperValue:JSON.stringify(value)}),
       ask:q=>channel.postMessage({paperAsk:JSON.stringify(q)}),close:()=>channel.postMessage({close:true})},
       StudySchedule.paperIntent(cmd)||cmd);
     mounted=true;return;
@@ -45,7 +45,7 @@ output.with_name('Practice.html').write_text(f"""<!doctype html><html lang="zh-H
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'sha256-{digest}'">
 <style>{read('practice-room.css')}{read('paper-session.css')}</style><body><script>{room}</script></body></html>""",encoding='utf8')
-output.with_name('Schedule.js').write_text(read('schedule.js')+'\n;\n'+read('dialogue.js'),encoding='utf8')
+output.with_name('Schedule.js').write_text(read('book-blocks.js')+'\n;\n'+read('schedule.js')+'\n;\n'+read('dialogue.js'),encoding='utf8')
 
 # The phone can import unit files directly, not Mac packages or install scripts.
 source=web.parent/'Skills'/'luma-import'

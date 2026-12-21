@@ -125,7 +125,7 @@ const Panels=(()=>{
       voice:'<h3>聊天与学习</h3><p class="prefHelp">答疑、出题和讲解共用文字模型。先设置月预算，再选择服务商。</p>'+CloudVoice.providerRow(row('aiSettings','文字模型与预算',Tutor.provider()+' · '+(Tutor.enabled('chat')||Tutor.enabled('plan')?'用量与授权':'未启用')),Tutor.provider()==='DeepSeek'?'deepseek':null,'DeepSeek')+'<h3>朗读与录音</h3>'+CloudVoice.controls()+'<h3>听写与识图</h3>'+CloudVoice.providerRow(row('modelHub','硅基流动','共用密钥、各用途的模型和音色'),'siliconflow','硅基流动'),
       memory:'<h3>学习偏好</h3>'+row('memory','学习偏好与记忆','查看、改写或清除记忆')+row('studySkills','学习技能','排课、复盘和答疑')+
         toggle('speakMorning','自动播报晨间复盘')+toggle('autoMic','点 Lumo 直接开麦')+'<p class="dim">启用答疑后可用。本机转写，说完自动发送。播放时暂停收音，按空格可打断提问。</p>',
-      files:row('studio','课程设置','切换版本、排序、隐藏或删除单元')+row('vaults','切换课程库',Vaults.title())+row('backups','备份与恢复','iCloud 云盘或自选文件夹')+'<p class="dim">学习记录保存在这台 Mac 上。</p>',
+      files:row('studio','课程设置','调整单元顺序、隐藏单元或删除学科')+row('vaults','切换课程库',Vaults.title())+row('backups','备份与恢复','iCloud 云盘或自选文件夹')+'<p class="dim">学习记录保存在这台 Mac 上。</p>',
       keys:[['切换课程库','⌘ K'],['Lumo','⌘ T'],['课程目录','⌘ L'],['单元详情','⌘ J'],['文字答疑','D 然后 Z'],['打断讲解或朗读并开麦提问','空格'],['书写工具','⌘ B'],['撤销笔迹','⌘ Z'],['打开资料','⌘ O'],['默认大小','⌘ 0'],['选答案','数字键'],['提交当前题','回车'],['退出练习','Esc']].map(([a,b])=>'<div class="settingSwitch">'+a+'<kbd>'+b+'</kbd></div>').join('')
     };
     show(`<h2>设置</h2><div class="preferences"><nav aria-label="设置类别"><input type="search" id="settingFind" placeholder="搜索设置" aria-label="搜索设置">${tabs.map(([id,name,shape])=>`<button data-pref="${id}" aria-pressed="${id===tab}">${icon(shape)}${name}</button>`).join('')}</nav><div class="prefContent">${tabs.map(([id])=>`<section data-pane="${id}" ${tab===id?'':'hidden'}>${sections[id]}</section>`).join('')}</div></div>`);
