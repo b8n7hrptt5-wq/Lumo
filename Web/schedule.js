@@ -152,6 +152,66 @@ const StudySchedule=(()=>{
  function paperSeconds(a,now=Date.now()){
    return Math.min(a.goal,a.elapsed+(a.since?Math.max(0,Math.floor((now-a.since)/1000)):0));
  }
+ // Only the host writes changes. A conversation can be interrupted without marking a book done.
+ function paperTurn(payload,session,text,logID,base=today(),now=Date.now()){
+   const data=paperState(payload.value);
+   const agenda=()=>paperDays(data,base,payload.budget,payload.limits,payload.fixed,payload.used,1).days[base]||[];
+   const due=()=>data.active?.plan||agenda().find(x=>!x.past)?.plan;
+   const q=text.trim().replace(/[\s，。！,！!~～吧呀啊]/g,'').replace(/啦$/,'了');
+   const begin=/^(?:请|好|好的|我|要|现在|那就|准备好了)*(?:开始|继续|接着|恢复)(?:学|上课|学习|计时|陪学|下一课|读书)?$|^(?:准备好了|拿好了|拿出来了|书拿好了|可以开始了|好|好了)$/;
+   const next=/^(?:好的?|那就|请|我|直接)*(?:下一(节课?|课)|继续下一(节课?|课)|开始下一(节课?|课)|接着上课)$/;
+   const intro=p=>'接下来学'+p.subject+'，请拿出'+(p.name===p.subject?'课本':'《'+p.name+'》')+'。'+
+     (data.logs.find(l=>l.plan===p.id&&l.note)?.note?'上次记到「'+data.logs.find(l=>l.plan===p.id&&l.note).note.slice(0,60)+'」。':'')+
+     '准备好了就说“开始学习”。';
+   if(session?.next){
+     if(next.test(q)||begin.test(q)||/^(可以|好|行|嗯|继续)$/.test(q))return {advance:true};
+     if(/先不|等会|不学|休息|暂停/.test(q))return {line:'好，先休息一下。'};
+     return null;
+   }
+   const opening=!session;
+   if(opening&&!/^(?:现在|我要|帮我)?(?:开始学习|开始上课|下一课|继续学习|开始陪学|开始读书|学实体书)$/.test(q))return null;
+   const id=session?.plan||due();
+   if(!id)return null;
+   const p=data.plans.find(x=>x.id===id),a=data.active;
+   if(!p||p.paused&&!a)return {line:'这项计划已经变更，请重新选择。'};
+   if(a&&a.plan!==id)return {line:'还有一本书在计时，请先结束这次学习。'};
+   const stay=(line,changed=false,feedback=false)=>({session:{plan:id,feedback},line,...(changed?{save:data}:{})});
+   if(opening||text===''){
+     if(!a)return stay(intro(p));
+     return stay('继续学'+paperLabel(p)+'。'+(a.since?'正在计时，学完了告诉我。':'说“继续”恢复计时，或说“学完了”记录进度。'));
+   }
+   if(!a&&/^(取消|算了|先不学了?|下次再学)$/.test(q))return {line:'好，这节课先留在今天的安排里。'};
+   if((begin.test(q)&&!session.feedback)||/^(继续计时|我还没学完|还没学完|继续读|先不结束)$/.test(q)){
+     data.active??={plan:id,day:base,elapsed:0,goal:p.minutes*60,since:0};
+     if(data.active.since)return stay('已经在计时了。学完了告诉我。');
+     data.active.since=now;
+     return stay('开始了。今天学 '+p.minutes+' 分钟，遇到不懂的地方可以直接问我。',true);
+   }
+   if(!a)return null;
+   const end=/^(?:我|这节课|今天|书|已经)*(?:学完了?|学好了?|读完了?|看完了?|结束学习|结束计时|完成了|就到这里|学到这儿了?)$/;
+   if(/^(?:请|帮我)?(?:暂停|停一下|休息一下|暂停计时|先暂停|先休息)$/.test(q)){
+     a.elapsed=paperSeconds(a,now);a.since=0;
+     return stay('计时已暂停。回来后说“继续”就好。',true);
+   }
+   if(end.test(q)&&!session.feedback){
+     a.elapsed=paperSeconds(a,now);a.since=0;
+     return stay('今天读到哪里了？可以说页码、收获，或者说“不记笔记”。',true,true);
+   }
+   if(/^(?:学了多久|还剩多久|还剩几分钟|计时多久了)[?？]?$/.test(q))return stay('已学 '+Math.floor(paperSeconds(a,now)/60)+' 分钟，还剩 '+Math.ceil((a.goal-paperSeconds(a,now))/60)+' 分钟。',false,session.feedback);
+   if(!session.feedback&&!/^(?:我)?(?:学完了|读完了|看完了)[，,。 ]/.test(text.trim()))return null;
+   if(/^(?:取消|先不记录|别记|不想结束|先别结束|不要保存|先不保存|不保存)$/.test(q))return stay('还没保存，计时已暂停。说“继续”可以接着学。');
+   if(/[?？]|为什么|怎么|没懂|没明白|不理解|帮我讲|别记|还没学完|不想结束|不要保存|排课|考试时间|课表|确认|打开|取消|先不结束/.test(text))return null;
+   const skip=next.test(q)||/^(不用记了?|不记笔记|跳过|不用了|没有|没了|不记了|保存|完成)$/.test(q);
+   const duration=q.match(/(?:实际|这次|我)?(?:学了|读了)(\d{1,3})分钟/);
+   const seconds=duration?Number(duration[1])*60:Math.max(1,paperSeconds(a,now));
+   if(seconds>28800||seconds<1)return stay('请告诉我实际学习的分钟数，范围是 1 到 480。',false,true);
+   data.logs.unshift({id:logID,plan:p.id,name:p.name,subject:p.subject,day:a.day,seconds,note:skip?'':text.trim().slice(0,500)});
+   data.active=null;
+   const other=data.plans.find(x=>x.id===due());
+   const line='已记下'+p.subject+'这次的学习进度。';
+   return other?{save:data,line:line+intro(other),session:{plan:other.id}}:
+     {save:data,line,finished:true,advance:next.test(q)};
+ }
  function project(groups,start,minutes,used=0,limits={},now=new Date(),fixed=[],paper=null){
    const calendar=new Map(),queue=[],stats=[];
    const put=(d,item)=>{if(!calendar.has(d))calendar.set(d,[]);calendar.get(d).push(item)};
@@ -275,6 +335,7 @@ const StudySchedule=(()=>{
      return s.startsWith('下')||s.startsWith('周')&&day<base?add(day,7):day;
    };
    if(/^(?:我)?(?:现在)?每天(?:排了|安排了|学|学习)(?:多久|多长时间|多少分钟)[?？]?$/.test(q))return {askDaily:true};
+   if(/^撤销(?:刚才的?|上次的?)?(?:日历调整|考试设置|时间设置|日历设置)$/.test(q))return {undo:true};
    if(/^(?:撤销|取消)(?:刚才|上次)(?:的)?(?:那次|那次修改|修改|时间设置|日历调整|考试设置|日历设置)?$/.test(q))return {undo:true};
    let m=q.match(/^(每天|每日|刚才说错了[，,]?)(?:改成|改为|设为|是)?(?:学习|学|安排)?(\d{1,3})分钟$/);
    if(m)return +m[2]>0&&+m[2]<=480?{daily:+m[2],correction:m[1].startsWith('刚才')}:{error:'每天可设置 1 到 480 分钟。'};
@@ -288,7 +349,7 @@ const StudySchedule=(()=>{
    if(m)return +m[2]>480?{error:'每天最多可安排 480 分钟。'}:{date:dateFor(m[1]),minutes:m[2]==='十'?10:+m[2]};
    const subject=subjects.slice().sort((a,b)=>b.length-a.length).find(s=>q.startsWith(s));
    if(!subject)return null;
-   const rest=q.slice(subject.length).replace(/[，,](?:原来的?)?(?:复习|学完)(?:目标|截止日)?(?:不变|别动|不动)$/,'');
+   const rest=q.slice(subject.length).replace(/[，,](?:原来的?)?(?:复习|学完)(?:日期|目标|截止日)?(?:先)?(?:不变|别动|不动)$/,'');
    m=rest.match(/^(考试时间|考试日期|开考时间|考试|复习截止日|学完目标|复习目标)?(?:改到|改成|改为|设在|设为|定在|是|在)?(\d{4}-\d\d-\d\d|[下本这]?周[一二三四五六日天]|今天|明天|后天)(?:(上午|下午|晚上|中午)?(\d{1,2}|[一二两三四五六七八九]|十[一二]?)(?:点|[:：])(\d\d|半)?分?)?(开考|考试|考|学完|复习完)?$/);
    if(!m||!m[1]&&!m[6])return null;
    const field=s=>s.includes('复习')?'review':s.includes('学完')?'learn':'exam';
@@ -303,6 +364,159 @@ const StudySchedule=(()=>{
    if(m[3])h=h%12+(m[3]==='上午'?0:12);
    return {subject,key,value:d+'T'+String(h).padStart(2,'0')+':'+String(minute).padStart(2,'0')};
  }
+ // Keep tentative dates separate from saved settings. Both clients run this parser.
+ function spokenNumber(s){
+   if(!s.includes('十'))return Number(s.replace(/[零〇一二两三四五六七八九]/g,c=>'零一二三四五六七八九'.indexOf(c.replace('两','二').replace('〇','零'))));
+   const [a,b]=s.split('十');return (a?spokenNumber(a):1)*10+(b?spokenNumber(b):0);
+ }
+ function conversation(text,subjects,base=today(),draft=null){
+   const raw=String(text).normalize('NFKC').trim();
+   if(!raw)return null;
+   const simple=parseCommand(raw,subjects,base);
+   if(simple)return simple;
+   let q=raw.replace(/\s+/g,'').replace(/(?:复习|学完)(?:日期|目标|截止日)?(?:先)?(?:不变|别动|不动)/g,'');
+   if(/撤销|取消|不要|不用|不想|不需要|不想要|先别|别改|别加|别排|不重新|不重排|不安排|不排|暂时别|假如|如果|假设|怎么|怎样|为什么|什么时候|几号|几点|查询|查看|是不是|是否|可能|举例|比如|[?？]|[吗么]$/.test(q))return null;
+   const replan=/(?:重排|重新(?:给我|帮我)?(?:排|安排|规划|制定)|再排|重做)(?:一下|一遍|下|我的|今天的)?(?:课|学习|计划|日程|安排)|^(?:罗梦|Lumo)?(?:请|帮我|给我|麻烦你|，|,)*(?:重新)?排课[吧啊。!]*$/i.test(q);
+   const exam=/考试|开考|考期|考点时间|考[语数英物化生政历地信]|[日号天]考|[一二三四五六]考|考[试在到]|考$/.test(q);
+   if(!exam&&draft?.recent){
+     // A correction can only inherit the most recently confirmed exam, never an unrelated date.
+     const correction=q.match(/^(?:不对|说错了|刚才说错了|刚才那个|改为|改到|改成|应该是|我说的是|不是这个时间)[,。]?(?:改为|改到|改成|应该是|是)?((?:上午|下午|中午|晚上|早上)?(?:[零〇一二两三四五六七八九十\d]+点(?:半|[零〇一二两三四五六七八九十\d]+分?)?|\d{1,2}:\d{2}))[。!]?$/);
+     if(!correction||!subjects.includes(draft.subject))draft=null;
+     else{
+       q=correction[1];
+       const hr=spokenNumber(q.split(/[点:]/)[0]);
+       if(hr>0&&hr<=12&&!q.startsWith('0')){
+         const previous=Number(draft.clock?.slice(0,2));
+         if(!Number.isInteger(previous)||previous===0||hr===12)
+           return {draft:{subject:draft.subject,date:draft.date},error:'是上午还是下午？请说一下完整时刻。'};
+         q=(previous>=12?'下午':'上午')+q;
+       }
+     }
+   }else if(draft?.recent)draft=null;
+   if(!exam&&!draft){
+     if(replan&&!/先学|优先|推迟|之后|挪|调到|改成|分钟|只排|不排/.test(q))return {replan:true};
+     return null;
+   }
+   if(/不要|不改|别|不用|不动|不考|不排|取消|删除|移除|还剩|倒计时|讲讲|考什么|考哪些|考试题|试卷/.test(q))return null;
+   const names=subjects.filter(n=>n&&q.includes(n)).filter(n=>!subjects.some(s=>s!==n&&s.includes(n)&&q.includes(s)));
+   if(names.length>1)return {error:'这次提到了多门课，请先告诉我一门课和它的开考时间。'};
+   const subject=names[0]||draft?.subject;
+   q=q.replace(/([零〇一二两三四五六七八九十]+)(?=年|月|日|号|点|分)/g,spokenNumber).replace(/星期|礼拜/g,'周')
+      .replace(/明早/g,'明天上午').replace(/明晚/g,'明天晚上').replace(/早上|早晨/g,'上午');
+   const dates=q.match(/(?:\d{4}[-年/.])?\d{1,2}[-月/.]\d{1,2}[日号]?|[下本这]?周[一二三四五六日天]|今天|明天|后天/g)||[];
+   const times=q.match(/(?:上午|下午|中午|晚上)?\d{1,2}(?:点(?:半|\d{1,2}分?)?|:\d{2})/g)||[];
+   if(dates.length>1||times.length>1)return {error:'有多个时间。请只说最终的考试日期和时间。'};
+   if(!dates.length&&!times.length&&!names.length&&draft&&!exam)return null;
+   if(draft&&!exam&&!dates.length&&!times.length&&names.length&&!/^(?:是|就|那门|改成|换成)?[^,，。]{1,12}[。!]*$/.test(q))return null;
+   if(!dates.length&&!times.length&&!names.length&&!draft&&replan&&!/加|改|设|登记|录入/.test(q))return {replan:true};
+   let date=dates[0]||draft?.date,clock=times[0]||draft?.clock;
+   if(date&&/^\d/.test(date)){
+     const digits=date.match(/\d+/g),year=digits.length===3?digits.shift():null;
+     const md=digits.map(v=>v.padStart(2,'0')).join('-');
+     const offset=q.includes('明年')?1:q.includes('后年')?2:q.includes('今年')?0:Number(md<base.slice(5));
+     date=(year||Number(base.slice(0,4))+offset)+'-'+md;
+     if(!valid(date)||date<base)return {error:'请核对考试日期，之前的安排没有变。'};
+   }
+   if(!times.length&&/上午|下午|中午|晚上|点|:/.test(q))return {error:'请说清几点开考，例如下午两点半。'};
+   if(!subject||!date){
+     if(!draft&&!replan&&!dates.length&&!/加|改|设|安排|登记|记下|定在|录入|调整|更新/.test(q))return null;
+     return {draft:{subject,date,clock},error:!subjects.length?'当前课程库没有科目。请先添加课程。':!subject?'要给哪门课加考试？':subject+'哪天考试？有具体时间也可以一起说。'};
+   }
+   return parseCommand(subject+'考试'+date+(clock||'').replace(/点(\d)分?$/,'点0$1'),subjects,base);
+ }
+ // Calendar requests are proposals. The client alone can accept one, never the model.
+ function replanRequest(text){
+   // An unstructured answer can only open a preview of a simple replan, never apply it.
+   const q=text.replace(/\s/g,'');
+   if(/别|不是|不想|不要|不用|不需要|不改|取消|能否.*功能|能不能排课|怎么|举例|假如|假设|如果|为什么|是否|能做|可以吗$|有什么|能做什么|[年月周号日点分时]改|[一二两三四五六七八九十\d](?:月|日|号|点|分钟|小时)|[0-9][/.:-][0-9]|提前|挪|推迟|优先|先学|只排/.test(q))return false;
+   return /(剩下|剩余|没[学上做]完|未[完学]|课程|进度|课表|排课|考期|考试日期|考试时间|学习计划|日程|安排)/.test(q)&&
+     /重排|重新.{0,9}(?:排|安排|规划|制定)|从头.{0,6}(?:排|规划|安排)|再排一遍/.test(q);
+ }
+ function goalRequest(text,previous){
+   const q=text.replace(/\s/g,'').replace(/(?:复习|学完)(?:日期|目标|截止日)?(?:先)?(?:不变|别动|不动)/g,'');
+   if(/(?:怎么|如何|如果|假如|举例|假设|为什么|还剩|还有几|查一下|看看|查看|打开|有没|[几哪]号|哪天|取消|撤销|别加|不要|不用加|不想|不改|先别)/.test(q))return false;
+   if(/考试|开考|考期|考[,，。]|考$/.test(q)||/分钟|秒|小时/.test(q)&&!/学完|复习完/.test(q))return false;
+   const target=/学完|读完|看完|完成学习|复习完|截止|期限|倒计时|完成目标/;
+   if(target.test(q)&&/添加|加个|加入|新增|帮我|改|设|定|目标|倒计时|前|截止|期限|月|[0-9]-|周[一二三四五六日]|明天|后天/.test(q)&&!/学完了|看完了|读完了|复习完了|多少天|还有多久|[几哪]天|还要多久|倒计时[器]?怎么/.test(q))return true;
+   return !!previous?.goal&&(/^(?:那就|再|帮我|请|就|把它|往前|往后)*(?:不对|改[为成到]|换成|推迟|提前|延后|往前|往后|是|就用|叫|那门|日期|截止|科目|书名|明年|今年|下周|明天|后天|[〇零一二三四五六七八九十\d]+[年./月-])/.test(q)||
+      (!previous.subject&&q.length<=30&&!/[？?]|打开|给我|帮我|开始学|上一课|重排|错题|复习|讲一下|讲讲|什么/.test(q)));
+ }
+ function goal(text,names,base,prev,call,history=[]){
+   let prior=prev?.goal?prev:{};
+   const q=text.normalize('NFKC').replace(/\s/g,'');
+   const norm=q.replace(/([零〇一二两三四五六七八九十]+)(?=年|月|日|号)/g,spokenNumber);
+   const dates=norm.match(/(?:\d{4}[-年/.])?\d{1,2}[-月/.]\d{1,2}[日号]?|[下本这]?周[一二三四五六日天]|今天|明天|后天/g)||[];
+   const named=q.match(/(?:叫做?|名为|科目是|课名是|课程是|书名是)[「《“"]?([^，。；,;!」》”"]{1,50}?)(?=的?(?:实体书|纸质书|课程|学完目标)|的(?:倒计时|截止日)|需要|得在|要在|在\d|用实体|是实体|[,;。!」》”"]|$)/)?.[1];
+   const supplied=call?.subject?.trim();
+   const found=names.filter(n=>q.includes(n)&&!names.some(m=>m!==n&&m.includes(n)&&q.includes(m)));
+   if(found.length>1&&!named)return {error:'有好几门课，先为哪一门设目标？'};
+   const evidence=[q,...history.slice(-4)].join('\n').normalize('NFKC').replace(/\s/g,'');
+   const candidate=supplied&&evidence.includes(supplied.normalize('NFKC').replace(/\s/g,''))?supplied:'';
+   const bare=!prior.subject&&prior.goal&&/^[\p{L}][\p{L}\d·]{0,25}$/u.test(q)&&!dates.length?q.replace(/^(?:是|就叫|叫做?)/,''):'';
+   const rename=prior.goal&&!dates.length&&q.match(/^(?:科目|书名|课程)?(?:改为|改成|换成)([\p{L}\d·]{1,30})[。!]?$/u)?.[1];
+   const subject=(candidate&&q.includes(candidate)?candidate:'')||named||found[0]||rename||bare||prior.subject||candidate;
+   if(prior.subject&&prior.subject!==subject&&!rename&&!/改成|换成|同样|一样|也是/.test(q))prior={};
+   const mode=/实体书|纸质|纸书/.test(q)?'paper':/复习完|复习目标/.test(q)?'review':prior.mode||call?.kind||'learn';
+   const draft={goal:true,mode};
+   if(subject&&subject.length<=50&&!/[\u0000-\u001f<>]|^(?:它|他|这门|那个|课程|科目|未知|待定|实体书|undefined|null)$/.test(subject))draft.subject=subject;
+   if(dates.length>1)return {draft,error:'有多个日期，你最终想定在哪一天？'};
+   let date=dates[0];
+   if(date&&/^\d/.test(date)){
+     const xs=date.match(/\d+/g),year=xs.length===3?xs.shift():null;
+     const md=xs.map(s=>s.padStart(2,'0')).join('-');
+     const offset=q.includes('明年')?1:q.includes('后年')?2:q.includes('今年')?0:Number(md<base.slice(5));
+     date=(year||Number(base.slice(0,4))+offset)+'-'+md;
+   }else if(date){
+     date=parseCommand('打开'+date,[],base)?.browse;
+   }else if(prior.date&&/(推迟|提前|延后|往后|往前)([一二两三四五六七八九十\d]+)天/.test(q)){
+     const [,direction,num]=q.match(/(推迟|提前|延后|往后|往前)([一二两三四五六七八九十\d]+)天/);
+     date=add(prior.date,spokenNumber(num)*(/提前|往前/.test(direction)?-1:1));
+   }else{
+     const dateCue=/月|号|[0-9]日|周|星期|天后|[0-9][-/.]\d/;
+     date=dateCue.test(q)?call?.date:prior.date||(history.slice(-4).some(t=>dateCue.test(t))?call?.date:'');
+   }
+   if(date&&(!valid(date)||date<base))return {draft,error:'请核对目标日期，需要是今天或以后的有效日期。'};
+   if(date)draft.date=date;
+   if(!draft.subject||!date)return {draft,error:!draft.subject?'要给哪门课设目标？':draft.subject+'准备哪天'+(mode==='review'?'复习完':'学完')+'？'};
+   return {subject:draft.subject,key:mode==='review'?'review':'learn',value:date,source:mode==='paper'?'paper':'',draft};
+ }
+ // Identical restatements keep the existing card, including its original expiry and snapshot.
+ function restatement(text,names,base,prior){
+   if(!prior?.goal||prior.recent||!prior.subject||!prior.date||!goalRequest(text,prior))return '';
+   const next=goal(text,names,base,prior,null);
+   if(next.error||next.subject!==prior.subject||next.value!==prior.date||next.draft?.mode!==prior.mode)return '';
+   return /(?:加入|只要|只加|就行)/.test(text)?'只设这个目标，其他日期不动。':(prior.mode==='paper'?'用实体书学':'目标是')+prior.subject+'，日期不变。';
+ }
+ function route(text,names,base,prev,call=null,history=[],cloud=true){
+   const goalIntent=goalRequest(text,prev);
+   if(call){
+     if(call.name==='goalDate'){
+       if(Object.keys(call).sort().join(',')!=='date,kind,name,subject'||!['paper','learn','review'].includes(call.kind)||typeof call.subject!=='string'||typeof call.date!=='string')return null;
+       return goal(text,names,base,prev,call,history);
+     }
+     if(call.name==='fallback'&&replanRequest(text))return {replan:true};
+     if(goalIntent&&(call.name==='fallback'||call.name==='examDate'))return goal(text,names,base,prev,null,history);
+     if(call.name==='dailyTime'&&Object.keys(call).length===2&&Number.isInteger(call.minutes)&&call.minutes>0&&call.minutes<=480)return {daily:call.minutes};
+     const parsed=modelCalendar(call,names,base);
+     if(parsed?.key==='exam')parsed.draft={subject:parsed.subject,date:parsed.value.slice(0,10),clock:parsed.value.slice(11)};
+     return parsed;
+   }
+   if(goalIntent){
+     if(cloud&&!prev?.goal)return {delegate:true};
+     return goal(text,names,base,prev,null,history);
+   }
+   if(!cloud&&replanRequest(text))return {replan:true};
+   const c=conversation(text,names,base,prev?.goal?null:prev);
+   if(c?.key==='exam')c.draft={subject:c.subject,date:c.value.slice(0,10),clock:c.value.slice(11)};
+   return c;
+ }
+ function modelCalendar(call,subjects,base=today()){
+   if(!call||typeof call!=='object')return null;
+   if(call.name==='replan'&&Object.keys(call).length===1)return {replan:true};
+   if(call.name!=='examDate'||Object.keys(call).length!==3||!subjects.includes(call.subject)||typeof call.date!=='string'||
+     !/^\d{4}-\d\d-\d\d(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/.test(call.date)||!valid(call.date.slice(0,10))||call.date.slice(0,10)<base)return null;
+   return {subject:call.subject,key:'exam',value:call.date};
+ }
  function navigate(op,view,d){
    if(op==='home')return [view,today()];
    if(op==='prev'||op==='next')return [view==='今天'?'日':view,shift(d,view,op==='prev'?-1:1)];
@@ -310,6 +524,6 @@ const StudySchedule=(()=>{
    if(op.length===7)return ['月',op+'-01'];
    return [view==='今天'&&op!==today()?'日':view,op];
  }
- return {paperLabel,paperDays,paperState,paperSeconds,paperIntent,fixedRows,pinnedEditor,parseCommand,add,diff,today,valid,time,views,countdown,project,span,shift,face,render,navigate};
+ return {route,restatement,goalRequest,replanRequest,paperTurn,conversation,modelCalendar,paperLabel,paperDays,paperState,paperSeconds,paperIntent,fixedRows,pinnedEditor,parseCommand,add,diff,today,valid,time,views,countdown,project,span,shift,face,render,navigate};
 })();
 if(typeof module!=='undefined')module.exports=StudySchedule;

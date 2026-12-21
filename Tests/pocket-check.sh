@@ -19,3 +19,5 @@ swiftc -D CHECK App/Silicon.swift App/AnswerRelay.swift Family/App/Recall.swift 
 "$tmp/interactions"
 swiftc Family/App/{Report,Briefing,Classroom}.swift Tests/CheckReportFacts.swift -o "$tmp/report-facts"
 "$tmp/report-facts"
+swiftc Family/App/VoiceTurn.swift Tests/CheckVoiceTurn.swift -o "$tmp/voice-turn"
+"$tmp/voice-turn"

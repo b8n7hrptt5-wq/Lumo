@@ -1,5 +1,12 @@
 # Lumo 验证记录
 
+## v2.0.3 · Mac（66）和 iPhone（30）
+
+- 发布源码通过 66 项自动检查。另跑了语音提交、倒计时确认、常用页面、跨日续学、实体书陪学和试卷中心 6 组页面测试。iPhone 还检查了重复转写、取消、超时保留草稿、课后报告与背诵功能。
+- 在独立课程库里，用 Mac 阅读界面和 iOS 模拟器回放了 7 轮转写文字，并向 DeepSeek 发送相同输入做对照。明确指令优先由应用处理。逐步检查页面和保存结果，覆盖打开课件、补充科目、跨年日期、确认后只写入一次。另测了改期、取消、重排和过期确认。模拟器还做了按钮和倒计时页面的点按测试。
+- 核对了 Mac 镜像、应用签名和资源。公开 IPA 内的主程序和小组件均为 2.0.3（30），没有附带个人签名或描述文件。另用本地签名在一台 iPhone 上做了原位升级，升级前后抽查的 8 个数据文件内容一致。
+- 对话回放没有使用真实麦克风录音。联网模型偶尔会在保存前给出口头回执，请以应用确认卡和保存后的记录为准。未覆盖所有口音、第三方重签工具或跨设备同步环境。以下各节记录此前版本的测试范围。
+
 ## v2.0.0
 
 Mac 2.0.0（63）已构建，检查了本地签名、DMG 和应用资源。iPhone 2.0.0（27）为未签名 IPA，主程序和小组件均为 2.0.0，压缩包完整性检查通过。演示采用 Mac 界面和 iPhone 模拟器，使用示例课程，不代表真机、联网生成或跨设备同步实测。
@@ -71,10 +78,14 @@ Mac 为 1.0.20（53），iPhone 和小组件为 0.6.10（16）。Windows x64 与
 - 在安装 Playwright 与 Chromium 的环境，依次运行 `python3 Portable/build.py`、`node Portable/test.cjs`、`python3 Family/Reader/build.py .build/Lesson.html`、`node Tests/pocket-reader.cjs .build/Lesson.html`。可用 CHROME 指定浏览器可执行文件。A4 样张还在 macOS 用 WebKit 和 PDFKit 检查了分表、图解和页脚。
 - 在 Mac 上运行 `bash Tests/pocket-check.sh`，用当前 iPhone 工程的 Topic 和 SyncIssue 声明测试背诵与目录判断。
 
-## 验证边界
+## 此前版本的验证边界
 
 未用真实 API 账户测试本次模型回复，没有测试所有设备、系统版本、各家安卓文件选择器或真实打印机。iCloud 的目录判断与附件打包经过本地测试，无法覆盖跨网络同步延迟与冲突。自动检查能发现格式、数字和部分公式问题，仍需核对改写含义。
 
 ## English
+
+Version 2.0.3 passed 66 automated checks and six browser scenarios. Seven transcribed turns were replayed in isolated Mac and iOS simulator sessions, with separate DeepSeek requests for comparison. The checks covered navigation, confirmation and saved data. A locally signed iPhone upgrade preserved the eight files checked. The public IPA is unsigned. These checks do not cover live microphone accuracy, every signing tool or cross-device sync.
+
+### Earlier versions
 
 The [test run](https://github.com/b8n7hrptt5-wq/Lumo/actions/runs/50609078618) covers the shared offline reader on Windows and an Android 15 emulator. The Windows executable also passed a separate startup check without developer flags. For Android we checked the offline page and executable bytecode against the locally signed package. Mac validation ran in an isolated library. iOS checks included a simulator launch, device build signing, simulated model responses, and separate browser and PDF checks. Live paid services, physical printers and all hardware and cloud configurations remain outside these tests.

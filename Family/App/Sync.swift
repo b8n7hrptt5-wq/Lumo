@@ -56,6 +56,7 @@ struct Topic:Codable,Identifiable,Hashable {
     let id,subject,unit,title:String
     var body:[String]
     var macDone:Bool?
+    var sectionQuestionCount:Int?
     var table:[[String]]?
     var after:[String]?
     var volume:String?,model:String?,demo:LessonAttachment?,labs:[LessonAttachment]?
@@ -76,10 +77,12 @@ struct Assignment:Codable {
     let done,optional:Bool
 }
 struct Student:Codable {
-    let date:String,topics:[Topic],drills:[Drill],tasks:[Assignment]
+    let date:String,topics:[Topic],drills:[Drill]
+    var tasks:[Assignment]
     struct Exam:Codable {let subject,date:String;var clock:String?,learn:String?,review:String?}
     var exams:[Exam]?
     var resume:String?
+    var manualOrder:Bool?
     let streak:Int,unlocked:[String]
     func topic(_ id:String?)->Topic?{topics.first{$0.id==id}}
 }

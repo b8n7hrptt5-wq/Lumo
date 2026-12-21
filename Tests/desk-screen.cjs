@@ -26,7 +26,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await fill('time0','2031-04-23');await fill('clock0','09:30');if(!await p.locator('[name=learn0]').isVisible())await click('[data-course="0"] summary');
  await fill('learn0','2031-04-19');await fill('review0','2031-04-21');await click('#planPrefs .primary');
  await p.waitForSelector('#deadlineDesk');
- const command=q=>p.evaluate(s=>StudyDesk.command(s),q);
+ const command=async q=>{
+   const result=p.evaluate(s=>StudyDesk.command(s),q);
+   if(!q.startsWith('要是'))await click('.lumoChange [value=confirm]');
+   return result;
+ };
  assert.match(await command('数学2031-04-23下午两点考，复习截止日别动'),/14:00/);
  assert.equal(await command('要是物理明天考试怎么办'),null);
  assert.match(await command('数学考试日期改为2031-05-03'),/14:00/);

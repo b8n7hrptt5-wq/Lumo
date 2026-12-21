@@ -2,13 +2,15 @@
 // Construct the student copy independently from the parent report. No state object crosses the boundary.
 const Pocket=(()=>{
  function student(books,state,date,records=Records,closet=Keepsakes){
-   const topics=[], drills=[];
+   const topics=[], drills=[],pending=new Map();
+   const core=typeof module==='undefined'?Core:require('./core.js');
    for(const b of books){
      const u=state.units?.[b.id]||{};
-     for(const s of b.sections){
+     for(const {s,done,total} of core.sections(b,u)){
+       if(!done&&!pending.has(b.id))pending.set(b.id,b.id+'/'+s.id);
        topics.push({edition:b.editionLevel||"基础",id:b.id+'/'+s.id,subject:b.subject,unit:b.title,title:s.title,body:s.body,table:s.table,after:s.after,volume:b.volume,model:s.model,demo:s.demo,
          localQuestions:b.questions.filter(q=>q.section===s.id&&q.kind==='written'&&!q.material&&!q.sealed&&!q.flagged&&!q.simulation&&!q.quarantine),
-         macDone:!!u.completed&&!u.revision,starred:!!u.stars?.includes(s.id),pageOnly:!!s.originalPage,interactive:!!(s.model||s.demo)});
+         macDone:done,sectionQuestionCount:total,starred:!!u.stars?.includes(s.id),pageOnly:!!s.originalPage,interactive:!!(s.model||s.demo)});
      }
      for(const q of b.questions){
        const a=u.answers?.[q.id];
@@ -19,7 +21,8 @@ const Pocket=(()=>{
      }
    }
    const tasks=(state.plan?.day===date?state.plan.tasks||[]:[]).flatMap(t=>{
-     const begin=topics.find(s=>s.id.startsWith(t.bookId+'/')&&(!t.sections?.length||t.sections.includes(s.id)))||topics.find(s=>s.id.startsWith(t.bookId+'/'));
+     const wanted=t.kind==='learn'?pending.get(t.bookId):null;
+     const begin=topics.find(s=>wanted?s.id===wanted:s.id.startsWith(t.bookId+'/')&&(!t.sections?.length||t.sections.includes(s.id.slice(t.bookId.length+1))))||topics.find(s=>s.id.startsWith(t.bookId+'/'));
      return begin?[{topic:begin.id,kind:t.kind,minutes:Math.max(0,Math.round(t.minutes||0)),done:!!t.done,optional:!!t.optional}]:[];
    });
    const here=state.current, section=state.units?.[here]?.positions?.book?.section;
@@ -30,7 +33,7 @@ const Pocket=(()=>{
      const info=Object.hasOwn(settings,subject)&&settings[subject];
      return info&&info.enabled!==false&&/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/.test(info.exam)?[{subject,date:info.exam.slice(0,10),clock:info.exam.slice(11),learn:info.learn,review:info.review}]:[];
    }).sort((a,b)=>a.date.localeCompare(b.date));
-   return {date,exams,topics,drills,tasks,resume:resume?.id,streak:reward.streak,unlocked:closet.names.slice(0,reward.count)};
+   return {date,exams,topics,drills,tasks,...(state.plan?.userOrder?.length?{manualOrder:true}:{}),resume:resume?.id,streak:reward.streak,unlocked:closet.names.slice(0,reward.count)};
  }
  function build(role,books,state,date,lookup,longHistory=false,includeClassroom=false){
    const report=FamilyReport.make(books,state,date,lookup,longHistory);

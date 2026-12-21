@@ -165,7 +165,51 @@ const Core = (() => {
     rec.ink??={};rec.ink.book??=[];rec.ink.quiz??=[];
     return rec;
   }
+  // A location is a bookmark, never evidence of a finished lesson.
+  function sections(b,rec={}){
+    const rows=b.sections.map(s=>({s,total:0,answered:0,open:null}));
+    const byId=new Map(rows.map(r=>[r.s.id,r]));
+    for(const q of b.questions){
+      const r=byId.get(q.section);
+      if(!r)continue;
+      const a=rec.answers?.[q.id];
+      r.total++;
+      if(a?.done&&!a.skipped&&!a.flagged&&!q.flagged&&a.first&&
+         (q.kind==='written'?a.first.paper===true||!!a.first.text?.trim():Number.isInteger(a.first.pick)))r.answered++;
+      else if(!a?.done&&!a?.flagged&&!q.flagged)r.open??=q;
+    }
+    for(const r of rows){
+      const marked=rec.confirmedSections?.[r.s.id];
+      r.manual=typeof marked==='string'&&/^\d{4}-\d\d-\d\d$/.test(marked);
+      r.done=!!rec.completed||r.manual||r.total>0&&r.answered===r.total;
+    }
+    return rows;
+  }
+  function nextSection(b,rec){
+    return sections(b,rec).find(r=>!r.done)?.s;
+  }
+  function resumePath(b,rec={}){
+    const row=sections(b,rec).find(r=>!r.done);
+    if(!row)return [b.id,'book'];
+    const pos=rec.positions?.book;
+    if(rec.route==='quiz'&&row.open&&(row.answered||rec.answers?.[row.open.id]?.first))return [b.id,'quiz','q-'+row.open.id];
+    if(pos?.section===row.s.id&&!pos.atEnd||!pos?.section&&!pos?.y&&row.s===b.sections[0])return [b.id,'book'];
+    return [b.id,'book','s-'+row.s.id];
+  }
+  function finishIfReady(b,rec,date){
+    if(rec.completed||!b.sections.length||nextSection(b,rec))return false;
+    rec.completed=date;
+    delete rec.revision;
+    return true;
+  }
   function enter(st, books, today) {
+    // Older versions required a separate chapter button after the last submission.
+    for(const b of books){
+      const u=st.units[b.id];
+      if(!u||u.completed||u.revision||!b.questions?.length)continue;
+      const dates=b.questions.map(q=>u.answers?.[q.id]?.firstDay).filter(d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d<=today);
+      if(dates.length===b.questions.length)finishIfReady(b,u,dates.sort().at(-1));
+    }
     const last=books.find(b=>b.id===st.current);
     if (!last) { st.current=books[0]?.id; st.route='start'; st.resume='book'; }
     if (!st.current) return;
@@ -275,6 +319,6 @@ const Core = (() => {
     const source=fill(from),target=fill(to);
     return {cells,source,target,options:{from,to,lockCol,lockRow,discount}};
   }
-  return {parse,fresh,profile,unit,enter,answer,difficult,oxygen,trace,refs};
+  return {parse,fresh,profile,unit,enter,sections,nextSection,resumePath,finishIfReady,answer,difficult,oxygen,trace,refs};
 })();
 if (typeof module!=='undefined') module.exports=Core;

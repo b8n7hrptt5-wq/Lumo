@@ -55,3 +55,27 @@ test('接力只带交卷，保留草稿，已删除不因旧文件或恢复而�
  a.equal(E.preview(dates,target,[],[{name:subject}]).changes[0].next.exam,start+'T09:35');
  a.throws(()=>E.pack('dates',empty(),[{name:subject,exam:start+'T25:00'}]));
 });
+test('陪学在主对话内暂停、答疑、记录，继续才接课',()=>{
+ let payload={value:state(),budget:60},session=null,now=1000;
+ const send=q=>{
+   const result=S.paperTurn(payload,session,q,'e'.repeat(24),start,now);
+   if(result?.save)payload.value=result.save;
+   if(result)session=result.session;
+   return result;
+ };
+ a.match(send('开始学习').line,/请拿出/);
+ a.match(send('准备好了').line,/开始了/);
+ now+=5000;a.match(send('暂停').line,/暂停/);
+ now+=10000;send('继续');now+=15000;
+ a.match(send('学完啦').line,/读到/);
+ a.equal(send('这一步没懂，可以解释一下吗？'),null);
+ a.equal(send('重新排课'),null);
+ a.equal(send('我确认'),null);
+ a.match(send('不要保存').line,/还没保存/);
+ a.equal(payload.value.logs.length,0);
+ send('继续');send('学完了');
+ const done=send('读到第 15 页');
+ a.ok(done.finished);a.equal(done.save.logs[0].note,'读到第 15 页');
+ a.equal(done.save.logs[0].seconds,20);
+ a.equal(S.paperTurn(payload,{next:true},'继续','e'.repeat(24),start,now).advance,true);
+});

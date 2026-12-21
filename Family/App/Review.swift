@@ -82,7 +82,7 @@ struct ReviewHeader:View{
             }.buttonStyle(.plain)
             if showCards{
                 if let next=cards.map(\.due).min(){Text(ui("下次复习")+"  "+next.formatted(.dateTime.month().day().hour().minute())).font(.subheadline)}
-                else{Text("读到最后一节，点底部的「完成本章」，就可以按整章制卡。").font(.subheadline);Button("去讲义"){f.tab=3}}
+                else{Text("做完每节练习或确认学完，整章完成后就可以制卡。").font(.subheadline);Button("去讲义"){f.tab=3}}
             }
         }
         HStack{

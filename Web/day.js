@@ -407,7 +407,8 @@ const Today=(()=>{
      return;
    }
    if(task?.kind==='review')return practice(task);
-   if(task&&find(task.bookId))return switchTo(task.bookId);
+   const lesson=task&&find(task.bookId);
+   if(lesson)return switchTo(...Core.resumePath(lesson,st.units[lesson.id]));
    sheet();
  }
  function sheet(expandChanges=false){
@@ -654,9 +655,9 @@ const Today=(()=>{
    if(Recall.moveDraft(st,day(),bid,qid))save(true);
    return practice({bookId:bid,id:'manual-'+qid,kind:'review',questionIds:[qid]},true);
  }
- function history(){
+ function history(period){
    record();
-   Records.open(books,st,day(),Recall.lookup);
+   Records.open(books,st,day(),Recall.lookup,period);
  }
  function dispatch(op,id,anchor){
    switch(op){
@@ -669,7 +670,7 @@ const Today=(()=>{
       cancelPending();save(true);refreshOpening();if($('#todaySheet'))sheet();break;
     case 'extra':launch(true);break;
     case 'planPrefs':prefs();break;
-    case 'history':history();break;
+    case 'history':history(id);break;
     case 'resumeFocus':CheckIn.back();break;
     case 'resumeHere':CheckIn.command('开始课程');break;
     case 'chatLonger':CheckIn.more(false);break;

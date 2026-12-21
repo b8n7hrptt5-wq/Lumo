@@ -6,6 +6,7 @@ try{
  const dir='Examples/课程.lumopack/courses';
  const items=fs.readdirSync(dir).filter(f=>f.endsWith('.json')).map((name,i)=>({name,id:'b'+i,ext:'json',raw:fs.readFileSync(path.join(dir,name),'utf8')}));
  for(const [device,width] of [['android',390],['windows',1180],['mac',1323],['iphone',375]]){
+  if(process.env.LUMO_APPLE_ONLY&&!['mac','iphone'].includes(device))continue;
   const p=await browser.newPage({viewport:{width,height:800}});p.setDefaultTimeout(2600);const errors=[];
   p.on('pageerror',x=>{errors.push(x.message);console.error(device,x.message)});
   const press=async key=>{await p.locator('[data-room="'+key+'"]').first().click();await p.waitForSelector('.practiceRoom[aria-busy]',{state:'detached'})};
@@ -23,7 +24,7 @@ try{
   }else if(device==='iphone'){
     const topics=items.map(({raw})=>JSON.parse(raw)).map((b,i)=>({id:String(i),subject:b.subject,unit:b.title,title:b.sections[0].title,text:b.sections[0].body.join('\n'),items:b.questions}));
     await p.addInitScript(()=>{window.webkit={messageHandlers:{practice:{postMessage:async m=>{if(m.json){if(window.fail)throw Error('injected');localStorage.data=m.json}}}}}});
-    await p.goto('file://'+path.resolve('.build/relay-ios/Build/Products/Debug-iphonesimulator/LumaFamily.app/Practice.html'));
+    await p.goto('file://'+path.resolve(process.env.LUMO_PRACTICE||'.build/relay-ios/Build/Products/Debug-iphonesimulator/LumaFamily.app/Practice.html'));
     reopen=()=>p.evaluate(topics=>mountRoom(JSON.stringify({topics,data:localStorage.data}),''),topics);
   }else{
     await p.route('https://lumo.invalid/',r=>r.fulfill({path:path.resolve('.build/portable/index.html'),contentType:'text/html; charset=utf-8'}));

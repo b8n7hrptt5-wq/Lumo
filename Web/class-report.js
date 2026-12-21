@@ -96,9 +96,9 @@ const ClassReport=(()=>{
    items.sort((a,b)=>a.date.localeCompare(b.date));
    return {total:pool.length,packet:{period,from,to:pool[0]?.date||from,items}};
  }
- function mount(el,books,state,today,lookup){
+ function mount(el,books,state,today,lookup,period){
    const rows=collect(books,state,today,lookup);
-   let kind='日报',anchor=rows[0]?.date||today;
+   let kind=['日报','周报','月报'].includes(period)?period:'日报',anchor=rows[0]?.date||today;
    if(!recent.has(state))recent.set(state,new Map());
    const cache=recent.get(state);
    const find=s=>el.querySelector(s);

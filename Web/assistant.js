@@ -4,7 +4,7 @@ globalThis.LumoAssistant=(()=>{
  const normalize=q=>String(q).normalize('NFKC').toLowerCase().replace(/[。！？!?,，、\s~～]/g,'')
    .replace(/^(?:嘿|嗨|那个|lumo|露莫|龙猫|鲁莫|罗某|你能不能|能不能|麻烦你|可不可以|帮忙|请你|请|帮我|给我|让我|我想要|我想|我要|我们|现在|那就|先|直接|你)+/,'')
    .replace(/(?:一下子|一下|可以吗|好吗|吧|呀|啦|啊|呢|呗|谢谢)+$/,'');
- const subjects=()=>[...new Set(books.map(b=>b.subject))].sort((a,b)=>b.length-a.length);
+ const subjects=()=>[...new Set(typeof Subjects==='undefined'||!Subjects.names?books.map(b=>b.subject):Subjects.names())].sort((a,b)=>b.length-a.length);
  const subject=q=>subjects().find(x=>q.includes(x.toLowerCase()));
  const fmt=t=>({focus:'巩固',review:'复习',learn:'学'}[t.kind]||'看')+t.subject+'《'+t.title+'》';
  function schedule(){
@@ -219,6 +219,7 @@ globalThis.LumoAssistant=(()=>{
    paint();return {line:'好，'+length(n)+'后提醒你。'};
  }
  const pages=new Map(Object.entries({
+   日历:'calendar',备考倒计时:'deadlines',实体书计划:'paperPlans',学习进度:'history',日报:'history:日报',周报:'history:周报',月报:'history:月报',知识图谱:'graph',试卷中心:'topics',生成试卷:'generatePaper',背诵讲义:'sheets',背诵与闪卡:'cards',全局搜索:'findAll',
    今日安排:'today',今天的安排:'today',课表:'today',今日课表:'today',今天的课表:'today',课程目录:'books',课程表:'today',目录:'books',
    错题本:'review',错题:'review',复习与错题:'review',复习:'review',收藏:'stars',我的收藏:'stars',装扮:'wardrobe',衣柜:'wardrobe',设置:'settings',
    备份与恢复:'backups',模型设置:'aiSettings',语音与模型:'settings:voice',模型与语音:'settings:voice',学习设置:'settings:study',快捷键:'settings:keys',阅读设置:'settings:look',外观设置:'settings:look',考试设置:'planPrefs',讲解便签:'memoList',便签:'memoList',资料库:'library',学习记录:'history',学习报告:'history',整卷模考:'exam',模考:'exam',试卷:'exam',课程库:'vaults',排课设置:'planPrefs',学习计划:'planPrefs',
@@ -227,7 +228,12 @@ globalThis.LumoAssistant=(()=>{
  }));
  function navigate(key){
    if(['resume','quiz','outline','demo','lessonMedia'].includes(key)&&(typeof book==='undefined'||!book))return {line:'先选一门课吧。',offer:'books'};
-   if(key==='resume'){Tutor.close();Guide.end();switchTo(book.id,'book');return {handled:true};}
+   if(key==='resume'){
+     Tutor.close();Guide.end();
+     const b=books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed)||book;
+     switchTo(...Core.resumePath(b,st.units[b.id]));
+     return {handled:true};
+   }
    if(key==='demo'||key==='lessonMedia'){
      const section=st.route==='book'&&Tutor.visibleSection();
      if(!section)return {line:'先打开想看的那节讲义。',offer:'books'};
@@ -341,11 +347,17 @@ globalThis.LumoAssistant=(()=>{
    const friends=Keepsakes.friends?.()||[];
    const id=friends.length?Drawing.portraitId():null;
    const buddy=friends.find(x=>x.id===id)?.name;
-   return JSON.stringify({buddy,buddies:friends.map(x=>x.name),current:costumes[outfit()][0],looks,pending,pages:[...destinations],pageLabels:Object.fromEntries([...pages].map(([label,id])=>[id,label])),route:st.route,reading:globalThis.ReaderFocus?.parse(st.readingPrefs),timer:timerStatus()});
+   return JSON.stringify({today:day(),subjects:subjects(),buddy,buddies:friends.map(x=>x.name),current:costumes[outfit()][0],looks,pending,goals:Object.entries(typeof st==='undefined'?{}:st.planSettings?.subjects||{}).filter(([,v])=>v?.learn||v?.review).map(([subject,v])=>({subject,learn:v.learn,review:v.review,source:v.source})),pages:[...destinations],pageLabels:Object.fromEntries([...pages].map(([label,id])=>[id,label])),route:st.route,reading:globalThis.ReaderFocus?.parse(st.readingPrefs),timer:timerStatus()});
  }
  function validExam(exam){
    const [y,m,d,h,min]=exam.split(/[-T:]/).map(Number),date=new Date(exam);
    return date.getFullYear()===y&&date.getMonth()+1===m&&date.getDate()===d&&date.getHours()===h&&date.getMinutes()===min;
+ }
+ function direct(text){
+   const request=StudyDialogue.direct(text,[...pages.keys()]);
+   if(request?.page)return navigate(pages.get(request.page));
+   if(request?.index&&recent)return tool({name:'topic',index:request.index},text);
+   return null;
  }
  function tool(call,text,offer){
    if(!call||typeof call.name!=='string'||Exam.visible())return null;
@@ -359,7 +371,7 @@ globalThis.LumoAssistant=(()=>{
    }
    if(name==='buddy'&&ok('look')&&typeof call.look==='string')return Keepsakes.changeFriend(call.look);
    if(name==='appearance'&&ok())return {line:appearance()};
-   if(name==='open'&&ok('page')&&destinations.has(call.page))return navigate(call.page);
+   if(name==='open'&&ok('page')&&destinations.has(pages.get(call.page)||call.page))return navigate(pages.get(call.page)||call.page);
    if(name==='study'&&ok()){
      if(typeof panel!=='undefined'&&panel.open&&panel.querySelector('.musicRest')){
        Today.dispatch('restDone');return {handled:true};
@@ -515,7 +527,7 @@ globalThis.LumoAssistant=(()=>{
          break;
        }
        case 'open':
-         if(!keys('page')||!destinations.has(args.page))return invalid;
+         if(!keys('page')||!destinations.has(pages.get(args.page)||args.page))return invalid;
          destination=true;break;
        case 'rest':case 'timer':
          if(!keys('seconds')||((name==='timer'||'seconds' in args)&&!positive(args.seconds,86400)))return invalid;
@@ -642,5 +654,5 @@ globalThis.LumoAssistant=(()=>{
    if(/(会做什么|能做什么|会什么|有哪些功能|能干嘛|能干什么|能帮我什么)/.test(q))return facts.capabilities();
    return null;
  }
- return {program,run,query,tool,toolContext,confirm,context,cue,cancel,paint,clearReferences(){recent=null;wait=null;}};
+ return {direct,program,run,query,tool,toolContext,confirm,context,cue,cancel,paint,clearReferences(){recent=null;wait=null;}};
 })();

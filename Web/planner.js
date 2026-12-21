@@ -50,7 +50,7 @@ const Planner=(()=>{
   };
   const byDate=(a,b)=>a===b?0:!a?1:!b?-1:a<b?-1:1;
   function fields(v){
-    return {enabled:v?.enabled!==false,exam:(localTime(v?.exam)||valid(v?.exam))?v.exam:'',
+    return {...(v?.source==='paper'?{source:'paper'}:{}),enabled:v?.enabled!==false,exam:(localTime(v?.exam)||valid(v?.exam))?v.exam:'',
       learn:valid(v?.learn)?v.learn:'',review:valid(v?.review)?v.review:''};
   }
   function settings(st){
@@ -142,20 +142,19 @@ const Planner=(()=>{
   }
   function remaining(b,u,pace){
     const estimate=Math.round(lengthOf(b)*pace);
-    if(u.route==='quiz'||u.positions?.book?.atEnd)return Math.max(2,Math.round(pace*pending(b,u).length*2));
-    const section=b.sections.findIndex(s=>s.id===u.positions?.book?.section);
-    let fraction=1-Math.max(0,section)/b.sections.length;
+    const rows=(typeof module==='undefined'?Core:require('./core.js')).sections(b,u);
+    let fraction=rows.filter(r=>!r.done).length/Math.max(1,rows.length);
     if(!u.completed&&Array.isArray(u.revision?.sections)){
       // The prior edition has already been read. Its scroll anchor may refer
       // to an untouched section after the insertion, not proof of reading it.
       const changed=new Set(u.revision.sections);
       const weights=b.sections.map(s=>95+chars(s));
-      const from=changed.has(b.sections[section]?.id)?section:0;
-      fraction=b.sections.reduce((total,s,i)=>total+(i>=from&&changed.has(s.id)?weights[i]:0),0)/
+      fraction=rows.reduce((total,r,i)=>total+(!r.done&&changed.has(r.s.id)?weights[i]:0),0)/
         weights.reduce((a,b)=>a+b,0);
     }
     const unread=Math.max(0,estimate-2*b.questions.length*pace)*fraction;
-    return Math.max(3,Math.round(unread+2*pending(b,u).length*pace));
+    const questions=rows.reduce((n,r)=>n+(r.done?0:r.total-r.answered),0);
+    return Math.max(3,Math.round(unread+2*questions*pace));
   }
   function capacity(st,day,s,opts){
     const used=elapsed(st,day);
@@ -245,8 +244,12 @@ const Planner=(()=>{
     const carry=old?.day===day?old.tasks.filter(t=>t.done&&(!neutral||groups.has(t.subject))&&books.some(b=>b.id===t.bookId)):[];
     let core=cap.core,extra=cap.extra,postponed=0;
     for(const t of carry){tasks.push({...t});seen.add(t.id);}
+    const cursor=new Map();
     function take(t,optional=false){
       if(seen.has(t.id))return false;
+      const at=cursor.get(t.subject)||0;
+      // A small later lesson cannot fill a gap left by a longer prerequisite.
+      if(t.kind==='learn'&&groups.get(t.subject).left[at]?.b.id!==t.bookId)return false;
       const used=cap.core-core+cap.extra-extra;
       const cutoff=groups.get(t.subject).window;
       const budget=Math.min(optional?extra:core,cutoff-used);
@@ -269,12 +272,11 @@ const Planner=(()=>{
         }
       }
       if(optional)extra-=t.minutes;else core-=t.minutes;
+      if(t.kind==='learn')cursor.set(t.subject,t.partial?Infinity:at+1);
       seen.add(t.id);t.optional=optional;tasks.push(t);return true;
     }
-    const group=groups.get(active?.subject),current=group?.left.find(x=>x.b===active);
-    const record=current&&unit(st,active);
-    const close=current&&(record.positions?.book?.atEnd||record.route==='quiz'||
-      record.positions?.book?.section===active.sections.at(-1)?.id);
+    const group=groups.get(active?.subject),current=group?.left[0];
+    const record=current&&unit(st,current.b);
     const ongoing=current&&started(record)&&(st.route==='book'||st.route==='quiz');
     // A subject with an exam today has its own minute budget. Finish its work
     // before the next exam slot, respecting weak questions and textbook order.
@@ -287,10 +289,7 @@ const Planner=(()=>{
       const start=tasks.length;
       const urgent=candidates(g).map(x=>task(x,'review',0,g.review,[...x.rows].sort(compareRows),true));
       const lessons=g.left.map(x=>task(x,'learn',0,g.deadline));
-      if(current&&group===g&&(close||ongoing)){
-        const i=lessons.findIndex(t=>t.bookId===active.id);
-        urgent.unshift(...lessons.splice(i,1));
-      }
+      if(current&&group===g&&ongoing)urgent.unshift(lessons.shift());
       for(const t of [...urgent,...lessons]){
         if(!take(t))timedExtra.push(t);
       }
@@ -322,12 +321,18 @@ const Planner=(()=>{
       const sections=b.sections.filter(x=>request.sections.includes(x.id));
       const n=books.indexOf(b)+1;
       if(!sections.length||seen.has('F'+n))continue;
+      // Reviewing a preview must not displace the actual unfinished lesson.
+      if(!previous(st,b)&&g.left.length){
+        const first=g.left[0];
+        if(!seen.has('L'+first.n))take(task(first,'learn',0,g.deadline));
+        if(first.b!==b||!seen.has('L'+first.n))continue;
+      }
       const minutes=Math.min(12,sections.length*3);
       if(core<minutes){risks.push(b.subject+'的加强复习还需 '+minutes+' 分钟，优先保留到期新课。');continue;}
       take({id:'F'+n,kind:'focus',bookId:b.id,subject:b.subject,title:sections.map(x=>x.title||b.title).join('、'),
         sections:sections.map(x=>x.id),minutes,phase:0,sequence:0,deadline:g.review,weak:0,fixed:true,done:false,questionIds:[]});
     }
-    if(current&&!Number.isFinite(group.window)&&(close||ongoing))take(task(current,'learn',0,group.deadline));
+    if(ongoing&&!Number.isFinite(group.window))take(task(current,'learn',0,group.deadline));
     const untimed=[...groups.values()].filter(g=>!Number.isFinite(g.window));
     const byExam=(a,b)=>byDate(a.exam,b.exam);
     const exams=neutral?untimed.filter(g=>g.deadline&&g.review&&day>g.deadline&&
@@ -411,8 +416,6 @@ const Planner=(()=>{
       if(main.length>=3)lightGroup=[...choices].map(name=>groups.get(name)).find(g=>light.includes(g.name)&&day<g.deadline);
     }
     const selected=[...choices].map(name=>groups.get(name)).filter(g=>g?.left.length);
-    // An overdue or directly opened unit may be ahead of another prerequisite in its subject.
-    // Keep it pinned, then resume the missing units in their original order.
 
     const queues=selected.map(g=>({g,list:g.left.filter(x=>!seen.has('L'+x.n)),picked:[]}));
     // Reserve a first pass for each selected subject, then group each subject's units together.
@@ -470,6 +473,24 @@ const Planner=(()=>{
       coreBudget:cap.core,extraBudget:cap.extra,shortfall,calibration:pace,
       completedAtPlan:carry.map(t=>t.id),catalogue:books.map(b=>b.id),writtenPool:writtenPool(books,st,day)};
   }
+  function followsCourse(tasks,books,st){
+    const waiting=new Map();
+    for(const b of books){
+      if(previous(st,b))continue;
+      if(!waiting.has(b.subject))waiting.set(b.subject,[]);
+      waiting.get(b.subject).push(b.id);
+    }
+    const offered=new Set();
+    for(const t of tasks){
+      const queue=waiting.get(t.subject);
+      if(!queue||st.units?.[t.bookId]?.completed)continue;
+      if(t.kind==='focus'&&!offered.has(t.bookId))return false;
+      if(t.kind!=='learn')continue;
+      if(queue.shift()!==t.bookId)return false;
+      offered.add(t.bookId);
+    }
+    return true;
+  }
   function compatible(p,books,day,st,pool){
     return p?.day===day&&Array.isArray(p.tasks)&&Array.isArray(p.catalogue)&&p.catalogue.length===books.length&&
       Array.isArray(p.completedAtPlan)&&Array.isArray(p.risks)&&
@@ -489,7 +510,7 @@ const Planner=(()=>{
           const q=entries.get(id),a=st.units?.[b.id]?.answers?.[id];
           return entries.delete(id)&&a?.done&&(q.kind!=='written'||needsWrittenReview(q,a));
         });
-      });
+      })&&(p.userOrder?.length||followsCourse(p.tasks,books,st));
   }
   function dueIds(st,day,t){
     const u=st.units?.[t.bookId];
@@ -751,7 +772,7 @@ const Planner=(()=>{
       const rule=s.tasks.find(r=>r.id===id);
       const n=Object.hasOwn(minutes,id)?minutes[id]:t.minutes;
       if(!Number.isInteger(n)||n<rule.min||n>rule.max)return false;
-      if(t.kind==='learn'&&t.phase>=3){
+      if(t.kind==='learn'){
         if(t.sequence<=(sequence.get(t.subject)||0))return false;
         sequence.set(t.subject,t.sequence);
       }
@@ -763,7 +784,7 @@ const Planner=(()=>{
     const changed=tasks.some((t,i)=>resultTasks[i].id!==t.id||t.minutes!==resultTasks[i].minutes);
     if(changed&&tasks.some((t,i)=>(t.fixed||t.partial&&!t.optional)&&resultTasks[i].id!==t.id))return false;
     const updated={...p,tasks:[...p.tasks.filter(t=>t.done),...resultTasks],source:'ai'};
-    if(!fits(updated,opts))return false;
+    if(!fits(updated,opts)||!followsCourse(updated.tasks,books,st))return false;
     if(changed&&!st.previousPlan)st.previousPlan=p;
     if(changed){
       updated.changeReason=p.changeReason||'根据学习进度调整';

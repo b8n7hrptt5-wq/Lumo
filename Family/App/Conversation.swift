@@ -28,6 +28,76 @@ struct Conversation:View {
         }.frame(maxWidth:.infinity).padding(.top,focused ? 12:55)
         .animation(reduced ? nil:.smooth(duration:0.26),value:focused)
     }
+    private func bubble(_ t:Turn)->some View {
+        HStack{
+            if t.user{Spacer(minLength:36)}
+            VStack(alignment:.leading,spacing:5){
+                Text(t.text).lineSpacing(5).textSelection(.enabled).foregroundStyle(.primary)
+                    .contextMenu{
+                        Button("复制"){UIPasteboard.general.string=t.text}
+                        Button("删除这条消息",role:.destructive){removing=t}
+                    }
+                if !t.user{
+                    HStack(spacing:0){
+                        if let id=t.retryOf,f.cloud,!f.waiting,f.chat.last?.id==t.id,f.chat.dropLast().last?.id==id {
+                            Button{voice.stop();f.retryReply(t)}label:{Label("重新提问",systemImage:"arrow.clockwise").frame(minHeight:44)}.font(.subheadline).foregroundStyle(Color.luma)
+                        }
+                        Button{UIPasteboard.general.string=t.text;LumoTouch.emit(.select)}label:{CircleIcon(name:"doc.on.doc")}.accessibilityLabel("复制")
+                        Button{voice.speak(t.text)}label:{CircleIcon(name:"speaker.wave.2")}.accessibilityLabel("朗读")
+                        Button{voice.stop()}label:{CircleIcon(name:"stop")}.accessibilityLabel("停止朗读")
+                    }.foregroundStyle(.secondary)
+                }
+            }.padding(.horizontal,t.user ? 15:0).padding(.vertical,t.user ? 11:0)
+             .background(t.user ? Color(uiColor:.secondarySystemBackground):Color.clear,in:RoundedRectangle(cornerRadius:21))
+            if !t.user{Spacer(minLength:0)}
+        }.transition(reduced ? .identity:.opacity.combined(with:.offset(y:7)))
+    }
+    private var nextReview:Topic? {
+        func priority(_ lesson:Lesson)->Int{lesson.wrong+lesson.retry+lesson.helped}
+        guard let next=f.day.lessons.filter(\.follow).sorted(by:{priority($0)>priority($1)}).first else{return nil}
+        return f.match(next)
+    }
+    private var messages:some View {
+        ScrollViewReader{p in
+            ScrollView{
+                LazyVStack(alignment:.leading,spacing:16){
+                    if !f.discussing && f.chat.isEmpty {
+                        greeting
+                    }else if f.discussing,let l=f.lesson ?? f.day.focus{
+                        Tile{
+                            HStack{SubjectMark(subject:l.subject);Text(l.title).font(.headline);Spacer()}
+                            Text(l.facts).lineSpacing(5)
+                        }
+                    }else if f.discussing{Text(f.day.summary)}
+                    if f.chat.isEmpty && !suggestions.isEmpty && (f.discussing || !f.cloud){
+                        ScrollView(.horizontal,showsIndicators:false){
+                            HStack{
+                                ForEach(suggestions,id:\.self){q in
+                                    Button(LocalizedStringKey(q)){focused=false;voice.stop();f.send(q)}
+                                        .font(.subheadline).padding(.horizontal,14).frame(minHeight:44).background(Color(uiColor:.secondarySystemBackground),in:Capsule())
+                                }
+                            }
+                        }.disabled(f.waiting || voice.phase != .idle)
+                    }
+                    ForEach(f.chat){t in
+                        bubble(t)
+                    }
+                    if f.discussing,let topic=nextReview{
+                        ReviewAction(topic:topic)
+                    }
+                    if f.waiting{HStack(spacing:8){Buddy(reading:false).frame(width:46,height:42);Text("正在想…").font(.subheadline).foregroundStyle(Color.muted)}}
+                    Color.clear.frame(height:1).id("bottom")
+                }.animation(reduced ? nil:.smooth(duration:0.24),value:f.chat.count)
+            }
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
+            .scrollBounceBehavior(.always,axes:.vertical)
+            .scrollDismissesKeyboard(.interactively)
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded{focused=false})
+            .onAppear{if !f.chat.isEmpty{p.scrollTo("bottom",anchor:.bottom)}}
+            .onChange(of:f.chat.count){_,_ in withAnimation(reduced ? nil:.easeOut(duration:0.2)){p.scrollTo("bottom",anchor:.bottom)}}
+        }
+    }
     var body:some View {
         ZStack{
             Color(uiColor:.systemBackground).ignoresSafeArea()
@@ -58,66 +128,34 @@ struct Conversation:View {
                         Button{voice.stop();f.ask();session=UUID()}label:{Image(systemName:"xmark").frame(width:44,height:44)}.accessibilityLabel("移除讲义上下文")
                     }.font(.subheadline).foregroundStyle(Color.muted)
                 }
-                ScrollViewReader{p in
-                    ScrollView{
-                        LazyVStack(alignment:.leading,spacing:16){
-                            if !f.discussing && f.chat.isEmpty {
-                                greeting
-                            }else if f.discussing,let l=f.lesson ?? f.day.focus{
-                                Tile{
-                                    HStack{SubjectMark(subject:l.subject);Text(l.title).font(.headline);Spacer()}
-                                    Text(l.facts).lineSpacing(5)
-                                }
-                            }else if f.discussing{Text(f.day.summary)}
-                            if f.chat.isEmpty && !suggestions.isEmpty && (f.discussing || !f.cloud){
-                                ScrollView(.horizontal,showsIndicators:false){
-                                    HStack{
-                                        ForEach(suggestions,id:\.self){q in
-                                            Button(LocalizedStringKey(q)){focused=false;voice.stop();f.send(q)}
-                                                .font(.subheadline).padding(.horizontal,14).frame(minHeight:44).background(Color(uiColor:.secondarySystemBackground),in:Capsule())
-                                        }
-                                    }
-                                }.disabled(f.waiting || voice.phase != .idle)
-                            }
-                            ForEach(f.chat){t in
-                                HStack{
-                                    if t.user{Spacer(minLength:36)}
-                                    VStack(alignment:.leading,spacing:5){
-                                        Text(t.text).lineSpacing(5).textSelection(.enabled).foregroundStyle(.primary)
-                                            .contextMenu{
-                                                Button("复制"){UIPasteboard.general.string=t.text}
-                                                Button("删除这条消息",role:.destructive){removing=t}
-                                            }
-                                        if !t.user{
-                                            HStack(spacing:0){
-                                                Button{UIPasteboard.general.string=t.text;LumoTouch.emit(.select)}label:{CircleIcon(name:"doc.on.doc")}.accessibilityLabel("复制")
-                                                Button{voice.speak(t.text)}label:{CircleIcon(name:"speaker.wave.2")}.accessibilityLabel("朗读")
-                                                Button{voice.stop()}label:{CircleIcon(name:"stop")}.accessibilityLabel("停止朗读")
-                                            }.foregroundStyle(.secondary)
-                                        }
-                                    }.padding(.horizontal,t.user ? 15:0).padding(.vertical,t.user ? 11:0)
-                                     .background(t.user ? Color(uiColor:.secondarySystemBackground):Color.clear,in:RoundedRectangle(cornerRadius:21))
-                                    if !t.user{Spacer(minLength:0)}
-                                }.transition(reduced ? .identity:.opacity.combined(with:.offset(y:7)))
-                            }
-                            if f.discussing,let next=f.day.lessons.filter(\.follow).sorted(by:{$0.wrong+$0.retry+$0.helped > $1.wrong+$1.retry+$1.helped}).first,let topic=f.match(next){
-                                ReviewAction(topic:topic)
-                            }
-                            if f.waiting{HStack(spacing:8){Buddy(reading:false).frame(width:46,height:42);Text("正在想…").font(.subheadline).foregroundStyle(Color.muted)}}
-                            Color.clear.frame(height:1).id("bottom")
-                        }.animation(reduced ? nil:.smooth(duration:0.24),value:f.chat.count)
-                    }
-                    .frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .scrollBounceBehavior(.always,axes:.vertical)
-                    .scrollDismissesKeyboard(.interactively)
-                    .contentShape(Rectangle())
-                    .simultaneousGesture(TapGesture().onEnded{focused=false})
-                    .onChange(of:f.chat.count){_,_ in withAnimation(reduced ? nil:.easeOut(duration:0.2)){p.scrollTo("bottom",anchor:.bottom)}}
-                }
+                messages
             }.padding(.horizontal,18).padding(.top,6)
         }.foregroundStyle(.primary).buttonStyle(.plain)
         .safeAreaInset(edge:.bottom,spacing:0){
-            ChatComposer(voice:voice,focused:$focused).id(session).padding(.bottom,6)
+            VStack(spacing:6){
+                if let item=f.pendingCalendar{
+                    VStack(alignment:.leading,spacing:8){
+                        Text(item.detail).font(.subheadline.weight(.medium)).fixedSize(horizontal:false,vertical:true)
+                        HStack(spacing:16){
+                            Button("取消"){f.respondCalendar(false,id:item.id)}.frame(maxWidth:.infinity,minHeight:44)
+                            Button{f.respondCalendar(true,id:item.id)}label:{
+                                Text("确认").fontWeight(.semibold).frame(maxWidth:.infinity,minHeight:44)
+                                    .background(Color.luma,in:RoundedRectangle(cornerRadius:14)).foregroundStyle(.white)
+                            }
+                        }
+                    }.padding(12).background(.regularMaterial,in:RoundedRectangle(cornerRadius:22)).padding(.horizontal,14)
+                    .task(id:item.id){
+                        try? await Task.sleep(for:.seconds(90))
+                        if !Task.isCancelled{f.respondCalendar(false,id:item.id)}
+                    }
+                }
+                ChatComposer(voice:voice,focused:$focused).id(session).padding(.bottom,6)
+            }
+        }
+        .onChange(of:f.paperSpeech,initial:true){_,id in
+            if let id,let turn=f.chat.last,turn.id==id,f.tab==2,!f.discussing,phase == .active{
+                f.paperSpeech=nil;voice.speak(turn.text)
+            }
         }
         .sheet(isPresented:$editingStyle){PhoneStyleEditor()}
         .alert("删除这条消息？",isPresented:Binding(get:{removing != nil},set:{if !$0{removing=nil}}),presenting:removing){t in
@@ -128,7 +166,7 @@ struct Conversation:View {
             Button("取消",role:.cancel){}
             Button("清空",role:.destructive){voice.stop();f.clearTurns();session=UUID()}
         }message:{Text("保留学习记录、笔记和已保存的偏好。")}
-        .onDisappear{voice.stop()}
+        .onDisappear{voice.stop();if let item=f.pendingCalendar{f.respondCalendar(false,id:item.id)}}
         .onChange(of:phase){_,p in if p != .active{voice.stop()}}
     }
 }

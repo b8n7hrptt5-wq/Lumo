@@ -6,9 +6,11 @@ struct VoiceTurn {
     enum Outcome: Equatable { case wait, cancel, empty, send(String), edit(String) }
     private(set) var phase: Phase = .idle
     private var transcript = ""
+    private var needsReview=false
 
     mutating func begin() {
         transcript = ""
+        needsReview=false
         phase = .preparing
     }
     mutating func started() {
@@ -17,7 +19,10 @@ struct VoiceTurn {
     mutating func recognize(_ text: String, final: Bool) -> Outcome {
         guard phase == .listening || phase == .finishing else { return .wait }
         let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !line.isEmpty || final { transcript = line }
+        // A recognizer may finish with an empty token after providing usable partial text.
+        // Preserve it for editing, never automatically submit an unconfirmed partial.
+        if !line.isEmpty { transcript = line }
+        if final && line.isEmpty && !transcript.isEmpty { needsReview=true }
         guard final else { return .wait }
         if phase == .finishing { return complete() }
         phase = .ready
@@ -38,9 +43,9 @@ struct VoiceTurn {
         return complete(edit: true)
     }
     private mutating func complete(edit: Bool = false) -> Outcome {
-        let text = transcript
+        let text = transcript, review = needsReview
         self = VoiceTurn()
         if text.isEmpty { return .empty }
-        return edit || text.count > 600 ? .edit(text) : .send(text)
+        return edit || review || text.count > 600 ? .edit(text) : .send(text)
     }
 }

@@ -171,3 +171,12 @@ dialog:is(.courses,.sourceDialog){--floating-paper:color-mix(in srgb,var(--paper
 .prefContent .providerRow>.link{font-size:13px;white-space:nowrap;padding:7px 10px}
 .prefContent .providerRow>.link:hover{background:var(--tint)}
 .prefContent [data-pane="voice"]>small:not(:empty){display:block;padding:6px 10px;color:var(--dim);line-height:1.5}
+
+/* Keep lesson completion beside its own text, outside the reading tools. */
+#scroll .sectionStatus{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 14px;margin-top:1.35em;font-size:clamp(14px,.8em,18px)}
+.sectionStatus .sectionMark,.sectionStatus .link{min-height:38px;padding:6px 12px;border-radius:12px}
+.sectionStatus .sectionMark{background:color-mix(in srgb,var(--blue) 9%,var(--paper));color:var(--blue);font-weight:550}
+.sectionStatus .sectionMark:hover{background:color-mix(in srgb,var(--blue) 16%,var(--paper))}
+.sectionStatus small,.sectionStatus .sectionDone{font-size:inherit;color:var(--dim)}
+@media(pointer:coarse){.sectionStatus button{min-height:44px}}
+@media print{#scroll .sectionStatus{display:none}}

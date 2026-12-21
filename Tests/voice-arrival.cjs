@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
        calls.push([k,r]);return ({aiStatus:{enabled:true,chat:100},micStart:true,micStop:'',aiCall:{reply:'这是语音回复。'}})[k];
      }});
    });
-   for(const path of ['Web/guide.js','Web/tutor.js'])await p.addScriptTag({path});
+   for(const path of ['Web/guide.js','Web/dialogue.js','Web/tutor.js'])await p.addScriptTag({path});
    await p.evaluate(async()=>{
      await Tutor.init();Tutor.morning('test',false,{voice:true,spoken:true,prompt:'hi'});
      $('#arrivalKeys').click();$('#morning input').value='未发的草稿';$('#arrivalMic').click();
@@ -24,6 +24,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    const ai=v.calls.filter(([k])=>k==='aiCall');assert.equal(ai.length,1,JSON.stringify(v));
    assert.equal(JSON.parse(ai[0][1].content).input,'speech');
    assert.equal(JSON.parse(ai[0][1].content).question,'你在吗');
+   assert.match(JSON.parse(ai[0][1].content).brief,/口述转写/);
    assert.equal(v.calls.find(([k])=>k==='speak')?.[1]?.text,'这是语音回复。',JSON.stringify(v));
    assert(await p.evaluate(()=>{Guide.receive({type:'error',id:Guide.playing()});return !$('#retrySpeech').hidden&&!$('.checkIn').matches('.typing,.showWords')}));
    console.log('PASS voice submits once, preserves draft, plays answer, exposes manual retry without keyboard');

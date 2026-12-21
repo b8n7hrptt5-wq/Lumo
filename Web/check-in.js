@@ -3,17 +3,18 @@
 // or reloading the reader. Only the date and the return route survive a relaunch.
 globalThis.CheckIn=(()=>{
  let session=null;
- function prepare(quiet=false){
-   if(!book||(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running')))return;
+ function prepare(quiet=false,standalone=false){
+   if((!book&&!standalone)||(Array.isArray(st.exams?.attempts)&&st.exams.attempts.some(a=>a&&a.status==='running')))return;
    close();
    const date=day(),record=st.days[date]??={id:st.current,submits:0};
-   const short=!!(record.opened||record.seconds||record.submits||record.reviewed);
-   const route=st.route==='start'?(record.checkInUnit===book.id?record.checkInReturn:null):st.route;
-   const back=short&&['book','quiz'].includes(route)?route:null;
-   record.opened=true;record.checkInReturn=back;record.checkInUnit=book.id;
+   const short=standalone||!!(record.opened||record.seconds||record.submits||record.reviewed);
+   const route=st.route==='start'?(record.checkInUnit===book?.id?record.checkInReturn:null):st.route;
+   const first=book&&books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed);
+   const back=short&&book&&(!first||first===book)&&['book','quiz'].includes(route)?Core.resumePath(book,st.units[book.id])[1]:null;
+   record.opened=true;record.checkInReturn=back;record.checkInUnit=book?.id;
    if(back)st.resume=back;
    st.route='start';
-   session={date,short,back,shown:quiet===true,id:book.id,minutes:2,elapsed:0,last:performance.now() };
+   session={date,short,back,shown:quiet===true,id:book?.id,minutes:2,elapsed:0,last:performance.now() };
  }
  function active(){
    if(session&&(session.date!==day()||session.id!==book?.id||st.route!=='start'))close();
@@ -21,7 +22,7 @@ globalThis.CheckIn=(()=>{
  }
  function close(){
    if(!session)return;
-   clearInterval(session.timer);session=null;
+   clearInterval(session.timer);session=null;globalThis.StudyDesk?.clearPaper?.();
  }
  // A complete example and the sentence explaining it are more useful than a heading.
  function excerpt(section){
@@ -98,12 +99,6 @@ globalThis.CheckIn=(()=>{
      if(answer.reply)answer.reply+=' '+line;else announce(line);
      update(state);
    }
-   const paperToday=page.querySelector?.('#paperToday');
-   if(paperToday&&globalThis.PaperSession){
-     const refresh=()=>paperToday.innerHTML=PaperSession.reminder(st.paperStudy,Planner.settings(st).core,st.studyLimits,st.fixedStudy,Math.floor((st.days?.[day()]?.seconds||0)/60));
-     paperToday.onclick=e=>{if(e.target.dataset.paper)StudyDesk.paperOpen(e.target.dataset.paper,refresh)};
-     refresh();
-   }
    for(const box of page.querySelectorAll?.('[data-recap]')||[])box.checked=s.picks.has(Number(box.dataset.recap));
    if(pending()&&(answer.ready===true||/^(开始排课|生成课表|就这些|没了)[。！]?$/.test(text.trim()))){makePlan(true);return true;}
    return !!changed.length&&!answer.reply;
@@ -168,7 +163,7 @@ globalThis.CheckIn=(()=>{
      const {next,extra}=Today.currentAgenda();
      if(s.back){back();return {handled:true};}
      if(next||extra)Today.dispatch(next?'begin':'extra');
-     else if(book)go(st.resume==='quiz'?'quiz':'book');
+     else if(book)resumeLesson(books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed)||book);
      else return {line:'这里还没有课程。要打开资料库吗？',offer:'library'};
      return {handled:true};
  }
@@ -185,6 +180,12 @@ globalThis.CheckIn=(()=>{
  function command(text){
    if(!active())return false;
    const s=session;
+   if(globalThis.StudyDesk?.awaiting?.()){
+     const action=StudyDesk.command(text,true);
+     if(action){action.then(line=>{if(session===s&&line)respond({line},text)}).catch(failure);return true}
+   }
+   const paper=globalThis.StudyDesk?.paperMessage?.(text);
+   if(paper){paper.then(line=>{if(session===s&&line)respond({line},text)}).catch(failure);return true}
    const t=text.replace(/[。！？!?,，、\s~～吧呀啦啊]/g,'');
    const yes=/^(yes|sure|ok|はい|好啊|可以)$/i.test(t)||/^(好|好的|行|可以|好呀|嗯|要|好嘞|没问题|确认|确定|嗯嗯|可以的|好的好的)$/.test(t);
    const start=/^(?:start|start(?:my|the)?(?:lesson|class|course|learning)|letsstart|resume|continue|始めよう|開始|始めて|授業を始めて|勉強を始める|続ける|開始(?:課程|上課|學習)?|繼續學習)$/i.test(t)||/^(?:嗯|好的?|那|行|可以|现在|请|帮我|我们|直接|马上|就|那就|我要|想|我想|快点|先|不用聊了)*(?:开始(?:今天的?|今日的?)?(?:上课|学习|课程|学|上课了|下一课|练习|听课)?|上课|继续学习|接着学|进入课程|开课|学起来)(?:了|咯)?$/.test(t);
@@ -207,7 +208,7 @@ globalThis.CheckIn=(()=>{
      more(false);announce('好，那就再聊会儿。你想聊什么？');return true;
    }
    s.spoken=true;s.offer=null;s.invited=false;
-   const local=globalThis.StudyDesk?.command(text);
+   const local=globalThis.StudyDesk?.command(text,true);
    if(local){local.then(line=>{if(session===s)respond({line},text)}).catch(failure);return true}
    const result=globalThis.LumoAssistant?.run(text);
    if(result?.handled)return true;
@@ -226,7 +227,7 @@ globalThis.CheckIn=(()=>{
  }
  function tick(){
    const s=session;
-   if(!s||!active())return;
+   if(!s||!active()||!book||globalThis.StudyDesk?.paperContext?.()||globalThis.StudyDesk?.awaiting?.())return;
    const now=performance.now(),delta=now-s.last;s.last=now;
    if(!document.hidden&&!s.away&&!panel.open&&!Exam.visible()&&delta>=0&&delta<5000)s.elapsed+=delta;
    if(document.hidden||s.away||panel.open||Exam.visible())return;
@@ -246,7 +247,7 @@ globalThis.CheckIn=(()=>{
  }
  function mount(state){
    const s=session;
-   s.rows??=s.short?yesterday(day()):yesterday();
+   s.rows??=!book?[]:s.short?yesterday(day()):yesterday();
    s.current??=0;
    s.picks??=new Set(s.rows.flatMap((r,i)=>st.days[s.date]?.strengthen?.some(x=>x.bookId===r.bookId&&x.sections.includes(r.id))?[i]:[]));
    s.planned??=s.short;
@@ -307,6 +308,14 @@ globalThis.CheckIn=(()=>{
  }
  function update({next,extra,waiting,err,p}){
    if(!active()||!$('#arrivalTime'))return;
+   const paperToday=$('#paperToday');
+   const studying=globalThis.StudyDesk?.paperContext?.();
+   if(paperToday&&globalThis.PaperSession){
+     paperToday.innerHTML=studying?'':PaperSession.reminder(st.paperStudy,Planner.settings(st).core,st.studyLimits,st.fixedStudy,Math.floor((st.days?.[day()]?.seconds||0)/60));
+     paperToday.onclick=e=>{if(e.target.dataset.paper)StudyDesk.paperOpen(e.target.dataset.paper)};
+   }
+   $('#dayStart').hidden=!!studying||!book;
+   if(!book||studying){$('#statusPlan').textContent='';return}
    const s=session,ended=st.earlyEnd===day(),task=ended?null:next||extra;
    s.state={next,extra,waiting,err,p};
    const root=$('.checkIn');
@@ -350,8 +359,7 @@ globalThis.CheckIn=(()=>{
  }
  function back(){
    if(!active()||!session.back)return;
-   const route=session.back;
-   close();Today.cancelPending();Today.resume();go(route);
+   close();Today.cancelPending();Today.resume();resumeLesson(book);
  }
  function away(value){if(session){session.away=value;session.last=performance.now();}}
  return {startCourse,takeOffer,respond,notice:announce,pending,makePlan,discuss,yesterday,opening,command,short:()=>!!session?.short,prepare,active,mount,update,more,back,close,away};

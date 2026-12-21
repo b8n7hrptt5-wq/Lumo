@@ -14,6 +14,94 @@ extension Family {
         }
         return result
     }
+    var localReplan:Bool {book.replanDay==Self.dayKey.string(from:.now)}
+    var retainedTasks:[Assignment] {
+        guard localReplan,let student,student.isToday else{return []}
+        return student.tasks.filter{$0.kind != "learn" || $0.done}
+    }
+    // Mac assigns whole chapters. The phone can finish individual sections while
+    // that plan is still current. Never use its old opening page as completion.
+    func resumedPlan(_ snapshot:Student)->Student{
+        var plan=snapshot
+        let byID=Dictionary(uniqueKeysWithValues:snapshot.topics.map{($0.id,$0)})
+        func unit(_ id:String)->String{String(id.prefix(while:{$0 != "/"}))}
+        var order=[String:[String]](),pending=[String:Topic]()
+        for t in snapshot.topics where !isFinished(t){
+            let key=unit(t.id)
+            if pending[key]==nil{pending[key]=t;order[t.subject,default:[]].append(key)}
+        }
+        var indices=[String:Int]()
+        plan.tasks=snapshot.tasks.compactMap{task in
+            guard !task.done,let t=byID[task.topic] else{return task}
+            let key=unit(t.id)
+            if task.kind=="focus",snapshot.manualOrder != true,pending[key] != nil,order[t.subject]?.first != key{return nil}
+            guard task.kind=="learn" else{return task}
+            guard var next=pending[key] else{return Assignment(topic:t.id,kind:"learn",minutes:task.minutes,done:true,optional:task.optional)}
+            if snapshot.manualOrder != true,let queue=order[t.subject]{
+                let i=indices[t.subject,default:0]
+                guard i<queue.count,let first=pending[queue[i]] else{return nil}
+                indices[t.subject]=i+1
+                next=first
+            }
+            return Assignment(topic:next.id,kind:"learn",minutes:task.minutes,done:false,optional:task.optional)
+        }
+        return plan
+    }
+    var calendarSnapshot:Student? {
+        guard !localReplan,let student,student.isToday,!student.tasks.isEmpty else{return nil}
+        return resumedPlan(student)
+    }
+    var todayTopics:[Topic] {
+        let day=Calendar.current.startOfDay(for:.now)
+        return (phonePlan(datesBySubject,paper:paperAgenda())[day] ?? []).filter{book.completed[$0.id]==nil && $0.macDone != true}
+    }
+    var todaySummary:String {
+        let paper=(paperAgenda()[Self.dayKey.string(from:.now)] ?? []).filter{$0.past != true}.map(\.name)
+        let list=paper+todayTopics.map{$0.subject+" · "+$0.title}
+        return list.isEmpty ? "今天没有待学的新课。":"今天先学"+list.prefix(3).joined(separator:"、")+"。"
+    }
+    func phonePlan(_ dates:[String:RecallBook.Dates],paper:[String:[Family.PaperItem]])->[Date:[Topic]]{
+        let cal=Calendar.current,today=cal.startOfDay(for:Date()),f=self
+        let snapshot=calendarSnapshot,budget=max(1,min(480,book.dailyMinutes ?? 60))
+        func move(_ d:Date,_ step:Int)->Date{cal.date(byAdding:.day,value:step,to:d) ?? d}
+        func completed(_ t:Topic)->Bool{book.completed[t.id] != nil || t.macDone==true}
+        func duration(_ t:Topic)->Int{max(3,2+t.body.reduce(0){$0+$1.count}/220)}
+        var tasks=[Date:[Topic]](),minutes=0,offsetDays=0
+        let fixed=Set((snapshot?.tasks ?? retainedTasks).filter{$0.kind=="learn"}.map{$0.topic.prefix(while:{$0 != "/"})})
+        if snapshot != nil {offsetDays=1}
+        else{minutes=retainedTasks.filter{!$0.done}.reduce(0){$0+$1.minutes}}
+        let queue=f.topics.enumerated().filter{!completed($0.element) && !fixed.contains($0.element.id.prefix(while:{$0 != "/"}))}.sorted{a,b in
+            func end(_ t:Topic)->Date{
+                let x=dates[t.subject]
+                return x?.learn ?? x?.review ?? x?.exam ?? .distantFuture
+            }
+            let x=end(a.element),y=end(b.element)
+            return x==y ? a.offset<b.offset:x<y
+        }
+        for item in queue{
+            let t=item.element
+            var left=duration(t)
+            while left>0 && offsetDays<730 {
+                let d=move(today,offsetDays)
+                let reserved=(f.book.fixedStudy ?? []).filter{cal.isDate($0.start,inSameDayAs:d)}.reduce(0){$0+$1.minutes}
+                let cap=(f.book.studyLimits?[Family.dayKey.string(from:d)] ?? budget)-reserved-(paper[Family.dayKey.string(from:d)] ?? []).reduce(0){$0+$1.minutes}
+                if cap<=minutes{offsetDays+=1;minutes=0;continue}
+                let allowed=min(left,cap-minutes)
+                if let exam=dates[t.subject]?.exam,d>=cal.startOfDay(for:exam){break}
+                tasks[d,default:[]].append(t)
+                left-=allowed;minutes+=allowed
+            }
+        }
+        if let student=snapshot{
+            for item in student.tasks where item.kind=="learn" && !item.done {
+                if let t=student.topic(item.topic){tasks[today,default:[]].append(t)}
+            }
+        }
+        for t in f.topics {
+            if let time=f.book.completed[t.id],!cal.isDateInToday(time){tasks[cal.startOfDay(for:time),default:[]].append(t)}
+        }
+        return tasks
+    }
     var upcomingExam:(name:String,date:Date)? {
         let names=Set(topics.map(\.subject))
         return datesBySubject.compactMap { name,item -> (name:String,date:Date)? in
@@ -47,59 +135,20 @@ struct StudyCalendar:View {
         return d.formatted(date:.abbreviated,time:timed ? .shortened:.omitted)+" · "+delta
     }
     private func completed(_ t:Topic)->Bool{f.book.completed[t.id] != nil || t.macDone==true}
-    private func duration(_ t:Topic)->Int{max(3,2+t.body.reduce(0){$0+$1.count}/220)}
-    private var snapshot:Student?{
-        guard let student=f.student,student.isToday,!student.tasks.isEmpty else{return nil}
-        return student
-    }
     private var budget:Int{max(1,min(480,f.book.dailyMinutes ?? 60))}
-    private func plan(_ dates:[String:RecallBook.Dates],paper:[String:[Family.PaperItem]])->[Date:[Topic]]{
-        var tasks=[Date:[Topic]](),minutes=0,offsetDays=0
-        let fixed=Set((snapshot?.tasks ?? []).filter{$0.kind=="learn"}.map(\.topic))
-        if snapshot != nil {offsetDays=1}
-        let queue=f.topics.enumerated().filter{!completed($0.element) && !fixed.contains($0.element.id)}.sorted{a,b in
-            func end(_ t:Topic)->Date{
-                let x=dates[t.subject]
-                return x?.learn ?? x?.review ?? x?.exam ?? .distantFuture
-            }
-            let x=end(a.element),y=end(b.element)
-            return x==y ? a.offset<b.offset:x<y
-        }
-        for item in queue{
-            let t=item.element
-            var left=duration(t)
-            while left>0 && offsetDays<730 {
-                let d=move(today,offsetDays)
-                let reserved=(f.book.fixedStudy ?? []).filter{cal.isDate($0.start,inSameDayAs:d)}.reduce(0){$0+$1.minutes}
-                let cap=(f.book.studyLimits?[Family.dayKey.string(from:d)] ?? budget)-reserved-(paper[Family.dayKey.string(from:d)] ?? []).reduce(0){$0+$1.minutes}
-                if cap<=minutes{offsetDays+=1;minutes=0;continue}
-                let allowed=min(left,cap-minutes)
-                if let exam=dates[t.subject]?.exam,d>=cal.startOfDay(for:exam){break}
-                tasks[d,default:[]].append(t)
-                left-=allowed;minutes+=allowed
-            }
-        }
-        if let student=snapshot{
-            for item in student.tasks where item.kind=="learn" {
-                if let t=student.topic(item.topic){tasks[today,default:[]].append(t)}
-            }
-        }
-        for t in f.topics {
-            if let time=f.book.completed[t.id],!cal.isDateInToday(time){tasks[cal.startOfDay(for:time),default:[]].append(t)}
-        }
-        return tasks
-    }
+    private var snapshot:Student? {f.calendarSnapshot}
     var body:some View{
         let dates=f.datesBySubject
         let groups=Dictionary(grouping:f.topics,by:\.subject)
+        let names=Set(groups.keys).union(dates.filter{!$0.value.empty}.keys)
         let paper=f.paperAgenda()
-        let tasks=plan(dates,paper:paper)
+        let tasks=f.phonePlan(dates,paper:paper)
         Group{
             if deadlinesOnly {
                 VStack(alignment:.leading,spacing:16){
-                if groups.isEmpty {Text("添加课程后，可以为每科设置学习目标和考试时间。").foregroundStyle(.secondary)}
+                if names.isEmpty {Text("添加课程后，可以为每科设置学习目标和考试时间。").foregroundStyle(.secondary)}
                 Stepper("每天 \(budget) 分钟",value:Binding(get:{budget},set:{n in _=f.changeBook{$0.dailyMinutes=n}}),in:1...480,step:5)
-                ForEach(groups.keys.sorted{a,b in
+                ForEach(names.sorted{a,b in
                     let x=dates[a],y=dates[b]
                     let u=x?.exam ?? x?.review ?? x?.learn ?? .distantFuture
                     let v=y?.exam ?? y?.review ?? y?.learn ?? .distantFuture
@@ -163,7 +212,7 @@ struct StudyCalendar:View {
                 }
                 ForEach(Array((paper[Family.dayKey.string(from:chosen)] ?? []).enumerated()),id:\.offset){_,row in
                     Button{
-                        f.roomRequest=chosen==today && row.past != true ? "paper:study:"+row.plan:"paper:home"
+                        if chosen==today && row.past != true {f.beginPaper(row.plan)}else{f.roomRequest="paper:home"}
                     }label:{
                         VStack(alignment:.leading){
                             Label(row.name+" · "+String(row.minutes)+" 分钟",systemImage:"book")
@@ -171,9 +220,9 @@ struct StudyCalendar:View {
                         }.frame(minHeight:44)
                     }.buttonStyle(.borderless)
                 }
-                if let student=snapshot,chosen==today{
-                    ForEach(student.tasks.indices,id:\.self){i in
-                        let task=student.tasks[i]
+                if let student=f.student,chosen==today{
+                    let retained=snapshot?.tasks ?? f.retainedTasks
+                    ForEach(Array(retained.enumerated()),id:\.offset){_,task in
                         if let topic=student.topic(task.topic){
                             Button{
                                 if task.kind=="review"{f.flashcards=false;f.tab=4}else{f.read(topic)}
@@ -190,9 +239,10 @@ struct StudyCalendar:View {
                             }
                         }
                     }
-                }else{
+                }
+                if chosen != today || snapshot==nil {
                 let list=tasks[chosen] ?? []
-                if list.isEmpty{Text(chosen<today ? "没有完成记录":"当天暂无新课").foregroundStyle(.secondary)}
+                if list.isEmpty && (paper[Family.dayKey.string(from:chosen)] ?? []).isEmpty && (chosen != today || f.retainedTasks.isEmpty){Text(chosen<today ? "没有完成记录":"当天暂无新课").foregroundStyle(.secondary)}
                 ForEach(list){t in Button{f.read(t)}label:{
                     Label(t.subject+" · "+t.title,systemImage:completed(t) ? "checkmark.circle":"book")
                         .frame(maxWidth:.infinity,minHeight:48,alignment:.leading).multilineTextAlignment(.leading)
@@ -294,7 +344,7 @@ private struct DeadlineCard:View {
                     DeadlineFace(urgent:pressed,relaxed:relaxed).frame(width:36,height:36)
                     VStack(alignment:.leading,spacing:4){
                         Text(name).font(.title3.bold())
-                        Text(left==0 ? "已学完 \(total) 节":"剩 \(left) / \(total) 节").font(.footnote).foregroundStyle(Color.muted)
+                        Text(total==0 ? (dates.paper==true ? "实体书":"自主学习"):left==0 ? "已学完 \(total) 节":"剩 \(left) / \(total) 节").font(.footnote).foregroundStyle(Color.muted)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 if let target{
@@ -418,7 +468,7 @@ struct SubjectMeters:View{
                 let units=Dictionary(grouping:ts,by:{[$0.volume ?? "",$0.unit]})
                 let done=units.values.filter{$0.allSatisfy(finished)}.count
                 let count=max(1,units.count)
-                let next=ts.first(where:{$0.id==f.phoneReading?.id && !finished($0)}) ?? ts.first(where:{!finished($0)}) ?? ts.first
+                let next=ts.first(where:{!finished($0)}) ?? ts.first
                 if let next{
                     Button{f.read(next)}label:{
                         Tile{

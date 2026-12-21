@@ -2,7 +2,7 @@
 
 [简体中文](README.md)　·　[Build and verify](Docs/Build.md#verify)　·　[Discussions](https://github.com/b8n7hrptt5-wq/Lumo/discussions)　·　[Feedback](https://github.com/b8n7hrptt5-wq/Lumo/issues/new/choose)
 
-[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Mac-2.0.0.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/Lumo-Pocket-2.0.0-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.0/SHA256SUMS)
+[**2.0.3 release notes**](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.3)　·　[macOS 14+ · DMG](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/Lumo-Mac-2.0.3.dmg)　·　[iPhone · iOS 17+ · unsigned IPA](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/Lumo-Pocket-2.0.3-unsigned.ipa)　·　[SHA-256](https://github.com/b8n7hrptt5-wq/Lumo/releases/download/v2.0.3/SHA256SUMS)
 
 [Installation notes](Docs/Build.md#packages) · Mac is not notarized. Sign the iPhone app before installation.
 
@@ -22,7 +22,16 @@ The [course preparation instructions](Skills/luma-import/SKILL.md) ask for origi
 
 Local reading needs no key. Optional cloud recognition on Mac asks before sending files. Keep student names out of submissions. The Apple interface supports Simplified and Traditional Chinese, English and Japanese.
 
-## In this release
+## What's new in 2.0.3 for Mac and iPhone
+
+- **Pick up where you left off.** Previewing a later chapter leaves unfinished sections in your study plan. Submit all the exercises in a section or mark it complete at the end of the text.
+- **Start a lesson with a short request.** Lumo opens the next lesson when you ask to study. If it just showed a list of sections, you can ask for the second one without repeating its name.
+- **Set a reading deadline for a paper book.** Give Lumo a subject and a date, then move it forward a few days before confirming. A reading deadline alone creates no exam or daily sessions.
+- **Review changes before saving.** Check the proposed exam date or schedule, then confirm by voice or tap. Changing the subject or schedule invalidates an outdated proposal.
+
+[Full release notes](https://github.com/b8n7hrptt5-wq/Lumo/releases/tag/v2.0.3) · [Test coverage](Docs/Validation.md)
+
+## Also in 2.0
 
 On Mac, mix multiple-choice, fill-in, written and experiment questions. When a type runs short, stick to local items or opt in to AI drafting or online research. Compare attempts after submission. Explore links across subjects and attach interactive examples to a paragraph.
 

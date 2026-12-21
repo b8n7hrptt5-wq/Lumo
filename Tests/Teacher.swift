@@ -263,6 +263,24 @@ struct TeacherTest {
         local.set(true,forKey:chat)
         do{try teacher.reserveVoice(1);preconditionFailure("malformed ledger accepted")}catch is TeacherError{}
         precondition(local.object(forKey:chat) as? Bool==true)
+        do {
+            let isolated=UserDefaults(suiteName:suite+".empty")!
+            defer{isolated.removePersistentDomain(forName:suite+".empty")}
+            let provider=PrivateTeacher(testStore:isolated)
+            provider.testKey="dummy"
+            isolated.set(true,forKey:"teacher.active")
+            isolated.set(quota*5,forKey:"limit.chat")
+            var calls=0
+            provider.testSend={_ in
+                calls+=1
+                return (try packet(calls==2 ? answer:"    "),200)
+            }
+            let recovered=try await provider.ask("ask",content:question)
+            precondition(calls==2 && recovered["reply"] as? String=="ok")
+            await expectFailure(provider)
+            precondition(calls==4)
+            print("PASS · empty chat response retried once, repeated empty response stopped")
+        }
         print("PASS · independent voice-only setup, shared budget, exact debit, pending text lock")
         print("PASS · isolated providers, draft lock, payloads, budget rates, independent keys and no fallback")
         print("PASS · offline CHECK only: no key, privacy, exact limits, monthly groups, refunds, uncertainty, opt-out, stale replies")

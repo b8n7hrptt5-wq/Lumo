@@ -78,3 +78,44 @@ test('reserved time is deducted exactly once and survives replanning',()=>{
  assert.equal(s.stats[0].gap,40);
  assert.equal(S.project(g,day,60,0,{},new Date(2027,1,1,8)).stats[0].gap,0);
 });
+
+test('oral dates, follow-up, correction and safety checks',()=>{
+ const base='2026-12-21',names=['物理','化学'];
+ const parse=(q,draft)=>S.conversation(q,names,base,draft);
+ const first=parse('帮我加个考试时间');
+ assert.match(first.error,/哪门/);
+ const second=parse('物理',first.draft);
+ assert.match(second.error,/哪天/);
+ const expected={subject:'物理',key:'exam',value:'2027-01-12T14:30'};
+ assert.deepEqual(parse('一月十二号下午两点半',second.draft),expected);
+ assert.deepEqual(parse('给我把物理考试加到明年1月12号下午两点半，重新排课'),expected);
+ assert.equal(parse('物理明年十二月二十八号开考').value,'2027-12-28');
+ assert.equal(parse('物理周五下午两点考，复习日期先别动').value,'2026-12-25T14:00');
+ assert.equal(parse('物理下周三下午三点考').value,'2026-12-30T15:00');
+ const prior={recent:true,subject:'物理',date:'2027-01-12',clock:'14:30'};
+ assert.equal(parse('刚才说错了，三点',prior).value,'2027-01-12T15:00');
+ assert.equal(parse('改到早上九点',prior).value,'2027-01-12T09:00');
+ assert.equal(parse('化学考试改到1月15日',prior).value,'2027-01-15');
+ assert.match(parse('改为三点',{...prior,clock:null}).error,/上午/);
+ for(const q of ['物理考试哪天','不要给我重新排课','物理明天考吗','别改考试时间','如果物理明天考怎么办','刚才说错了，三点','能讲讲物理吗'])assert.equal(parse(q),null,q);
+ for(const q of ['物理考试2月30号','物理考试明天25:10','物理和化学明天考试','物理考试2026年1月2日'])assert.ok(parse(q)?.error,q);
+ assert.deepEqual(parse('帮我重新排课'),{replan:true});
+ const tool={name:'examDate',subject:'物理',date:expected.value};
+ assert.deepEqual(S.modelCalendar(tool,names,base),expected);
+ for(const change of [{subject:'未知'},{date:'2026-02-29'},{date:'2027-01-12T25:00'},{extra:true}])assert.equal(S.modelCalendar({...tool,...change},names,base),null);
+});
+test('voice corrections preserve user intent and choose a teaching move per turn',()=>{
+ const D=require('../Web/dialogue.js'),names=['物理','化学'];
+ assert.equal(D.speech('录梦，给我把无理烤试改到1月12号下午三点',names),'给我把物理考试改到1月12号下午三点');
+ assert.equal(D.speech('为什么有无理数',names),'为什么有无理数');
+ assert.equal(D.speech('不要重新拍课',names),'不要重新排课');
+ assert.equal(D.speech('罗梦，位移是负十五米',names),'位移是负十五米');
+ assert.match(D.cue('还是不懂',['不会']),/不同的生活例子/);
+ assert.match(D.cue('直接讲，不要问我',['不会']),/不追问/);
+ assert.match(D.cue('我懂了'),/用自己的话/);
+ assert.match(D.cue('考考我'),/主动回忆/);
+ assert.match(D.cue('再练一次',[],'本节答错'),/错误步骤/);
+ assert.match(D.cue('做实验'),/预测/);
+ assert.match(D.cue('喂移呢',[],'',true),/同音/);
+ assert.equal(D.cue('打开课表'),'');
+});

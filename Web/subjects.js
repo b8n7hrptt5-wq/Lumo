@@ -1,6 +1,6 @@
 'use strict';
 const Subjects=(()=>{
- const names=()=>Array.from(new Set(books.map(b=>b.subject)));
+ const names=()=>Array.from(new Set([...books.map(b=>b.subject),...Object.entries(typeof st!=='undefined'&&st?.planSettings?.subjects||{}).filter(([,x])=>x?.learn||x?.review||x?.exam).map(([name])=>name)]));
  // Only the original, bundled library uses the legacy calendar. An empty
  // calendar is valid for a new library even if old preferences lack subjects.
  const local=settings=>settings.subjects||typeof Vaults==='undefined'||Vaults.personal()?
@@ -93,6 +93,7 @@ const Subjects=(()=>{
          box.querySelector('details').open=true;box.scrollIntoView({block:'center'});
          error.textContent=name+'的日期应依次为学完、复习完、考试。';return;
        }
+       if(stored[name]?.source==='paper'&&(x.learn||x.review||x.exam))x.source='paper';
        map.set(name,x);if(el('passed'+i).checked)finished.push(name);
      }
      done({core,extra,subjects:Object.fromEntries(map),finished});

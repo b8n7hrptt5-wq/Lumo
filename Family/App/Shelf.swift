@@ -54,7 +54,7 @@ enum LocalCourse {
             let descriptor=try JSONEncoder().encode([b.subject,b.volume ?? "",b.title])
             let prefix="local:"+SHA256.hash(data:descriptor).map{String(format:"%02x",$0)}.joined()
             guard seen.insert(prefix).inserted else{throw PackProblem.duplicate}
-            let questions=Dictionary(grouping:(b.questions ?? []).filter{$0.kind != "skip"},by: \.section)
+            let questions=Dictionary(grouping:b.questions ?? [],by: \.section)
             for t in b.sections{
                 guard t.id.range(of:"^[a-zA-Z0-9_-]{1,96}$",options:.regularExpression) != nil,valid(t.title),!t.body.isEmpty,t.body.allSatisfy(valid),(t.after ?? []).allSatisfy(valid) else{throw PackProblem.invalid}
                 if let rows=t.table{
@@ -62,7 +62,7 @@ enum LocalCourse {
                 }
                 let id=prefix+"/"+t.id
                 guard seen.insert(id).inserted else{throw PackProblem.duplicate}
-                items.append(Topic(id:id,subject:b.subject,unit:b.title,title:t.title,body:t.body,table:t.table,after:t.after,volume:b.volume,model:t.model,demo:t.demo,localQuestions:questions[t.id],interactive:t.model != nil || t.demo != nil))
+                items.append(Topic(id:id,subject:b.subject,unit:b.title,title:t.title,body:t.body,sectionQuestionCount:questions[t.id]?.count,table:t.table,after:t.after,volume:b.volume,model:t.model,demo:t.demo,localQuestions:questions[t.id]?.filter{$0.kind != "skip"},interactive:t.model != nil || t.demo != nil))
             }
         }
         return items

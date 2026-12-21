@@ -168,13 +168,13 @@ const Records=(()=>{
  function track(s,more){
    const sections=[...s.sections.values()].sort((a,b)=>b.weak.length-a.weak.length||b.improved.length-a.improved.length);
    const pct=Math.round(100*s.done/s.units.length);
-   const active=s.units.find(x=>x.b.id===globalThis.studyResume?.(s.name))||s.units.find(x=>!x.done)||s.units.at(-1);
+   const active=s.units.find(x=>!x.done)||s.units.find(x=>x.b.id===globalThis.studyResume?.(s.name))||s.units.at(-1);
    const b=active.b,loc=typeof st==='undefined'?null:st.units?.[b.id]?.positions?.book;
-   const chapter=b.sections.find(x=>x.id===loc?.section);
+   const chapter=typeof st==='undefined'?null:Core.nextSection(b,st.units?.[b.id])||b.sections.find(x=>x.id===loc?.section);
    return '<section class="progressTile"><div class="progressTop"><b>'+safe(s.name)+'</b><span>'+pct+'%</span></div>'+
      '<div class="progressCount"><strong>'+s.done+'</strong> / '+s.units.length+' 单元</div>'+
      '<p class="progressChapter">'+safe(b.title+(chapter?' · '+chapter.title:''))+'</p>'+
-     '<div class="progressLinks">'+act('switch:'+b.id,s.done===s.units.length?'回看':'继续学习','link')+
+     '<div class="progressLinks">'+act('continueUnit:'+b.id,s.done===s.units.length?'回看':'继续学习','link')+
      '<details class="recordSubject"><summary>详情</summary>'+
      (s.total?'<small>'+accuracy(s)+'</small>':'')+
      (s.total||s.written.total?'<div class="evidence">'+
@@ -239,7 +239,7 @@ const Records=(()=>{
        '<p>'+d.day+'　'+dayLine(d)+(d.moved?'<small>最后打开的版本不在当前目录</small>':'')+'</p>','天')||'<p>还没有学习记录。</p>')+'</details>'+
      '<div class="foot">'+act('close','返回学习','link')+'</div></div>';
  }
- function open(list,state,today,lookup){
+ function open(list,state,today,lookup,period){
    const model=collect(list,state,today,lookup),pages=[];
    show(render(model,pages));panel.classList.add('records');
    const body=panel.querySelector('.recordPage');
@@ -248,7 +248,7 @@ const Records=(()=>{
    if(typeof ClassReport!=='undefined'){
      const letter=document.createElement('section');letter.className='classLetter';
      body.prepend(letter);areas.unshift(['课后小结',letter]);
-     ClassReport.mount(letter,list,state,today,lookup);
+     ClassReport.mount(letter,list,state,today,lookup,period);
    }
    const sections=Array.from(body.children);
    const assignments=new Map();
@@ -272,7 +272,7 @@ const Records=(()=>{
      const button=document.createElement('button');button.textContent=title;
      button.onclick=()=>select(i);switches.append(button);
    });
-   body.before(switches);select(Math.max(0,progressIndex));
+   body.before(switches);select(['日报','周报','月报'].includes(period)?0:Math.max(0,progressIndex));
    panel.querySelector('.recordPage').onclick=e=>{
      const trigger=e.target.closest('[data-record-more]');
      if(!trigger)return;

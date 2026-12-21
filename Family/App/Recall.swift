@@ -81,8 +81,10 @@ struct RecallBook:Codable,Equatable{
     struct Dates:Codable,Equatable{
         var learn:Date?,review:Date?,exam:Date?
         var timed=false
+        var paper:Bool?
         var empty:Bool {learn==nil && review==nil && exam==nil}
     }
+    var replanDay:String?
     var subjectDates:[String:Dates]?
     var dailyMinutes:Int?
     var studyLimits:[String:Int]?
@@ -95,6 +97,7 @@ struct RecallBook:Codable,Equatable{
     var fixedStudy:[Fixed]?
     var exam:Date?
     var completed=[String:Date]()
+    var sectionResponses:[String:[String:String]]?
     var cards=[RecallCard]()
     var automatic:Bool?
     func due(_ now:Date)->[RecallCard]{

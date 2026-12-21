@@ -25,14 +25,16 @@ enum Samples{
 #endif
 extension Family {
     var phoneReading:Topic?{shelf.topics.first{$0.id==shelf.recent} ?? student?.topic(progress.topic)}
-    var currentTopic:Topic?{phoneReading ?? topics.first}
+    func resumeTopic(_ subject:String?)->Topic?{
+        topics.first{(subject==nil || $0.subject==subject) && !isFinished($0)}
+    }
+    var currentTopic:Topic?{resumeTopic(phoneReading?.subject) ?? resumeTopic(nil) ?? phoneReading ?? topics.first}
     func studentReply(_ text:String)->String{
-        let s=student ?? Student(date:day.date,topics:[],drills:[],tasks:[],streak:0,unlocked:[])
         if text.contains("错题"){return "共 \(reviewDrills.count) 道可重练的题。手机最近答对 \(reviewDrills.filter{progress.scores[$0.id]==true}.count) 道。"}
         if text.contains("接着读"){return currentTopic.map{"可以从「\($0.title)」继续。"} ?? "还没有阅读位置。"}
         if text.contains("今天") || text.contains("计划"){
+            guard let s=calendarSnapshot else{return todaySummary}
             let remaining=s.tasks.filter{!$0.done && !$0.optional}
-            guard s.isToday else{return "最近一份计划是 \(s.date)。请先在 Mac 打开今天的课表。"}
             if remaining.isEmpty{return s.tasks.isEmpty ? "今天还没生成计划。":"今天的必做任务已完成。"}
             return "还有 \(remaining.count) 项必做，约 \(remaining.reduce(0){$0+$1.minutes}) 分钟。"+(s.topic(remaining[0].topic).map{"先看「\($0.title)」。"} ?? "")
         }
@@ -315,7 +317,11 @@ struct Reading:View{
     let start:String
     @State private var notes=false
     @State private var here:String?
-    @State private var autoCards=true
+    @State private var autoCards=false
+    @State private var exercises=false
+    private func move(_ topic:Topic){
+        withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topic.id}
+    }
     @AppStorage("readerSize") private var points=19.0
     @ScaledMetric private var base:CGFloat=19
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -324,6 +330,9 @@ struct Reading:View{
         if let i=topics.firstIndex(where:{$0.id==(here ?? start)}){
             let t=topics[i]
             let group=f.chapter(endingAt:t)
+            let pending=group.first{!f.isFinished($0)}
+            let finished=f.isFinished(t)
+            let generate=f.book.automatic ?? autoCards
             let key=f.shelf.key(t,workspace:f.workspaceID)
             let starred=f.shelf.stars[key] ?? f.progress.favorites[t.id] ?? t.starred
             VStack(spacing:0){
@@ -336,18 +345,31 @@ struct Reading:View{
                     .transition(reduced ? .identity:.asymmetric(insertion:.opacity.combined(with:.offset(y:8)),removal:.opacity))
                 VStack(spacing:0){
                     if !group.isEmpty{ChapterStatus(group:group,auto:$autoCards)}
-                    HStack(spacing:8){
-                        if i>0{Button("上一节"){withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i-1].id}}.frame(minHeight:44)}
-                        Spacer()
-                        Button{notes=true}label:{Label("笔记",systemImage:"square.and.pencil").frame(minHeight:44)}
-                        Spacer()
-                        if group.isEmpty{Button("下一节 →"){withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i+1].id}}.frame(minHeight:44)}
-                        else{
-                            ChapterEnd(group:group,next:i+1<topics.count ? {withAnimation(reduced ? nil:.smooth(duration:0.26)){here=topics[i+1].id}}:nil,auto:autoCards)
+                    HStack(spacing:0){
+                        Button{move(topics[max(0,i-1)])}label:{Image(systemName:"chevron.left").frame(width:44,height:44)}
+                            .disabled(i==0).accessibilityLabel("上一节")
+                        Button{notes=true}label:{Image(systemName:"square.and.pencil").frame(width:44,height:44)}.accessibilityLabel("笔记")
+                        Spacer(minLength:0)
+                        if !t.exercises.isEmpty{
+                            Button("练习"){exercises=true}.frame(minWidth:48,minHeight:44).accessibilityLabel("本节练习")
                         }
-                    }.font(.subheadline).padding(.horizontal,16).frame(minHeight:50)
+                        Spacer(minLength:0)
+                        if !finished{
+                            Button("确认学完"){f.recordSection(t,generate:generate)}
+                                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).frame(minHeight:44)
+                                .accessibilityLabel("确认学完本节")
+                        }else if let pending{
+                            Button("补学前节"){move(pending)}.frame(minHeight:44)
+                        }else{
+                            Label("已学完",systemImage:"checkmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength:0)
+                        Button{if i+1<topics.count{move(topics[i+1])}}label:{Image(systemName:"chevron.right").frame(width:44,height:44)}
+                            .disabled(i+1>=topics.count).accessibilityLabel(group.isEmpty ? "下一节":"下一章")
+                    }.font(.subheadline).frame(minHeight:50).padding(.horizontal,6)
                 }.background(.regularMaterial)
             }.background(ReadingPaper()).toolbar(.hidden,for:.tabBar).modifier(ReadingReminder()).navigationTitle(t.subject).navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented:$exercises){LessonExercises(topic:t,generate:generate).environmentObject(f)}
             .sheet(isPresented:$notes){
                 NavigationStack{
                     ScrollView{

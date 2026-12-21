@@ -175,7 +175,7 @@ struct PhotoQuestion:UIViewControllerRepresentable {
         }
         return false
     }
-    func listen(_ deliver:@escaping(String,Bool)->Void){
+    func listen(hints:[String]=[],_ deliver:@escaping(String,Bool)->Void){
         stop()
         guard prepareVoice() else{return}
         delivery=deliver
@@ -196,6 +196,7 @@ struct PhotoQuestion:UIViewControllerRepresentable {
                 self.request=request
                 request.shouldReportPartialResults=true
                 request.requiresOnDeviceRecognition=true
+                request.contextualStrings=Array(hints.filter{!$0.isEmpty && $0.utf16.count<=40}.prefix(32))
                 input.installTap(onBus:0,bufferSize:1024,format:fmt){buffer,_ in request.append(buffer)}
                 tapped=true
                 task=recognizer.recognitionTask(with:request){[weak owner=self] result,error in
@@ -207,8 +208,9 @@ struct PhotoQuestion:UIViewControllerRepresentable {
                             let result=self.turn.recognize(line ?? "",final:final)
                             if final{self.endCapture()}
                             self.resolve(result)
-                        }else if self.phase == .finishing{
-                            let outcome=self.turn.timeout()
+                        }else if self.phase == .finishing || self.phase == .listening{
+                            self.endCapture()
+                            let outcome=self.turn.recognize("",final:true)
                             self.resolve(outcome)
                         }else if self.phase != .ready{
                             self.stop();self.notice="没听清，请再说一次。"

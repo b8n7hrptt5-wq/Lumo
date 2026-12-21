@@ -204,6 +204,7 @@ function nav(keyboard=false){
 function start(){
   if(globalThis.MeetLuma?.active())return;
   if(book)return Today.opening();
+  if(globalThis.CheckIn?.active())return CheckIn.mount({});
   page.innerHTML='<div class="welcome"><div class="intro conversation">'+mascot()+'<small>'+safe(Vaults.title())+'</small><h1>'+safe(MeetLuma.greeting())+'</h1><p>打开资料，直接阅读、标注和收藏。</p>'+act('import','打开资料','primary')+act('agentHelp','用 AI 智能体制作课程','link')+act('vaults','切换课程库','link')+'</div></div>';
 }
 const pythonTrace=Core.trace();
@@ -480,7 +481,56 @@ function table(rows,id){
 function unitButton(command,title,shape){
   return `<button data-act="${command}" title="${title}" aria-label="${title}">${icon(shape)}</button>`;
 }
+function lessonStatus(row){
+  const {s,done,total,answered,open}=row;
+  const practice=open?act('practiceSection:'+s.id,'本节练习　'+answered+' / '+total,'link'):
+    total?'<small>已作答 '+answered+' / '+total+'</small>':'';
+  return practice+(done?'<span class="sectionDone">✓ 已学完</span>':act('markSection:'+s.id,'确认学完本节','sectionMark'));
+}
+function completeChapter(){
+  if(!Core.finishIfReady(book,u,day()))return false;
+  chapterEffects();
+  return true;
+}
+function chapterEffects(){
+  if(st.sound)host('finish');
+  if(st.autoDeck)StudyTools.make(book);
+  globalThis.Keepsakes?.earn(st,day(),Planner.completed);
+}
+async function markSection(id){
+  if(st.route!=='book'||panel.open)return;
+  const row=Core.sections(book,u).find(r=>r.s.id===id);
+  if(!row||row.done)return;
+  const bar=document.getElementById('s-'+id)?.querySelector('.sectionStatus');
+  const button=bar?.querySelector('.sectionMark');
+  if(!button||button.disabled)return;
+  button.disabled=true;
+  const owner=st,rec=u,prior=rec.confirmedSections;
+  const date=day(),revision=rec.revision;
+  const marks=rec.confirmedSections={...prior,[id]:date};
+  // Save the section and its chapter together, even when the reader is closed immediately.
+  const finished=Core.finishIfReady(book,rec,date);
+  try{await save(true)}catch{
+    if(rec.confirmedSections===marks){
+      rec.confirmedSections=prior;
+      if(finished){delete rec.completed;if(revision)rec.revision=revision;}
+    }
+    button.disabled=false;
+    if(st===owner)toast('这节还没保存，请再试一次');
+    return;
+  }
+  if(owner!==st||rec!==u)return;
+  if(finished){
+    chapterEffects();save();
+    const end=page.querySelector('.paperEnd [data-act=end]');
+    if(end)end.innerHTML='查看小结'+icon('next');
+  }
+  if(!bar.isConnected)return;
+  bar.innerHTML=lessonStatus({...row,done:true});
+  if(finished)toast('这一章已学完');
+}
 function read(){
+  const rows=Core.sections(book,u);
   const updates=book.sections.filter(s=>u.revision?.sections?.includes(s.id));
   const revisit=!u.completed&&u.revision;
   page.innerHTML=`<article><header data-block="cover"><div class="unitLine"><small>${[book.subject,book.volume,book.minutes?'约 '+book.minutes+' 分钟':'',book.questions.length?book.questions.length+' 道练习':'仅阅读'].filter(Boolean).map(safe).join('　·　')}</small>
@@ -492,9 +542,10 @@ function read(){
     <button title="收藏本节" aria-label="收藏本节" aria-pressed="${u.stars.includes(s.id)}" data-act="star:${s.id}" class="star ${u.stars.includes(s.id)?'active':''}">${icon('star')}</button></div>
     <div class="lessonTools">${act("graph:"+s.id,"知识图谱","link")}${act("unsure:"+s.id,"这一步没懂","link")}</div>
     ${Original.markup(s)}${paragraphs(s.body,'b-'+s.id)}${table(s.table,s.id)}${s.model?model(s.id,s.model):''}${paragraphs(s.after,'a-'+s.id)}${typeof Labs==='undefined'?'':Labs.markup(book,s)}${s.demo?act('demo:'+s.id,'查看演示 · '+safe(s.demo.caption),'link'):''}
+    <div class="sectionStatus" role="group" aria-label="${safe(s.title)}的学习进度">${lessonStatus(rows[i])}</div>
     </section>`).join('')}
     ${typeof Practice==='undefined'?'':Practice.markup(book,u)}
-    <footer class="paperEnd">${unitButton('sources','本单元资料','info')}${book.questions.length?act('quiz',(u.returning?'继续练习':'单元练习')+icon('next'),'turnPage'):act('end','读完了'+icon('next'),'turnPage')}</footer></article>`;
+    <footer class="paperEnd">${unitButton('sources','本单元资料','info')}${book.questions.length?act('quiz',(u.returning?'继续练习':'单元练习')+icon('next'),'turnPage'):act('end',(u.completed?'查看小结':'检查进度')+icon('next'),'turnPage')}</footer></article>`;
   $$('[data-model]').forEach(el=>fillModel(el));if(typeof Labs!=='undefined')Labs.mount();
   floating.innerHTML=`<button id="luma" title="拖动 Lumo · 按 D 再按 Z 提问" aria-label="Lumo 学习工具" aria-expanded="false">${mascot()}</button><div id="dock"></div>`;
   bearDrag();Tutor.markers();
@@ -591,7 +642,7 @@ function total(){return book.questions.filter(q=>u.answers[q.id]?.done&&!u.answe
 function waitingCheck(){return book.questions.filter(q=>u.answers[q.id]?.flagged).length;}
 function unanswered(q){const a=u.answers[q.id];return !a?.done&&!a?.flagged;}
 function countLine(){
-  const n=waitingCheck();return '已完成 '+total()+' / '+(book.questions.length-n)+(n?'　待核 '+n:'');
+  const n=waitingCheck();return '已处理 '+total()+' / '+(book.questions.length-n)+(n?'　待核 '+n:'');
 }
 function materialFor(q){
       const m=q.material;
@@ -665,6 +716,10 @@ function respond(index,action,value){
     page.scrollTop=y;
     Drawing.paint();progress();
   }
+  if(action==='submit'&&a.done&&!u.completed){
+    if(completeChapter())toast('本章所有小节已学完');
+    else if(Core.sections(book,u).find(r=>r.s.id===q.section)?.done)toast('本节练习已做完');
+  }
   snapshot();save(true);
   if(action==='submit'&&!written&&a.done&&a.pick===q.key&&!a.first?.guess&&!a.peeked&&!a.retryPeeked){
     globalThis.LumaMotion?.celebrate?.($('#q-'+q.id+' .submitted'),true);
@@ -704,6 +759,14 @@ page.addEventListener('input',e=>{if(e.target.matches('textarea'))writtenEvent(e
 page.addEventListener('change',e=>{if(e.target.matches('.onPaper,[data-point]'))writtenEvent(e);});
 page.addEventListener('click',e=>{if(e.target.matches('[data-rating],[data-compare],[data-ai-submit]'))writtenEvent(e);});
 function go(route,target){
+  if(route==='end'&&!u.completed){
+    const missing=Core.nextSection(book,u);
+    if(missing){
+      show('<h2>还有小节没学完</h2><p>「'+safe(missing.title)+'」还没完成。做完本节全部练习，或在正文末尾确认学完。</p><div class="foot">'+act('close','稍后再学')+act('section:'+missing.id,'回到本节','primary')+'</div>');
+      return;
+    }
+    completeChapter();
+  }
   const previousFace=globalThis.LumaMotion?.depart();
   Today.record();Tutor.leave();
   if(route==='quiz'&&!book.questions.length)route='book';
@@ -718,10 +781,6 @@ function go(route,target){
   st.route=route;
   if(route==='quiz')u.returning=false;
   if(route==='end'){
-    if(!u.completed && st.sound)host('finish');
-    if(!u.completed&&st.autoDeck)StudyTools.make(book);
-    u.completed??=day();delete u.revision;
-    globalThis.Keepsakes?.earn(st,day(),Planner.completed);
     Today.boundary();
     st.resume='end';
     st.day=day();
@@ -769,6 +828,9 @@ function jumpTo(target){
   snapshot();progress();
 }
 globalThis.studyResume=name=>Object.hasOwn(st.resumeBySubject||{},name)?st.resumeBySubject[name]:st.current;
+function resumeLesson(b){
+  return switchTo(...Core.resumePath(b,st.units[b.id]));
+}
 function switchTo(key,route,target){
   Today.record();Tutor.leave();
   const next=books.find(b=>b.id===key);if(!next)return;
@@ -829,10 +891,14 @@ async function action(key){
     case 'leaveQuiz':
       if(st.route==='quiz')go('book');
       break;
-    case 'book':case 'quiz':case 'end':go(op);break;
+    case 'book':
+      if(st.route==='start')resumeLesson(books.find(b=>b.subject===book.subject&&!st.units[b.id]?.completed)||book);
+      else go('book');
+      break;
+    case 'quiz':case 'end':go(op);break;
     case 'complete':{
       const missing=book.questions.find(unanswered);
-      if(!missing)go('end');
+      if(u.completed||!missing)go('end');
       else show(`<h2>还有 ${book.questions.filter(unanswered).length} 道没完成</h2><p>现在退出会保留进度，未提交的题不计对错。</p><div class="foot">${act('leaveQuiz','暂时退出')}${act('locate:'+missing.id,'去第一道未完成的题','primary')}</div>`);
       break;
     }
@@ -847,6 +913,17 @@ async function action(key){
     }
     case 'starGo':switchTo(id,'book','s-'+anchor);break;
     case 'wrong':switchTo(id,'quiz','q-'+anchor);break;
+    case 'markSection':return markSection(id);
+    case 'practiceSection':{
+      const q=Core.sections(book,u).find(r=>r.s.id===id)?.open;
+      if(q)go('quiz','q-'+q.id);
+      break;
+    }
+    case 'continueUnit':{
+      const b=books.find(x=>x.id===id);
+      if(b)resumeLesson(b);
+      break;
+    }
     case 'switch':switchTo(id);break;
     case 'memoList':Memo.list(Memo.entries(books,st,Tutor.notesFor));break;
     case 'stars':case 'review':review(op==='stars');break;

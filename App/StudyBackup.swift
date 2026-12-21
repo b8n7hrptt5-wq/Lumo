@@ -132,7 +132,7 @@ struct SnapshotStore:Sendable {
         let allowed:Set<String>=["version","route","current","resume","day","days","units","zoom","readingPrefs","penPrefs","face","sound","tip",
             "calendarView","autoDeck","resumeBySubject","graphLinks","studyLimits","plan","previousPlan","planSettings","extraDay","earlyEnd","lastReplan","recallDrafts","exams","outfit","shelf","_builtInV1"]
         p=p.filter{allowed.contains($0.key) || (local && ["practiceRoom","fixedStudy","studyDeck","doubts","paperStudy"].contains($0.key))}
-        var fields:Set<String>=["route","positions","answers","reviews","stars","models","ink","completed","seconds","returning","webPractice","marks","revision"]
+        var fields:Set<String>=["route","positions","answers","reviews","stars","models","ink","completed","confirmedSections","seconds","returning","webPractice","marks","revision"]
         // A chosen folder can be synced by iCloud even if its URL looks local.
         // Only the app's private rollback copy may contain tutor summaries.
         if local {fields.formUnion(["notes","studyDeck","doubts"])}

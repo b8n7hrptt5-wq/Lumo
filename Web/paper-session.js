@@ -77,6 +77,7 @@ globalThis.PaperSession=(()=>{
    function study(p){
      if(!p)return home();
      if(data.active&&data.active.plan!==p.id)return home('请先结束「'+S.paperLabel(byId(data.active.plan))+'」的计时。');
+     if(h.handoff){clearInterval(timer);d.close();d.remove();return h.handoff(p.id)}
      if(focus!==p.id){focus=p.id;turns=[];draft=''}
      const a=data.active;
      const recent=data.logs.find(x=>x.plan===p.id&&x.note);

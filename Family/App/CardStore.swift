@@ -1,4 +1,5 @@
 import SwiftUI
+import CryptoKit
 
 extension Topic{
     func sameChapter(as other:Topic)->Bool{
@@ -69,16 +70,40 @@ extension Family{
         while start>0 && last.sameChapter(as:all[start-1]){start-=1}
         return Array(all[start...i])
     }
-    func finishChapter(_ last:Topic,generate:Bool){
-        let group=chapter(endingAt:last)
-        guard !group.isEmpty,group.contains(where:{book.completed[$0.id]==nil}) else{return}
-        let date=Date()
+    func isFinished(_ t:Topic)->Bool{t.macDone==true || book.completed[t.id] != nil}
+
+    // Only one lesson can receive credit. Earlier or later previews never get swept in.
+    @discardableResult func recordSection(_ t:Topic,answer:(index:Int,text:String)?=nil,generate:Bool)->Bool{
+        guard let current=topics.first(where:{$0.id==t.id}),current==t else{return false}
+        var responses=book.sectionResponses?[t.id] ?? [:]
+        let questions=t.exercises
+        if let answer{
+            guard questions.indices.contains(answer.index) else{return false}
+            let q=questions[answer.index],text=answer.text.trimmingCharacters(in:.whitespacesAndNewlines)
+            guard !text.isEmpty,text.count<=5000,responses[q.key]==nil else{return false}
+            if let choices=q.item.options,!choices.isEmpty{
+                guard let i=Int(text),choices.indices.contains(i) else{return false}
+            }
+            responses[q.key]=text
+        }else if isFinished(t){return true}
+        let fullSet = !questions.isEmpty && t.sectionQuestionCount==questions.count && questions.allSatisfy{responses[$0.key] != nil}
+        let finish = !isFinished(t) && (answer==nil || fullSet)
+        let group=topics.filter{$0.sameChapter(as:t)}
+        let chapterDone=finish && group.allSatisfy{$0.id==t.id || isFinished($0)}
+        let date=Date(),make=chapterDone && !demo && cloud && generate
         guard changeBook({b in
-            if !demo && cloud && b.automatic==nil && group.contains(where:{!$0.pageOnly && !writing.contains($0.id)}){b.automatic=generate}
-            for t in group where b.completed[t.id]==nil{b.completed[t.id]=date}
-        }) else{return}
-        scheduleDailyReport(chapter:last.id,at:date)
-        if generate && cloud{makeChapterCards(group)}
+            if answer != nil {
+                if b.sectionResponses==nil{b.sectionResponses=[:]}
+                b.sectionResponses?[t.id]=responses
+            }
+            if finish{b.completed[t.id]=date}
+            if chapterDone && !demo && cloud && b.automatic==nil && group.contains(where:{!$0.pageOnly}){b.automatic=generate}
+        }) else{return false}
+        if chapterDone{
+            scheduleDailyReport(chapter:t.id,at:date)
+            if make{makeChapterCards(group)}
+        }
+        return true
     }
     func makeChapterCards(_ group:[Topic]){
         let existing=Set(book.cards.filter{$0.kind != .image}.map(\.topic))
@@ -126,25 +151,76 @@ extension Family{
         return book.cards.filter{ids.contains($0.topic)}
     }
 }
-struct ChapterEnd:View{
-    @EnvironmentObject var f:Family
-    let group:[Topic]
-    let next:(()->Void)?
-    let auto:Bool
-    var body:some View{
-        let done=group.allSatisfy{f.book.completed[$0.id] != nil}
-        let made=Set(f.book.cards.filter{$0.kind != .image}.map(\.topic))
-        let pending=group.filter{!$0.pageOnly && !made.contains($0.id)}
-        let canMake=f.cloud && !f.demo && !pending.isEmpty
-        if !done{
-            Button("完成本章"){
-                if let last=group.last{f.finishChapter(last,generate:canMake && (f.book.automatic ?? auto))}
-            }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).fontWeight(.medium)
-        }else if let next{
-            Button("下一章 →",action:next)
-        }else{EmptyView()}
+extension Topic {
+    struct Exercise:Identifiable{
+        let key:String,item:LocalQuestion
+        var id:String{key}
+    }
+    var exercises:[Exercise]{
+        (localQuestions ?? []).enumerated().compactMap{index,q in
+            guard q.kind != "skip",q.disputed != true,!q.stem.isEmpty else{return nil}
+            if q.kind != "written" {
+                guard let options=q.options,let correct=q.key,options.indices.contains(correct),options.count>=2 else{return nil}
+            }
+            let content=[String(index),q.stem]+(q.options ?? [])
+            let key=SHA256.hash(data:Data(content.joined(separator:"\u{1f}").utf8)).map{String(format:"%02x",$0)}.joined()
+            return Exercise(key:key,item:q)
+        }
     }
 }
+
+struct LessonExercises:View{
+    @EnvironmentObject var f:Family
+    @Environment(\.dismiss) private var dismiss
+    let topic:Topic
+    let generate:Bool
+    @State private var drafts=[String:String]()
+    @State private var failed=false
+    var body:some View{
+        let questions=topic.exercises
+        let saved=f.book.sectionResponses?[topic.id] ?? [:]
+        NavigationStack{
+            List{
+                ForEach(Array(questions.enumerated()),id:\.element.id){i,row in
+                    let q=row.item,response=saved[row.key],value=response ?? drafts[row.key] ?? ""
+                    Section("第 \(i+1) 题"){
+                        Text(q.stem).textSelection(.enabled)
+                        if let choices=q.options,!choices.isEmpty {
+                            ForEach(choices.indices,id:\.self){index in
+                                Button{drafts[row.key]=String(index)}label:{
+                                    Label(choices[index],systemImage:value==String(index) ? "checkmark.circle.fill":"circle")
+                                        .frame(minHeight:40).multilineTextAlignment(.leading)
+                                }.disabled(response != nil).buttonStyle(.borderless)
+                            }
+                        }else if let response{Text(response)}
+                        else{
+                            TextField("写下你的答案",text:Binding(get:{value},set:{drafts[row.key]=String($0.prefix(5000))}),axis:.vertical).lineLimit(3...10)
+                        }
+                        if response != nil{
+                            if let choices=q.options,let key=q.key,choices.indices.contains(key){Text("参考答案　"+choices[key])}
+                            else if let reference=q.reference{Text("参考答案　"+reference)}
+                            if let detail=q.reason ?? q.detail{Text(detail).foregroundStyle(.secondary)}
+                            if let source=q.source{Text(source).font(.footnote).foregroundStyle(.secondary)}
+                        }else{
+                            Button("提交本题"){
+                                failed = !f.recordSection(topic,answer:(i,value),generate:generate)
+                            }.disabled(value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+                }
+                if f.isFinished(topic){Label("本节已学完",systemImage:"checkmark.circle.fill")}
+                else if topic.sectionQuestionCount==nil{
+                    Text("旧讲义没有记录原题总数。学完后请回到正文确认本节进度。").font(.footnote)
+                }else if topic.sectionQuestionCount != questions.count{
+                    Text("部分原题不在这台设备上。学完后可以回到正文确认本节进度。").font(.footnote)
+                }
+            }.navigationTitle("本节练习").navigationBarTitleDisplayMode(.inline)
+                .toolbar{Button("回到正文"){dismiss()}}
+                .alert("未能保存本题",isPresented:$failed){Button("好",role:.cancel){}}
+        }
+    }
+}
+
 struct ChapterStatus:View{
     @EnvironmentObject var f:Family
     let group:[Topic]
@@ -152,7 +228,7 @@ struct ChapterStatus:View{
     @State private var retry=false
     var body:some View{
         let ids=Set(group.map(\.id))
-        let done=group.allSatisfy{f.book.completed[$0.id] != nil}
+        let done=group.allSatisfy{f.isFinished($0)}
         let made=Set(f.book.cards.filter{$0.kind != .image}.map(\.topic))
         let pending=group.filter{!$0.pageOnly && !made.contains($0.id)}
         let queued=f.writing.intersection(ids).count

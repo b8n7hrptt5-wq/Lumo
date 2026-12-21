@@ -24,25 +24,74 @@ const Tutor=(()=>{
      if(status[mode+'Used']>=.85*status[mode])toast((mode==='plan'?'排课':'答疑')+'预算已使用 85% 以上');
    }
  }
+ function recent(pairs){
+   // Keep a bounded, chronological window, including short follow-up questions.
+   let left=5400;
+   const result=[];
+   for(const pair of pairs.slice(-8).reverse()){
+     if(left<120)break;
+     const question=pair.question.slice(0,Math.min(600,left-80));
+     const reply=pair.reply.slice(0,Math.min(900,left-question.length));
+     result.unshift({question,reply});left-=question.length+reply.length;
+   }
+   return result;
+ }
  // Each user message has one owner. Once a model has answered, never
  // reinterpret its reply or retry the same command with the offline parser.
  async function modelTurn(type,payload,offer,live){
    const assistant=globalThis.LumoAssistant,library=st,route=st.route,date=day(),sent=Date.now();
-   const local=live(true)&&globalThis.StudyDesk?.command(payload.question);
-   if(local)return {operation:true,reply:await local};
+   const spoken=payload.input==='speech',history=payload.history||[];
+   const q=spoken&&typeof StudyDialogue!=='undefined'?StudyDialogue.speech(payload.question,typeof Subjects==='undefined'?[]:Subjects.names(),/哪门课加考试|哪天考试/.test(history.at(-1)?.reply)):payload.question;
+   const local=live(true)&&globalThis.StudyDesk?.command(q,true);
+   if(local){const reply=await local;return {operation:true,reply,handled:!reply}}
+   const dialog=typeof StudyDialogue!=='undefined'?StudyDialogue:null;
+   if(dialog&&assistant&&live(true)&&!dialog.informational(q)){
+     const hit=assistant.direct?.(q);
+     if(hit)return {operation:true,reply:hit.line,handled:hit.handled};
+   }
+   if(dialog?.start(q)&&live(true)&&assistant){
+     const openLesson=/课件|讲义/.test(q)&&typeof book!=='undefined'&&book;
+     const hit=assistant.tool(openLesson?{name:'open',page:'resume'}:{name:'study'},q);
+     if(hit)return {operation:true,reply:hit.line,handled:hit.handled,offer:hit.offer};
+   }
    const field=type==='morning'?'brief':'summary';
-   const meta=[payload[field]];
+   const hint=typeof StudyDialogue!=='undefined'?StudyDialogue.cue(payload.question,history.map(x=>x.question),payload[field],spoken):'';
+   const meta=[payload[field],globalThis.StudyDesk?.paperContext?.(),hint];
    if(assistant){
      // Keep the existing privacy boundary for sharing the current timetable.
      if(type==='morning'||/(学习|上课|复习|今天|明天|课表|先.*再|安排|错题|考试)/.test(payload.question))meta.push(assistant.context());
      meta.push('Lumo 当前状态（数据） '+assistant.toolContext(offer));
    }
-   const result=await ask(type,{...payload,[field]:meta.filter(Boolean).join('\n')});
+   const goal=typeof StudySchedule!=='undefined'&&StudySchedule.goalRequest(q);
+   const replan=typeof StudySchedule!=='undefined'&&StudySchedule.replanRequest(q)&&!dialog?.informational(q);
+   let result;
+   try{result=await ask(type,{...payload,[field]:meta.filter(Boolean).join('\n')})}
+   catch(error){
+     if(!goal&&!replan)throw error;
+     result={tool:{name:'fallback'}};
+   }
    if(!live(!!(result.program||result.tool||result.intent))||library!==st||route!==st.route||day()!==date||Exam.visible())return null;
+   if(dialog?.informational(q)&&(result.program||result.tool||result.intent))return {operation:true,reply:'没有执行操作。你可以继续问我具体步骤。'};
+   if((goal||replan)&&!result.tool&&!result.program)result={tool:{name:'fallback'}};
    if(result.program||result.tool){
      if(Date.now()-sent>=90000)return {operation:true,reply:'这条请求等得太久，操作已取消。'};
+     const steps=result.program;
+     const call=result.tool||(steps?.length===1||steps?.length===2&&steps[0]?.name==='examDate'&&steps[1]?.name==='replan'?steps[0]:null);
+     if(globalThis.StudyDesk?.calendarTool&&['goalDate','fallback','examDate','replan','dailyTime'].includes(call?.name)){
+       return {operation:true,reply:await StudyDesk.calendarTool(call,q,history)};
+     }
      const hit=result.program?assistant?.program(result.program,payload.question):assistant?.tool(result.tool,payload.question,Date.now()-sent<90000?offer:null);
+     if(hit?.offer?.order&&globalThis.StudyDesk?.confirmChange){
+       const job=StudyDesk.confirmChange('调整今天的顺序？',hit.line).then(yes=>yes?assistant.confirm(hit.offer).line:'已保留原顺序。');
+       return {operation:true,reply:await StudyDesk.present(job)};
+     }
      return {operation:true,reply:hit?.line||'这次没有执行操作。',handled:hit?.handled,offer:hit?.offer};
+   }
+   if(!result.intent&&dialog?.claims(result.reply||'')&&!dialog.informational(q)){
+     return {operation:true,reply:'没有执行操作。你可以说出要打开的页面，或说明想改哪项设置。'};
+   }
+   if(!result.intent&&/考试|考期|排课|课表|开考/.test(payload.question)&&/(?:已|会|将|请).{0,18}(?:调整|登记|修改|排课|确认|保存)|确认吗/.test(result.reply||'')){
+     return {operation:true,reply:'还没收到可执行的安排。请说出科目和开考时间，或直接说“重新排课”。'};
    }
    if(result.intent&&assistant){
      const hit=assistant.query(result.intent,payload.question,result);
@@ -117,7 +166,7 @@ const Tutor=(()=>{
    const names=typeof books!=='undefined'&&Array.isArray(books)?books.slice(0,60).map(b=>b.subject):[];
    const values=['Lumo',ref.subject,ref.unit,ref.section,lesson.subject,lesson.title,
      ...terms.slice(0,8),...keywords.slice(0,8),...(focus?.table||[]).slice(1,9).map(row=>row[0]),
-     '开始学习','今日安排','计时','错题',...names,...topics.map(s=>s.title)];
+     '开始学习','今日安排','计时','错题','开考时间','重新排课','实体书','学完了','下一课','位移','参考系',...names,...topics.map(s=>s.title)];
    return [...new Set(values.filter(v=>typeof v==='string'&&v.trim()&&v.length<=40))].slice(0,32);
  }
  async function dictate(button){
@@ -481,6 +530,7 @@ const Tutor=(()=>{
  function close(){
    Quick.hide();
    if(!room)return;
+   globalThis.StudyDesk?.clearPaper?.();
    const s=room;room=null;s.observer?.disconnect();shutdownMic();Guide.end(false);
    host('stop');
    if(!globalThis.Surfaces?.fold(s.el))s.el.remove();
@@ -670,7 +720,7 @@ const Tutor=(()=>{
      const form=el.querySelector('form');form.querySelector('button').disabled=true;
      for(const b of el.querySelectorAll('.explainVoice,.explainPage'))b.disabled=true;
      try{
-       const payload={lesson:ref,history:session.history.slice(-4),summary:summary(session),question:q};
+       const payload={lesson:ref,history:recent(session.history),summary:summary(session),question:q};
        if(fromMic&&type==='ask'&&ref)payload.input='speech';
        const offer=Date.now()-session.offerAt<90000?session.offer:null;
        session.offer=null;
@@ -826,7 +876,8 @@ const Tutor=(()=>{
      const sendLocal=(q,spoken=false)=>{
        if(!q||morningBusy())return;
        if(!spoken)input.value='';
-       if(globalThis.CheckIn?.command?.(q))return;
+       const action=spoken&&typeof StudyDialogue!=='undefined'?StudyDialogue.speech(q,typeof Subjects==='undefined'?[]:Subjects.names()):q;
+       if(globalThis.CheckIn?.command?.(action))return;
        const learned=globalThis.StyleMemory?.learn(q);
        if(!globalThis.CheckIn?.discuss?.(q)){
          const reply=learned?'记住啦。':'我现在只连接了本机课程。点上方「连接文字模型」就可以自由聊天。';
@@ -869,7 +920,7 @@ const Tutor=(()=>{
      input.disabled=true;root?.classList.add('preparing');info.textContent=options.voice?'':'正在想你的问题…';
      try{
        const recap=lead?brief+'\n刚才带学生回顾的内容和已经问过的问题\n'+lead:brief;
-       const result=await modelTurn('morning',{...(spoken||dictated?{input:'speech'}:{}),brief:recap,history:turns.slice(-4),question:q},
+       const result=await modelTurn('morning',{...(spoken||dictated?{input:'speech'}:{}),brief:recap,history:recent(turns),question:q},
          offer,()=>round===morningRound&&area.isConnected&&!panel.open);
        if(!result||result.handled)return;
        if(typeof result.reply!=='string'||!result.reply.trim())throw Error('没有收到回答。');
@@ -883,11 +934,22 @@ const Tutor=(()=>{
        if(!spoken)input.value='';info.textContent=globalThis.CheckIn?.active()?'':'准备好了就开始学习，也可以继续聊。';
        if((spoken||st.speakMorning!==false)&&playback===morningAudio&&CloudVoice.ready())await say(area,result.reply);
        else {if(spoken&&!CloudVoice.ready())toast('朗读未开启。点字幕可查看回答。');globalThis.LumaMotion?.respond?.();}
-     }catch(e){if(round!==morningRound||!area.isConnected)return;info.textContent=String(e.message||e);if(spoken||!root?.classList.contains('typing'))toast(info.textContent);}
+     }catch(e){
+       if(round!==morningRound||!area.isConnected)return;
+       info.textContent=String(e.message||e);
+       if(spoken){
+         root?.classList.add('showWords');
+         const retry=document.createElement('button');
+         retry.type='button';retry.className='link';retry.textContent='重新提问';
+         retry.title=q;retry.onclick=()=>{if(!input.disabled&&round===morningRound)void submit(q,true)};
+         info.append(retry);
+       }else if(!root?.classList.contains('typing'))toast(info.textContent);
+     }
      finally{root?.classList.remove('preparing');input.disabled=false;if(round===morningRound&&area.isConnected&&!room&&!panel.open){if(!options.voice||root.classList.contains('typing'))input.focus();signalReady();}}
    };
  }
  function leave(){
+   globalThis.StudyDesk?.clearPaper?.();
    globalThis.LumoAssistant?.clearReferences?.();
    shutdownMic();close();Guide.end();Memo.close();turns=[];morningRound++;morningAudio++;
  }

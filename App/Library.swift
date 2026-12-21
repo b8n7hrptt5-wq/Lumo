@@ -361,7 +361,7 @@ extension Library {
         if let seconds=record["seconds"] as? NSNumber,CFGetTypeID(seconds) != CFBooleanGetTypeID(),
            seconds.doubleValue>0 {return true}
         if ["completed","webPractice"].contains(where:{!(record[$0] as? String ?? "").isEmpty}) {return true}
-        if ["answers","reviews","models","positions","notes"].contains(where:{!(record[$0] as? [String:Any] ?? [:]).isEmpty}) {return true}
+        if ["answers","reviews","models","positions","notes","confirmedSections"].contains(where:{!(record[$0] as? [String:Any] ?? [:]).isEmpty}) {return true}
         if ["marks","stars"].contains(where:{!(record[$0] as? [Any] ?? []).isEmpty}) {return true}
         return (record["ink"] as? [String:[Any]] ?? [:]).values.contains{!$0.isEmpty}
     }
@@ -557,6 +557,11 @@ struct CourseProof: Codable {
         let safePractice=Set(sameQuestions.flatMap{["q-"+$0,"answer-"+$0,"material-"+$0]})
         let answers=(record["answers"] as? [String:Any] ?? [:]).filter{sameQuestions.contains($0.key)}
         out["answers"]=answers
+        // A confirmation belongs to the exact section that was read. Never
+        // apply it to rewritten text or silently approve a replacement quiz.
+        if sameQuiz,let marks=record["confirmedSections"] as? [String:String] {
+            out["confirmedSections"]=marks.filter{sameSections.contains($0.key)}
+        }
         out["stars"]=(record["stars"] as? [String] ?? []).filter(sameSections.contains)
         out["models"]=(record["models"] as? [String:Any] ?? [:]).filter{sameSections.contains($0.key)}
         if let marks=record["marks"] as? [[String:Any]] {

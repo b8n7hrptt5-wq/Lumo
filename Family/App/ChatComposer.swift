@@ -32,10 +32,10 @@ struct ChatComposer: View {
         focused = false
         voiceMode = true
         discard = false
-        voice.listen { text, complete in
+        voice.listen(hints:f.voiceHints) { text, complete in
             guard phase == .active, f.tab == 2 else { return }
             if complete && !f.waiting {
-                f.send(text)
+                f.send(text,spoken:true)
             } else {
                 input += (input.isEmpty ? "" : "\n") + text
                 voiceMode = false

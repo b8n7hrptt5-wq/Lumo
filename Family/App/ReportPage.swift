@@ -103,7 +103,7 @@ private struct ReportLetter:View {
             }
             if !voice.notice.isEmpty{Text(voice.notice).font(.footnote)}
             if packet.items.isEmpty && parts.isEmpty {
-                Text("在最后一节底部点「完成本章」，或从 Mac 同步练习和标注，就能在这里回看。").foregroundStyle(Color.muted)
+                Text("做完每节练习或确认学完，整章完成后就能在这里回看。").foregroundStyle(Color.muted)
                 Button("去看讲义"){f.tab=3}.foregroundStyle(Color.luma)
             }else{
                 if parts.isEmpty{preview}else{
@@ -487,8 +487,8 @@ extension Family{
         recordOpening(t.id)
         check("read-only",!classroom.packet(Briefing(classroom.days,.day,anchor:day)).items.isEmpty && requests==0)
         setReportConsent(true)
-        finishChapter(t,generate:false)
-        finishChapter(t,generate:false)
+        recordSection(t,generate:false)
+        recordSection(t,generate:false)
         await settle()
         check("chapter-once",requests==1 && reports.saved[key] != nil)
         let name="report-test-"+UUID().uuidString
@@ -523,7 +523,7 @@ extension Family{
         let count=requests
         let second=Topic(id:"test2/s0",subject:"物理",unit:"第二章",title:"验证不同章节",body:["测试"])
         shelf.topics.append(second)
-        finishChapter(second,generate:false)
+        recordSection(second,generate:false)
         await settle()
         check("same-day-update",requests==count+1 && reports.claims[second.id]==day && reports.saved[key]?.packet.items.contains(where:{$0.topic.contains("验证不同章节")})==true)
         let previousOwner=bookOwner

@@ -27,12 +27,11 @@ const Courses=(()=>{
   function next(current,list,units){
     const groups=grouped(list);
     const same=groups.get(current?.subject)||[];
-    const index=same.indexOf(current);
     const pending=b=>b!==current&&!units[b.id]?.completed;
     const subjects=[...groups.keys()];
     const pivot=subjects.indexOf(current?.subject);
     const others=subjects.slice(pivot+1).concat(subjects.slice(0,Math.max(pivot,0)));
-    return same.slice(index+1).find(pending)||same.find(pending)||
+    return same.find(pending)||
       others.flatMap(subject=>groups.get(subject)).find(pending);
   }
   function note(b,rec){

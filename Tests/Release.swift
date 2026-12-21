@@ -7,7 +7,7 @@ func verifyRelease(_ web: WKWebView, root: URL) {
     Task { @MainActor in
         do {
             try verifyDeletedRestore(root)
-            print("PASS local and external backups, deleted attempts, separate paused paper, local-only study data")
+            print("PASS section confirmations, changed lessons, local and external backups, deleted attempts, separate paused paper, local-only study data")
             let service=AnswerImport(frame:.zero)
             var photo=false,scan=false
             service.receive={source in
@@ -125,9 +125,11 @@ func verifyRelease(_ web: WKWebView, root: URL) {
               paperEl('[data-ps^="'+key+'"]').click();
               await wait(()=>!document.querySelector('.paperSession[aria-busy]'));
             };
-            await pressPaper('study:');await pressPaper('tick');await pressPaper('tick');
-            check(!st.paperStudy.active.since,'paused standalone timer');
-            await pressPaper('exit');
+            await pressPaper('study:');
+            await wait(()=>CheckIn.active()&&$('#morning form')&&$('#arrivalPrompt')?.textContent.includes('临帖'));
+            check(!document.querySelector('.paperSession'),'standalone book handed to Lumo');
+            await StudyDesk.command('开始学习');await StudyDesk.command('暂停');
+            check(st.paperStudy.active&&!st.paperStudy.active.since,'paused standalone timer');
             await action('calendar');
             check(!panel.querySelector('[data-paper=home],[data-act=deadlines]'),'calendar excludes management');
             await action('books');
@@ -453,6 +455,17 @@ private func verifyDeletedRestore(_ root:URL)throws{
     let record=base.appendingPathComponent("progress-v1.json")
     let room:Row=["attempts":[["id":id],["id":kept]],"links":[],"doubts":[],"sheets":[]]
     var old:Row=["version":1,"route":"start","units":[:],"days":[:],"practiceRoom":try text(room),"fixedStudy":[["title":"条目"]]]
+    let lessonID=String(repeating:"c",count:64)
+    let marks=["speed":"2030-01-01","acceleration":"2030-01-02"]
+    old["units"]=[lessonID:["confirmedSections":marks]]
+    func proof(_ line:String)throws->CourseProof{
+        let parts:[Row]=[["id":"speed","title":"速度","body":["原文"]],["id":"acceleration","title":"加速度","body":[line]]]
+        let raw=try text(["subject":"物理","title":"运动","sections":parts,"questions":[]])
+        return try CourseProof(CourseProof.digest(Data(raw.utf8)),raw)
+    }
+    let prior=try proof("原文"),revised=try proof("修订")
+    let moved=revised.transfer(["confirmedSections":marks],from:prior)
+    guard moved["confirmedSections"] as? [String:String]==["speed":"2030-01-01"] else{throw LibraryError.damage}
     let one:Row=["paper":"paper1","started":600,"deadline":1000,"ended":800,"status":"submitted","answers":[:],"assessed":[:],"flags":[:]]
     var two=one;two["ended"]=900
     var paused=one;paused["status"]="paused"
@@ -464,12 +477,14 @@ private func verifyDeletedRestore(_ root:URL)throws{
     let dir=base.appendingPathComponent("RestorePoints")
     guard let name=try FileManager.default.contentsOfDirectory(atPath:dir.path).first(where:{$0.hasSuffix(".lumabak")}) else{throw LibraryError.damage}
     var newer=old
+    newer["units"]=[lessonID:Row()]
     newer["practiceRoom"]=try text(["attempts":[["id":kept]],"links":[],"doubts":[],"sheets":[],"erased":[id]])
     newer["exams"]=["attempts":[one,paused],"later":[],"erased":["paper1:600:900"]] as Row
-    try Data(text(newer).utf8).write(to:record,options:.atomic)
     for (key,local) in [(remote,false),(name,true)] {
+        try Data(text(newer).utf8).write(to:record,options:.atomic)
         try store.restore(key,local:local)
         guard let saved=try JSONSerialization.jsonObject(with:Data(contentsOf:record)) as? Row,
+              let units=saved["units"] as? [String:Row],units[lessonID]?["confirmedSections"] as? [String:String]==marks,
               let raw=saved["practiceRoom"] as? String,let obj=try JSONSerialization.jsonObject(with:Data(raw.utf8)) as? Row,
               let attempts=obj["attempts"] as? [Row],attempts.count==1,attempts.first?["id"] as? String==kept,
               let exams=saved["exams"] as? Row,let rows=exams["attempts"] as? [Row],rows.count==2,
